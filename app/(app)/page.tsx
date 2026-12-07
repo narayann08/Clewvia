@@ -6,18 +6,20 @@ import { auth } from "@clerk/nextjs/server";
 export const instant = false;
 
 export default async function WorkspacePage() {
-  const { orgId, orgSlug, orgRole } = await auth();
+  const { orgId, orgRole, sessionClaims } = await auth();
   if (!orgId) {
     // The proxy sends org-less sessions to /onboarding, so this is a bug.
     throw new Error("Workspace rendered without an organization claim.");
   }
+  // Absent until the org_name claim is configured in Clerk (see types/clerk.d.ts).
+  const orgName = sessionClaims?.org_name;
 
   return (
     <dl className="grid w-fit grid-cols-[auto_auto] gap-x-4 gap-y-1 p-4">
-      {orgSlug && (
+      {orgName && (
         <>
           <dt className="text-ink-muted">Organization</dt>
-          <dd className="font-mono">{orgSlug}</dd>
+          <dd>{orgName}</dd>
         </>
       )}
       <dt className="text-ink-muted">Organization ID</dt>

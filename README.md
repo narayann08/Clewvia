@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Clewvia
 
-## Getting Started
+Reads a public GitHub repository and draws it as a dependency map. What it is
+and why: `docs/project-doc.md`. Build phases: `docs/specs/`.
 
-First, run the development server:
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### `.env.local`
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`next dev`, `next build` and `next start` refuse to boot if any of these is
+missing or blank (`lib/env.ts`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
+NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
+NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/
+NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+```
 
-## Learn More
+### Dashboard settings the code relies on
 
-To learn more about Next.js, take a look at the following resources:
+None of these are visible in the code, and each one breaks something quietly
+if it's missing.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Clerk**
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Organizations** on, with **Membership required off**. Otherwise Clerk
+  shows new users its own "create organization" form; `/onboarding` is what
+  puts them in one without asking.
+- **Paths**: sign-in and sign-up on the development host at `/sign-in` and
+  `/sign-up`, so invitation emails land on this app's login page.
+- **Sessions → Customize session token**, claims:
+  `{ "org_name": "{{org.name}}" }`. Lets the server render the org's name
+  from the token without calling Clerk.
+- **Integrations → Supabase** on. Adds `role: "authenticated"` to the token.
 
-## Deploy on Vercel
+**Supabase**
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Authentication → Third-party auth**: Clerk added, with this Clerk
+  instance's domain. Without it every request carrying a Clerk token is
+  rejected with `PGRST301`.
