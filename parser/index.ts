@@ -1,0 +1,125 @@
+import { realpathSync, statSync } from "node:fs";
+import path from "node:path";
+import { pickAdapter } from "./adapters";
+import {
+  FORMAT_VERSION,
+  type Edge,
+  type EdgeKind,
+  type ExcludedImport,
+  type ExternalTarget,
+  type ImportCounts,
+  type ParseResult,
+  type UnresolvedImport,
+} from "./contract";
+import { dedupeEdges, fanCounts } from "./graph";
+import { importsIn } from "./imports";
+import { compareStrings, toPosix } from "./paths";
+import { createResolver } from "./resolve";
+import { checkInvariants } from "./validate";
+import { walkRepository } from "./walk";
+
+/**
+ * Parses the repository at a directory on disk into files, the edges between
+ * them, and an account of every import that didn't become an edge. Reads
+ * files and nothing else: no network, no database, no framework.
+ */
+export function parseRepository(directory: string): ParseResult {
+  const resolved = path.resolve(directory);
+  if (!statSync(resolved).isDirectory()) throw new Error(`${directory} isn't a directory`);
+  // The real path, so the root matches what the filesystem reports for files
+  // under it, letter case and links included.
+  const root = toPosix(realpathSync.native(resolved));
+
+  const adapter = pickAdapter(root);
+  const walk = walkRepository(root);
+  const resolver = createResolver(root, walk);
+
+  const empty = (): ImportCounts => ({ seen: 0, resolved: 0, external: 0, excluded: 0, unresolved: 0 });
+  const counts: Record<EdgeKind, ImportCounts> = {
+    import: empty(),
+    re_export: empty(),
+    dynamic_import: empty(),
+  };
+  const rawEdges: Edge[] = [];
+  const external = new Map<string, ExternalTarget>();
+  const excluded: ExcludedImport[] = [];
+  const unresolved: UnresolvedImport[] = [];
+
+  for (const source of walk.sources) {
+    // Syntax only: each file is parsed on its own from text already read,
+    // with no type checking.
+    for (const entry of importsIn(source.path, source.text)) {
+      const tally = counts[entry.kind];
+      tally.seen++;
+      const site = {
+        from: source.path,
+        line: entry.line,
+        kind: entry.kind,
+        specifier: entry.specifier ?? entry.text,
+      };
+      const outcome = resolver.resolve(source.path, entry.specifier);
+
+      switch (outcome.outcome) {
+        case "resolved":
+          tally.resolved++;
+          rawEdges.push({ source: source.path, target: outcome.target, kind: entry.kind });
+          break;
+        case "external": {
+          tally.external++;
+          const key = `${outcome.reason}\0${outcome.name}`;
+          const target = external.get(key) ?? { name: outcome.name, reason: outcome.reason, count: 0 };
+          target.count++;
+          external.set(key, target);
+          break;
+        }
+        case "excluded":
+          tally.excluded++;
+          excluded.push({ ...site, target: outcome.target, reason: outcome.reason, detail: outcome.detail });
+          break;
+        case "unresolved":
+          tally.unresolved++;
+          unresolved.push({ ...site, reason: outcome.reason, detail: outcome.detail });
+          break;
+      }
+    }
+  }
+
+  const edges = dedupeEdges(rawEdges);
+  const fans = fanCounts(
+    walk.sources.map((source) => source.path),
+    edges,
+  );
+
+  const result: ParseResult = {
+    formatVersion: FORMAT_VERSION,
+    adapter: adapter.name,
+    files: walk.sources.map((source) => ({
+      path: source.path,
+      folder: source.folder,
+      lines: source.lines,
+      hash: source.hash,
+      fanIn: fans.get(source.path)?.fanIn ?? 0,
+      fanOut: fans.get(source.path)?.fanOut ?? 0,
+    })),
+    edges,
+    coverage: {
+      files: {
+        found: walk.found,
+        parsed: walk.sources.length,
+        skipped: walk.skipped.length,
+      },
+      skippedFiles: walk.skipped,
+      directoriesNotEntered: walk.notEntered,
+      imports: counts,
+      external: [...external.values()].sort(
+        (a, b) => b.count - a.count || compareStrings(a.name, b.name),
+      ),
+      excluded,
+      unresolved,
+      configs: resolver.configReports(),
+    },
+  };
+
+  checkInvariants(result);
+  return result;
+}

@@ -1,0 +1,135 @@
+// The shape the parser writes. Everything built after the parser reads this,
+// so changing it changes every consumer: bump FORMAT_VERSION with any change.
+
+export const FORMAT_VERSION = 1;
+
+export const EDGE_KINDS = ["import", "re_export", "dynamic_import"] as const;
+export type EdgeKind = (typeof EDGE_KINDS)[number];
+
+export interface ParsedFile {
+  /** Relative to the repository root, forward slashes. */
+  path: string;
+  /** The directory the file sits in, "." at the root. Everything downstream groups by this. */
+  folder: string;
+  lines: number;
+  /** sha256 of the file's bytes, hex. */
+  hash: string;
+  /** Distinct files that import this one. */
+  fanIn: number;
+  /** Distinct files this one imports. */
+  fanOut: number;
+}
+
+/** One per source, target and kind. Both ends are always files in the list. */
+export interface Edge {
+  source: string;
+  target: string;
+  kind: EdgeKind;
+}
+
+// Why a file found in the walk didn't become a node.
+export const SKIP_REASONS = ["not-source", "too-large", "symlink", "unreadable"] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+
+export interface SkippedFile {
+  path: string;
+  reason: SkipReason;
+  detail: string;
+}
+
+// Directories the walk doesn't go into. Their files aren't counted as found.
+export const NOT_ENTERED_REASONS = ["dependencies", "hidden", "symlink"] as const;
+export type NotEnteredReason = (typeof NOT_ENTERED_REASONS)[number];
+
+export interface DirectoryNotEntered {
+  path: string;
+  reason: NotEnteredReason;
+}
+
+// An import that leaves the repository. Not a failure: there's no file here
+// for it to point at.
+export const EXTERNAL_REASONS = ["package", "node-builtin", "scheme", "outside-repository"] as const;
+export type ExternalReason = (typeof EXTERNAL_REASONS)[number];
+
+/** Imports that leave the repository, counted per name rather than listed. */
+export interface ExternalTarget {
+  name: string;
+  reason: ExternalReason;
+  count: number;
+}
+
+export interface ImportSite {
+  /** The importing file. */
+  from: string;
+  line: number;
+  kind: EdgeKind;
+  /** As written. For a specifier that isn't a literal, the expression's source text. */
+  specifier: string;
+}
+
+// An import that reached a real file in the repository which isn't a node.
+// The reason is why that file isn't one.
+export const EXCLUDED_REASONS = [...SKIP_REASONS, "not-entered"] as const;
+export type ExcludedReason = (typeof EXCLUDED_REASONS)[number];
+
+export interface ExcludedImport extends ImportSite {
+  target: string;
+  reason: ExcludedReason;
+  detail: string;
+}
+
+export const UNRESOLVED_REASONS = [
+  "non-literal",
+  "no-file",
+  "case-mismatch",
+  "query-suffix",
+  "absolute-path",
+  "alias-no-file",
+  "base-url-no-file",
+  "workspace-package",
+  "subpath-import",
+  "unknown-specifier",
+] as const;
+export type UnresolvedReason = (typeof UNRESOLVED_REASONS)[number];
+
+export interface UnresolvedImport extends ImportSite {
+  reason: UnresolvedReason;
+  detail: string;
+}
+
+/** seen = resolved + external + excluded + unresolved, always. */
+export interface ImportCounts {
+  seen: number;
+  /** Reached a file that is a node, so became an edge (before duplicates are removed). */
+  resolved: number;
+  external: number;
+  excluded: number;
+  unresolved: number;
+}
+
+/** A config file that steered resolution, and anything wrong with it. */
+export interface ConfigReport {
+  path: string;
+  problems: string[];
+}
+
+export interface Coverage {
+  /** found = parsed + skipped, always. */
+  files: { found: number; parsed: number; skipped: number };
+  skippedFiles: SkippedFile[];
+  directoriesNotEntered: DirectoryNotEntered[];
+  imports: Record<EdgeKind, ImportCounts>;
+  external: ExternalTarget[];
+  excluded: ExcludedImport[];
+  unresolved: UnresolvedImport[];
+  configs: ConfigReport[];
+}
+
+export interface ParseResult {
+  formatVersion: typeof FORMAT_VERSION;
+  /** Whose framework conventions were applied. "none" for the fallback. */
+  adapter: string;
+  files: ParsedFile[];
+  edges: Edge[];
+  coverage: Coverage;
+}

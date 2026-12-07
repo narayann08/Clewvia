@@ -1,0 +1,184 @@
+import path from "node:path";
+import { ts } from "ts-morph";
+import type { ConfigReport } from "./contract";
+import { compareStrings, relativeTo, resolvePath } from "./paths";
+
+export interface ResolutionConfig {
+  /** Relative to the root; null when no tsconfig or jsconfig sits above the file. */
+  path: string | null;
+  /** Absolute directory the config sits in, or the root when there is none. */
+  directory: string;
+  options: ts.CompilerOptions;
+  cache: ts.ModuleResolutionCache;
+}
+
+export interface AliasMatch {
+  pattern: string;
+  /** Absolute paths the alias maps the specifier to. */
+  candidates: string[];
+}
+
+// Resolve the way a bundler would, whatever the repository's own settings say:
+// extensionless and index imports, ".js" naming a ".ts" file, package exports
+// and #imports. The repository's paths and baseUrl are kept, because that's
+// where it says its own files live. allowJs and resolveJsonModule because
+// without them TypeScript refuses to resolve to a .js or .json file at all.
+const RESOLUTION_OVERRIDES: ts.CompilerOptions = {
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  module: ts.ModuleKind.ESNext,
+  allowJs: true,
+  resolveJsonModule: true,
+  jsx: ts.JsxEmit.Preserve,
+};
+
+const IGNORED_DIAGNOSTICS = new Set([
+  18003, // "No inputs were found": the file list is never read, on purpose.
+  5101, // Deprecated options still take effect in TypeScript 6.
+  5107,
+]);
+
+// The file list a config describes is never needed, only its options, so
+// reading the directory tree for it is skipped.
+const PARSE_HOST: ts.ParseConfigHost = {
+  useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+  readDirectory: () => [],
+  fileExists: (file) => ts.sys.fileExists(file),
+  readFile: (file) => ts.sys.readFile(file),
+};
+
+// tsconfig wins over jsconfig in the same directory, as it does in TypeScript.
+const CONFIG_NAMES = ["tsconfig.json", "jsconfig.json"];
+
+/** Finds the config that governs each file: the nearest one above it, inside the root. */
+export function createConfigLookup(root: string) {
+  const byDirectory = new Map<string, ResolutionConfig>();
+  const byConfig = new Map<string, ResolutionConfig>();
+  const reports: ConfigReport[] = [];
+
+  const withoutConfig = makeConfig(root, null, root, {});
+
+  const load = (configAbs: string): ResolutionConfig => {
+    const existing = byConfig.get(configAbs);
+    if (existing) return existing;
+
+    const rel = relativeTo(root, configAbs);
+    const directory = path.posix.dirname(configAbs);
+    const problems: string[] = [];
+    // Messages name files by absolute path; the root part is local to this machine.
+    const describe = (diagnostic: ts.Diagnostic) =>
+      ts.flattenDiagnosticMessageText(diagnostic.messageText, " ").split(`${root}/`).join("");
+
+    let options: ts.CompilerOptions = {};
+    const read = ts.readConfigFile(configAbs, (file) => ts.sys.readFile(file));
+    if (read.error) {
+      problems.push(describe(read.error));
+    } else {
+      const parsed = ts.parseJsonConfigFileContent(
+        read.config,
+        PARSE_HOST,
+        directory,
+        undefined,
+        configAbs,
+      );
+      options = parsed.options;
+      for (const diagnostic of parsed.errors) {
+        if (!IGNORED_DIAGNOSTICS.has(diagnostic.code)) problems.push(describe(diagnostic));
+      }
+      if (parsed.projectReferences?.length) {
+        problems.push(
+          "has project references, which aren't followed: only this file's own paths and baseUrl apply",
+        );
+      }
+    }
+
+    const config = makeConfig(root, rel, directory, options);
+    byConfig.set(configAbs, config);
+    reports.push({ path: rel, problems });
+    return config;
+  };
+
+  const forDirectory = (directory: string): ResolutionConfig => {
+    const cached = byDirectory.get(directory);
+    if (cached) return cached;
+
+    let config: ResolutionConfig | undefined;
+    for (const name of CONFIG_NAMES) {
+      const candidate = `${directory}/${name}`;
+      if (ts.sys.fileExists(candidate)) {
+        config = load(candidate);
+        break;
+      }
+    }
+    // Never look above the root: a config outside the repository isn't part of it.
+    config ??= directory === root ? withoutConfig : forDirectory(path.posix.dirname(directory));
+    byDirectory.set(directory, config);
+    return config;
+  };
+
+  return {
+    forFile: (fileAbs: string) => forDirectory(path.posix.dirname(fileAbs)),
+    reports: () => [...reports].sort((a, b) => compareStrings(a.path, b.path)),
+  };
+}
+
+function makeConfig(
+  root: string,
+  rel: string | null,
+  directory: string,
+  own: ts.CompilerOptions,
+): ResolutionConfig {
+  const options = { ...own, ...RESOLUTION_OVERRIDES };
+  return {
+    path: rel,
+    directory,
+    options,
+    cache: ts.createModuleResolutionCache(root, (file) => file, options),
+  };
+}
+
+/**
+ * The paths alias a specifier falls under, if any, and where it maps to. Used
+ * only to explain a failure: TypeScript has already tried these and found no
+ * source file.
+ */
+export function matchPathAlias(specifier: string, config: ResolutionConfig): AliasMatch | null {
+  const paths = config.options.paths;
+  if (!paths) return null;
+
+  // Same precedence as TypeScript: an exact pattern, else the longest prefix.
+  let pattern: string | undefined;
+  let captured = "";
+  if (Object.hasOwn(paths, specifier) && !specifier.includes("*")) {
+    pattern = specifier;
+  } else {
+    let longest = -1;
+    for (const candidate of Object.keys(paths)) {
+      const star = candidate.indexOf("*");
+      if (star === -1) continue;
+      const prefix = candidate.slice(0, star);
+      const suffix = candidate.slice(star + 1);
+      const fits =
+        specifier.length >= prefix.length + suffix.length &&
+        specifier.startsWith(prefix) &&
+        specifier.endsWith(suffix);
+      if (fits && prefix.length > longest) {
+        longest = prefix.length;
+        pattern = candidate;
+        captured = specifier.slice(prefix.length, specifier.length - suffix.length);
+      }
+    }
+  }
+  if (pattern === undefined) return null;
+
+  // TypeScript records which directory the paths were declared relative to,
+  // which differs from the config's own when they come through "extends".
+  const declaredBase = config.options["pathsBasePath"];
+  const base =
+    typeof declaredBase === "string" ? declaredBase : (config.options.baseUrl ?? config.directory);
+  return {
+    pattern,
+    candidates: (paths[pattern] ?? []).map((target) =>
+      resolvePath(base, target.replace("*", captured)),
+    ),
+  };
+}
