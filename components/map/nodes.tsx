@@ -1,0 +1,128 @@
+"use client";
+
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { createContext, useContext } from "react";
+import { CATEGORY_SWATCH } from "@/lib/map/categories";
+import { METRICS, panelStats } from "@/lib/map/layout";
+import { handleId, MORE_ROW, type FolderNode, type PanelNode, type Tone } from "@/lib/map/view";
+
+// What a click on the canvas can do. Passed by context rather than in node
+// data, so node data stays plain values.
+export interface MapActions {
+  open(folder: string): void;
+  close(folder: string): void;
+  selectFile(path: string): void;
+}
+
+export const MapActionsContext = createContext<MapActions | null>(null);
+
+function useMapActions(): MapActions {
+  const actions = useContext(MapActionsContext);
+  if (actions === null) throw new Error("Map nodes render inside MapActionsContext");
+  return actions;
+}
+
+export type FolderFlowNode = Node<{ node: FolderNode; tone: Tone }, "folder">;
+export type PanelFlowNode = Node<{ node: PanelNode; tone: Tone; rowTones: Record<string, Tone> }, "panel">;
+
+const DIM = "opacity-30";
+
+/** Where lines meet a row or node: in on the left, out on the right, and lines within one panel loop on the right. */
+function Handles({ row }: { row: string | null }) {
+  return (
+    <>
+      <Handle className="map-handle" type="target" position={Position.Left} id={handleId("in", row)} isConnectable={false} />
+      <Handle className="map-handle" type="source" position={Position.Right} id={handleId("out", row)} isConnectable={false} />
+      {row !== null && (
+        <Handle className="map-handle" type="target" position={Position.Right} id={handleId("loop", row)} isConnectable={false} />
+      )}
+    </>
+  );
+}
+
+export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNode>) {
+  const { open } = useMapActions();
+  return (
+    <div className={`relative h-full w-full ${tone === "dim" ? DIM : ""}`}>
+      <Handles row={null} />
+      <button
+        type="button"
+        title={node.folder}
+        onClick={() => open(node.folder)}
+        style={{ paddingInline: METRICS.PAD_X }}
+        className={`flex h-full w-full flex-col justify-center rounded-[3px] border bg-panel text-left hover:bg-raised ${
+          tone === "selected" ? "border-accent" : "border-line"
+        }`}
+      >
+        <span className="truncate font-mono leading-4" style={{ fontSize: METRICS.NODE_FONT }}>
+          {node.label}
+        </span>
+        <span className="leading-4 text-ink-muted tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+          {node.fileCount} files
+        </span>
+      </button>
+    </div>
+  );
+}
+
+export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<PanelFlowNode>) {
+  const { close, selectFile } = useMapActions();
+  const rowTone = (row: string): Tone => rowTones[row] ?? "rest";
+  return (
+    <div
+      className={`flex h-full w-full flex-col rounded-[3px] border bg-panel ${
+        tone === "selected" ? "border-accent" : "border-line"
+      }`}
+    >
+      <button
+        type="button"
+        title={node.folder}
+        aria-label={`Close ${node.folder}`}
+        onClick={() => close(node.folder)}
+        style={{ height: METRICS.HEADER_HEIGHT, paddingInline: METRICS.PAD_X }}
+        className={`flex shrink-0 flex-col justify-center border-b border-line text-left hover:bg-raised ${
+          tone === "dim" ? DIM : ""
+        }`}
+      >
+        <span className="truncate font-mono leading-4 font-semibold" style={{ fontSize: METRICS.NODE_FONT }}>
+          {node.label}
+        </span>
+        <span className="truncate leading-4 text-ink-muted tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+          {panelStats(node)}
+        </span>
+      </button>
+      <ul style={{ fontSize: METRICS.ROW_FONT }}>
+        {node.rows.map((row) => {
+          const t = rowTone(row.row);
+          return (
+            <li key={row.row} className={`relative ${t === "dim" ? DIM : ""}`} style={{ height: METRICS.ROW_HEIGHT }}>
+              <Handles row={row.row} />
+              <button
+                type="button"
+                title={row.path}
+                onClick={() => selectFile(row.path)}
+                style={{ paddingInline: METRICS.PAD_X }}
+                className={`flex h-full w-full items-center gap-2 text-left ${
+                  t === "selected" ? "bg-accent/15" : "hover:bg-raised"
+                }`}
+              >
+                <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[row.category]}`} />
+                <span className="truncate font-mono">{row.label}</span>
+              </button>
+            </li>
+          );
+        })}
+        {node.hidden > 0 && (
+          <li
+            className={`relative flex items-center text-ink-muted ${rowTone(MORE_ROW) === "dim" ? DIM : ""}`}
+            // Inset to line up with the labels above, past where a swatch would be.
+            style={{ height: METRICS.ROW_HEIGHT, paddingLeft: METRICS.PAD_X + METRICS.ROW_INSET }}
+          >
+            <Handles row={MORE_ROW} />
+            <span className="tabular-nums">{node.hidden} more</span>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}

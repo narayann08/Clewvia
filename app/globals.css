@@ -45,6 +45,37 @@
 
   /* Something stopped and needs a person to look at it. Nothing else is red. */
   --color-fail: light-dark(#c4302b, #f2685f);
+
+  /* Direction, on a selection's lines: what imports it, and what it imports. */
+  --color-incoming: light-dark(#15803d, #4ade80);
+  --color-outgoing: light-dark(#b45309, #fbbf24);
+  /* A line nothing has singled out: there, but quieter than any label. */
+  --color-wire: light-dark(#c3c5cc, #41444c);
+
+  /* Kind of file. Hues kept clear of the accent, direction and failure. */
+  --color-kind-ts: light-dark(#7c3aed, #a78bfa);
+  --color-kind-tsx: light-dark(#0891b2, #22d3ee);
+  --color-kind-js: light-dark(#db2777, #f472b6);
+  --color-kind-jsx: light-dark(#65a30d, #a3e635);
+  --color-kind-dts: light-dark(#78716c, #a8a29e);
+}
+
+/* React Flow declares its own colour-scheme, which follows the OS even when a
+   theme is forced. The map takes the page's instead, and its background. */
+:root .react-flow {
+  color-scheme: inherit;
+  --xy-background-color: var(--color-canvas);
+}
+
+/* Where a line meets a node. Nothing is ever dragged from one, so it's a
+   point, not a target. */
+.react-flow__handle.map-handle {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
 }
 
 /* Work still in progress. Hatched rather than animated, because nothing moves

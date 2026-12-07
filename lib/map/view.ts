@@ -1,0 +1,261 @@
+import type { Edge, ParsedFile } from "@/parser/contract";
+import { categoryOf, type CategoryId } from "./categories";
+import { compareStrings, type Folding } from "./fold";
+import { shortestUniqueLabels } from "./labels";
+
+// What's on the map for a given set of open folders: a node per folded group,
+// a panel per open one, and the parser's edges redrawn between whatever now
+// holds each end. Pure: nothing here knows React or the canvas.
+
+/** A panel shows at most this many rows, the last of them a count of the rest. */
+export const PANEL_ROWS = 20;
+
+export interface GroupFans {
+  /** Distinct files outside the group that import a file in it. */
+  fanIn: number;
+  /** Distinct files outside the group that a file in it imports. */
+  fanOut: number;
+}
+
+export function groupFans(folding: Folding, edges: readonly Edge[]): Map<string, GroupFans> {
+  const groupOf = groupIndex(folding);
+  const importers = new Map<string, Set<string>>();
+  const imported = new Map<string, Set<string>>();
+  for (const edge of edges) {
+    const from = groupOf.get(edge.source);
+    const to = groupOf.get(edge.target);
+    if (from === undefined || to === undefined || from === to) continue;
+    importers.set(to, (importers.get(to) ?? new Set()).add(edge.source));
+    imported.set(from, (imported.get(from) ?? new Set()).add(edge.target));
+  }
+  return new Map(
+    folding.groups.map((g) => [
+      g.folder,
+      { fanIn: importers.get(g.folder)?.size ?? 0, fanOut: imported.get(g.folder)?.size ?? 0 },
+    ]),
+  );
+}
+
+/** File path to the folder of the group it was folded into. */
+export function groupIndex(folding: Folding): Map<string, string> {
+  return new Map(folding.groups.flatMap((g) => g.files.map((path) => [path, g.folder] as const)));
+}
+
+export interface FileRow {
+  /** "file:<path>", or "more" for the row that counts what didn't fit. */
+  row: string;
+  path: string;
+  label: string;
+  category: CategoryId;
+}
+
+interface GroupNode extends GroupFans {
+  id: string;
+  folder: string;
+  /** Shortest unique among the folders on screen, with a trailing slash. */
+  label: string;
+  fileCount: number;
+}
+
+export interface FolderNode extends GroupNode {
+  kind: "folder";
+}
+
+export interface PanelNode extends GroupNode {
+  kind: "panel";
+  rows: FileRow[];
+  /** Files with no row of their own; their edges meet the "more" row. */
+  hidden: number;
+}
+
+export type MapNode = FolderNode | PanelNode;
+
+/** One end of an edge on screen: a folded node, or one row of a panel. */
+export interface Endpoint {
+  node: string;
+  /** null for a folded node, otherwise a FileRow's row. */
+  row: string | null;
+}
+
+export interface MapEdge {
+  id: string;
+  source: Endpoint;
+  target: Endpoint;
+  /** Distinct file-to-file imports drawn as this one line. */
+  files: number;
+  /** Both ends in the same panel. */
+  internal: boolean;
+}
+
+export interface MapView {
+  nodes: MapNode[];
+  edges: MapEdge[];
+  /** Which endpoint is showing each file. */
+  endpointOf: Map<string, Endpoint>;
+}
+
+export const MORE_ROW = "more";
+const fileRow = (path: string) => `file:${path}`;
+export const folderNodeId = (folder: string) => `folder:${folder}`;
+export const panelNodeId = (folder: string) => `panel:${folder}`;
+// JSON rather than a separator, because a folder name can contain any separator.
+export const endpointKey = (e: Endpoint) => JSON.stringify([e.node, e.row]);
+
+/** The handle an edge leaves from or arrives at. Loops are edges inside one panel. */
+export function handleId(direction: "in" | "out" | "loop", row: string | null): string {
+  return row === null ? direction : `${direction}:${row}`;
+}
+
+export function buildView(
+  files: readonly ParsedFile[],
+  edges: readonly Edge[],
+  folding: Folding,
+  fans: ReadonlyMap<string, GroupFans>,
+  open: ReadonlySet<string>,
+): MapView {
+  const endpointOf = new Map<string, Endpoint>();
+  const rowsOf = new Map<string, { shown: string[]; hidden: number }>();
+
+  for (const group of folding.groups) {
+    if (!open.has(group.folder)) {
+      const node = folderNodeId(group.folder);
+      for (const path of group.files) endpointOf.set(path, { node, row: null });
+      continue;
+    }
+    // The last slot becomes the count, so a panel never grows past PANEL_ROWS.
+    const fits = group.files.length <= PANEL_ROWS;
+    const shown = fits ? group.files : group.files.slice(0, PANEL_ROWS - 1);
+    const node = panelNodeId(group.folder);
+    group.files.forEach((path, i) =>
+      endpointOf.set(path, { node, row: i < shown.length ? fileRow(path) : MORE_ROW }),
+    );
+    rowsOf.set(group.folder, { shown, hidden: group.files.length - shown.length });
+  }
+
+  const folderLabels = shortestUniqueLabels(folding.groups.map((g) => g.folder));
+  const rowLabels = shortestUniqueLabels([...rowsOf.values()].flatMap((r) => r.shown));
+  if (files.length !== endpointOf.size) throw new Error("A file is in no group, or in two");
+
+  const nodes: MapNode[] = folding.groups.map((group) => {
+    const base = {
+      folder: group.folder,
+      label: `${folderLabels.get(group.folder) ?? group.folder}/`,
+      fileCount: group.files.length,
+      ...(fans.get(group.folder) ?? { fanIn: 0, fanOut: 0 }),
+    };
+    const rows = rowsOf.get(group.folder);
+    if (rows === undefined) return { ...base, kind: "folder", id: folderNodeId(group.folder) };
+    return {
+      ...base,
+      kind: "panel",
+      id: panelNodeId(group.folder),
+      rows: rows.shown.map((path) => ({
+        row: fileRow(path),
+        path,
+        label: rowLabels.get(path) ?? path,
+        category: categoryOf(path),
+      })),
+      hidden: rows.hidden,
+    };
+  });
+
+  // The parser's edges, each redrawn between whatever shows its two files.
+  // Two files behind the same pair of endpoints share one line. A line from
+  // an endpoint to itself isn't drawn: both files are inside one folded node,
+  // or both are behind the same panel's "more" row.
+  const merged = new Map<string, { source: Endpoint; target: Endpoint; pairs: Set<string> }>();
+  for (const edge of edges) {
+    const source = endpointOf.get(edge.source);
+    const target = endpointOf.get(edge.target);
+    if (source === undefined || target === undefined) {
+      throw new Error(`Edge ${edge.source} -> ${edge.target} names a file that isn't in the list`);
+    }
+    const s = endpointKey(source);
+    const t = endpointKey(target);
+    if (s === t) continue;
+    const id = `${s}>${t}`;
+    const line = merged.get(id) ?? { source, target, pairs: new Set<string>() };
+    line.pairs.add(`${edge.source}\0${edge.target}`);
+    merged.set(id, line);
+  }
+
+  const mapEdges = [...merged]
+    .map(([id, line]) => ({
+      id,
+      source: line.source,
+      target: line.target,
+      files: line.pairs.size,
+      internal: line.source.node === line.target.node,
+    }))
+    .sort((a, b) => compareStrings(a.id, b.id));
+
+  return { nodes, edges: mapEdges, endpointOf };
+}
+
+export type Selection = { kind: "folder"; folder: string } | { kind: "file"; path: string } | null;
+
+/** "rest" when nothing is selected; otherwise everything is selected, lit or dimmed. */
+export type Tone = "rest" | "selected" | "lit" | "dim";
+
+/** Which way a lit line runs relative to the selection. */
+export type EdgeTone = "rest" | "into" | "out-of" | "within" | "dim";
+
+export interface Lighting {
+  endpoint(e: Endpoint): Tone;
+  node(id: string): Tone;
+  edge(id: string): EdgeTone;
+}
+
+/**
+ * The selection, its lines, and whatever those lines reach stay at full
+ * strength; everything else dims. A selected folder that's open is every row
+ * of its panel.
+ */
+export function lightUp(view: MapView, selection: Selection, groupOf: ReadonlyMap<string, string>): Lighting {
+  if (selection === null) return { endpoint: () => "rest", node: () => "rest", edge: () => "rest" };
+
+  const selected = new Set<string>();
+  // Nodes holding something selected stay at full strength even with no lines.
+  const litNodes = new Set<string>();
+  // The node that reads as the selection itself: the folder's, or the folded
+  // node a selected file is inside. A panel with one selected row isn't.
+  const selectedNodes = new Set<string>();
+  if (selection.kind === "file") {
+    const e = view.endpointOf.get(selection.path);
+    if (e) {
+      selected.add(endpointKey(e));
+      litNodes.add(e.node);
+      if (e.row === null) selectedNodes.add(e.node);
+    }
+  } else {
+    for (const [path, folder] of groupOf) {
+      const e = view.endpointOf.get(path);
+      if (folder !== selection.folder || e === undefined) continue;
+      selected.add(endpointKey(e));
+      selectedNodes.add(e.node);
+    }
+  }
+
+  const lit = new Set<string>();
+  const edgeTones = new Map<string, EdgeTone>();
+  for (const edge of view.edges) {
+    const fromSelected = selected.has(endpointKey(edge.source));
+    const toSelected = selected.has(endpointKey(edge.target));
+    if (!fromSelected && !toSelected) continue;
+    edgeTones.set(edge.id, fromSelected && toSelected ? "within" : fromSelected ? "out-of" : "into");
+    for (const e of [edge.source, edge.target]) {
+      lit.add(endpointKey(e));
+      litNodes.add(e.node);
+    }
+  }
+  return {
+    endpoint: (e) => {
+      const key = endpointKey(e);
+      return selected.has(key) ? "selected" : lit.has(key) ? "lit" : "dim";
+    },
+    // A panel stays at full strength while anything in it does; its rows dim
+    // on their own.
+    node: (id) => (selectedNodes.has(id) ? "selected" : litNodes.has(id) ? "lit" : "dim"),
+    edge: (id) => edgeTones.get(id) ?? "dim",
+  };
+}
