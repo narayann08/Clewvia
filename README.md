@@ -26,6 +26,17 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```
 
+### Database
+
+The schema is the files in `supabase/migrations`, applied in order, each under
+its own version (the Supabase MCP's `apply_migration`, or `supabase db push`).
+Never change the schema in the dashboard. After a migration, regenerate
+`types/database.ts` from the live schema.
+
+`supabase/seed.sql` adds demo analyses to two Clerk organizations. Run it in the
+SQL editor; on a different Clerk instance, swap in your own organization ids
+first.
+
 ### Dashboard settings the code relies on
 
 None of these are visible in the code, and each one breaks something quietly

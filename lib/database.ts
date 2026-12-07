@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
 import { env } from "./env";
 
 // The only way to reach the database. Server code only.
@@ -13,12 +14,23 @@ import { env } from "./env";
 // key. An anonymous client looks fine until the first policy exists, and then
 // quietly returns no rows.
 export async function createDatabaseClient() {
-  const { isAuthenticated, getToken } = await auth();
+  const { isAuthenticated, getToken, sessionClaims } = await auth();
   if (!isAuthenticated) {
     throw new Error("createDatabaseClient called without a signed-in session.");
   }
+  // Every table belongs to an organization, and every policy reads it from a
+  // v2 token's `o.id` claim (private.requesting_org_id in the migrations). A
+  // token without it, whether an older token version or no active
+  // organization, matches no rows: every query would come back empty instead
+  // of failing.
+  const orgClaim = sessionClaims.v === 2 ? sessionClaims.o?.id : undefined;
+  if (!orgClaim) {
+    throw new Error(
+      `The session token (v${sessionClaims.v ?? 1}) has no organization at o.id, which is where the database policies read it.`,
+    );
+  }
 
-  return createClient(env.supabaseUrl, env.supabasePublishableKey, {
+  return createClient<Database>(env.supabaseUrl, env.supabasePublishableKey, {
     accessToken: async () => {
       const token = await getToken();
       if (!token) throw new Error("Clerk returned no session token for a database request.");
