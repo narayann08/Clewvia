@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
+// Imported for its side effect: it throws on boot if any required variable is
+// missing. Next loads .env files before this config, so the check sees them.
+import "./lib/env";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
