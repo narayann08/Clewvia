@@ -42,6 +42,19 @@
 
   /* The one accent: selection and anything interactive. */
   --color-accent: light-dark(#2563eb, #4d8bff);
+
+  /* Something stopped and needs a person to look at it. Nothing else is red. */
+  --color-fail: light-dark(#c4302b, #f2685f);
+}
+
+/* Work still in progress. Hatched rather than animated, because nothing moves
+   unless it was clicked. Stripes take the text colour. */
+@utility hatched {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    currentColor 0 1.5px,
+    transparent 1.5px 3.5px
+  );
 }
 
 @theme inline {

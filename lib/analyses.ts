@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { createDatabaseClient } from "./database";
 
 // The dashboard lists the most recent runs and says so when it's cut off here.
@@ -9,11 +10,17 @@ export async function listAnalyses() {
   const db = await createDatabaseClient();
   const { data, error } = await db
     .from("analyses")
-    .select("id, status, stage, error, created_at, project:projects(owner, name)")
+    .select(
+      "id, status, stage, error, commit_sha, created_at, finished_at, project:projects(owner, name)",
+    )
     .order("created_at", { ascending: false })
     .limit(ANALYSIS_LIST_LIMIT);
   if (error) throw new Error(`Listing analyses failed: ${error.message}`);
-  return data;
+
+  // Relative times on the page are measured from the moment the rows were
+  // read. io() keeps that clock read out of any prerender.
+  await io();
+  return { analyses: data, readAt: Date.now() };
 }
 
-export type AnalysisListItem = Awaited<ReturnType<typeof listAnalyses>>[number];
+export type AnalysisListItem = Awaited<ReturnType<typeof listAnalyses>>["analyses"][number];

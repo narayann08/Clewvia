@@ -20,8 +20,10 @@ export type Database = {
     Tables: {
       analyses: {
         Row: {
+          commit_sha: string | null
           created_at: string
           error: string | null
+          finished_at: string | null
           id: string
           org_id: string
           project_id: string
@@ -30,8 +32,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          commit_sha?: string | null
           created_at?: string
           error?: string | null
+          finished_at?: string | null
           id?: string
           org_id: string
           project_id: string
@@ -39,8 +43,10 @@ export type Database = {
           status?: Database["public"]["Enums"]["analysis_status"]
         }
         Update: {
+          commit_sha?: string | null
           created_at?: string
           error?: string | null
+          finished_at?: string | null
           id?: string
           org_id?: string
           project_id?: string
