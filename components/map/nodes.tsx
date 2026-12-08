@@ -3,7 +3,8 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { CATEGORY_SWATCH } from "@/lib/map/categories";
-import { folderStats, METRICS, moreLabel, panelStats } from "@/lib/map/layout";
+import { folderStats, METRICS, moreLabel } from "@/lib/map/layout";
+import { FanCount } from "./fan-count";
 import {
   endpointKey,
   handleId,
@@ -68,6 +69,26 @@ function Handles({ row }: { row: string | null }) {
   );
 }
 
+/** A node's second line: its files, then how many files elsewhere import from it and how many it imports. */
+function Stats({ node, matched }: { node: FolderNode | PanelNode; matched: number | null }) {
+  return (
+    <>
+      {folderStats(node, matched)}
+      <span
+        className="ml-1.5"
+        title={`${node.fanIn} ${node.fanIn === 1 ? "file elsewhere imports" : "files elsewhere import"} from this folder · it imports ${node.fanOut} ${node.fanOut === 1 ? "file" : "files"} elsewhere`}
+      >
+        <span aria-hidden>
+          <FanCount way="in" n={node.fanIn} /> <FanCount way="out" n={node.fanOut} />
+        </span>
+        <span className="sr-only">
+          , imported by {node.fanIn}, imports {node.fanOut}
+        </span>
+      </span>
+    </>
+  );
+}
+
 export function FolderNodeView({ data: { node, tone, matched } }: NodeProps<FolderFlowNode>) {
   const { open, hover } = useMapActions();
   const endpoint = { node: node.id, row: null };
@@ -95,7 +116,7 @@ export function FolderNodeView({ data: { node, tone, matched } }: NodeProps<Fold
           className={`leading-4 tabular-nums ${linked ? "text-ink" : "text-ink-muted"}`}
           style={{ fontSize: METRICS.ROW_FONT }}
         >
-          {folderStats(node, matched)}
+          <Stats node={node} matched={matched} />
         </span>
       </button>
     </div>
@@ -127,7 +148,7 @@ export function PanelNodeView({ data: { node, tone, rowTones, matched } }: NodeP
           {node.label}
         </span>
         <span className="truncate leading-4 text-ink-muted tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
-          {panelStats(node, matched)}
+          <Stats node={node} matched={matched} />
         </span>
       </button>
       <ul className="flex flex-1 flex-col" style={{ fontSize: METRICS.ROW_FONT }}>

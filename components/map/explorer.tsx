@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Edge, ParsedFile } from "@/parser/contract";
+import type { Coverage, Edge, ParsedFile } from "@/parser/contract";
 import { categoryOf, countCategories, type CategoryId } from "@/lib/map/categories";
+import { findGaps } from "@/lib/map/coverage";
 import { foldFolders } from "@/lib/map/fold";
 import {
   buildView,
@@ -14,6 +15,8 @@ import {
   type Hover,
   type Selection,
 } from "@/lib/map/view";
+import type { NotExtracted } from "@/lib/pipeline/archive";
+import { CoverageBanner } from "./coverage-banner";
 import { DependencyMap } from "./dependency-map";
 import { DetailPane } from "./detail-pane";
 import type { MapActions } from "./nodes";
@@ -26,12 +29,16 @@ export interface ExplorerProps {
   adapter: string;
   files: ParsedFile[];
   edges: Edge[];
+  coverage: Coverage;
+  /** Entries of the repository's archive that never reached the parser. */
+  notExtracted: NotExtracted[];
 }
 
 // The rail, the map and the detail pane, which share a selection, a pointer
 // and a lens, so one component holds all three. Renders the shell's three
 // cells.
-export function Explorer({ repository, adapter, files, edges }: ExplorerProps) {
+export function Explorer({ repository, adapter, files, edges, coverage, notExtracted }: ExplorerProps) {
+  const gaps = useMemo(() => findGaps(coverage, notExtracted), [coverage, notExtracted]);
   const folding = useMemo(() => foldFolders(files), [files]);
   const fans = useMemo(() => groupFans(folding, edges), [folding, edges]);
   const groupOf = useMemo(() => groupIndex(folding), [folding]);
@@ -121,18 +128,26 @@ export function Explorer({ repository, adapter, files, edges }: ExplorerProps) {
         lens={lens}
         pick={(id) => setLens((current) => (current === id ? null : id))}
       />
-      <DependencyMap
-        view={view}
-        selection={selection}
-        groupOf={groupOf}
-        lens={lensFiles}
-        matched={matched}
-        actions={actions}
-        linked={linkedEndpoint(hover, view)}
-      />
+      {/* The banner takes its own row, so it never covers part of the map. */}
+      <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
+        <CoverageBanner gaps={gaps} />
+        {/* The second row whether or not there's a banner in the first. */}
+        <div className="row-start-2 min-h-0 min-w-0">
+          <DependencyMap
+            view={view}
+            selection={selection}
+            groupOf={groupOf}
+            lens={lensFiles}
+            matched={matched}
+            actions={actions}
+            linked={linkedEndpoint(hover, view)}
+          />
+        </div>
+      </div>
       <DetailPane
         repository={repository}
         adapter={adapter}
+        notFollowed={gaps.unresolved.length + gaps.toUnread}
         files={files}
         edges={edges}
         folding={folding}

@@ -8,6 +8,7 @@ import type { Folding } from "@/lib/map/fold";
 import { findInsights, INSIGHT_SENTENCE, OVERSIZED_LINES, type ImportCycle, type Insights } from "@/lib/map/insights";
 import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
 import type { Selection } from "@/lib/map/view";
+import { FanCount } from "./fan-count";
 
 // The right-hand column. With nothing selected it summarises the repository,
 // which is the pane's resting state; with something selected it describes
@@ -35,8 +36,8 @@ const WALKS = [
   },
 ] as const satisfies readonly { id: Direction; name: string; note: string; empty: string }[];
 
-/** Files nothing imports, listed before the rest are asked for. */
-const FIRST_UNIMPORTED = 10;
+/** How many of a ranked list show before the rest are asked for. */
+const FIRST_LISTED = 10;
 
 // Fixed, so the server's render and the browser's agree whatever the locale.
 const count = new Intl.NumberFormat("en-US");
@@ -61,16 +62,30 @@ export interface DetailPaneProps extends PathLinks {
   /** owner/name. */
   repository: string;
   adapter: string;
+  /** Imports inside the repository the parser didn't follow to a file read, as the coverage banner counts them. */
+  notFollowed: number;
   files: ParsedFile[];
   edges: Edge[];
   folding: Folding;
   selection: Selection;
 }
 
-export function DetailPane({ repository, adapter, files, edges, folding, selection, hovered, select, hover }: DetailPaneProps) {
+export function DetailPane({
+  repository,
+  adapter,
+  notFollowed,
+  files,
+  edges,
+  folding,
+  selection,
+  hovered,
+  select,
+  hover,
+}: DetailPaneProps) {
   // Both held here rather than in what they show, so they outlast the
   // selection: someone comparing explanations across files keeps the tab.
   const [tab, setTab] = useState<Tab>("structure");
+  const [allImported, setAllImported] = useState(false);
   const [allUnimported, setAllUnimported] = useState(false);
   // Likewise the walk on show, so stepping through files keeps showing it,
   // and whether the insights are open.
@@ -84,42 +99,53 @@ export function DetailPane({ repository, adapter, files, edges, folding, selecti
 
   let body: ReactNode;
   if (selection === null) {
-    const unimported = allUnimported ? summary.unimported : summary.unimported.slice(0, FIRST_UNIMPORTED);
+    const imported = allImported ? summary.imported : summary.imported.slice(0, FIRST_LISTED);
+    const unimported = allUnimported ? summary.unimported : summary.unimported.slice(0, FIRST_LISTED);
     body = (
       <>
-        <header className="shrink-0 border-b border-line px-3 py-2">
+        <header className="shrink-0 px-3 pt-2 pb-1.5">
           <h2 className="truncate font-mono text-xs font-semibold" title={repository}>
-            {repository}
+            {repository.slice(repository.indexOf("/") + 1)}
           </h2>
+          <p className="text-xs leading-5 text-ink-muted">
+            Framework <span className="text-ink">{adapter === "none" ? "none recognised" : adapter}</span>
+          </p>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
           {/* No adapter extracts routes yet, so no route is known, which
-              isn't the same as there being none. The only files identified by
-              convention so far are the ones a framework or tool loads. */}
-          <Facts
-            rows={[
-              ["Framework", adapter === "none" ? "none recognised" : adapter],
-              ["Files", count.format(summary.files)],
-              ["Imports", count.format(summary.imports)],
-              ["Routes", "—"],
-              ["Not identified by convention", count.format(summary.files - summary.entries)],
-            ]}
-          />
+              isn't the same as there being none. */}
+          <div className="grid grid-cols-3 border-y border-line">
+            <Tile label="Files" value={count.format(summary.files)} />
+            <Tile
+              label="Imports"
+              value={count.format(summary.imports)}
+              note={notFollowed > 0 ? `${count.format(notFollowed)} not followed` : undefined}
+            />
+            <Tile label="Routes" value="—" note="not extracted" />
+          </div>
+          {/* The only files identified by convention so far are the ones a
+              framework or tool loads. */}
+          <Facts rows={[["Not identified by convention", count.format(summary.files - summary.entries)]]} />
           {adapter === "none" && (
             <p className="px-3 pb-2 text-[11px] leading-4 text-ink-muted">
               No adapter recognised this repository&apos;s framework, so no routes were extracted, and only tool
               conventions (config, tests, type declarations) identified files.
             </p>
           )}
-          <Section title="Most imported" unit="imported by">
+          <Section title="Most imported" total={summary.imported.length} unit="imported by">
             <PathList
-              paths={summary.mostImported.map((f) => [f.path, f.fanIn])}
+              paths={imported.map((f) => [f.path, f.fanIn])}
+              way="in"
               empty="Nothing in this repository imports another file in it."
+              more={summary.imported.length - imported.length}
+              onMore={() => setAllImported(true)}
             />
           </Section>
           <Section title="Nothing imports these" total={summary.unimported.length} unit="imports">
+            <Note>Where reading starts. The ones importing most reach furthest.</Note>
             <PathList
               paths={unimported.map((f) => [f.path, f.fanOut])}
+              way="out"
               empty="Every file is imported by another."
               more={summary.unimported.length - unimported.length}
               onMore={() => setAllUnimported(true)}
@@ -165,10 +191,10 @@ export function DetailPane({ repository, adapter, files, edges, folding, selecti
             />
             <WalkButtons walk={walk} onWalk={setWalk} />
             {walk !== null && <Walk start={file.path} direction={walk} neighbours={neighbours} />}
-            <Section title="Imports" total={n.imports.length}>
+            <Section title="Imports" total={n.imports.length} way="out">
               <PathList paths={n.imports.map((path) => [path])} empty="No files in this repository." />
             </Section>
-            <Section title="Imported by" total={n.importedBy.length}>
+            <Section title="Imported by" total={n.importedBy.length} way="in">
               <PathList paths={n.importedBy.map((path) => [path])} empty="No files in this repository." />
             </Section>
           </>
@@ -328,6 +354,7 @@ function InsightList({ insights, adapter }: { insights: Insights; adapter: strin
         )}
         <PathList
           paths={heavilyImported.files.map((f) => [f.path, f.fanIn])}
+          way="in"
           empty="No file has an unusual number of importers."
         />
       </Section>
@@ -370,6 +397,17 @@ function Note({ children }: { children: ReactNode }) {
   return <p className="px-3 pb-1 text-[11px] leading-4 text-ink-muted">{children}</p>;
 }
 
+/** One of the summary's three figures, with what qualifies it underneath. */
+function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="border-l border-line px-3 py-1.5 first:border-l-0">
+      <p className="text-[11px] leading-4 text-ink-muted">{label}</p>
+      <p className="text-sm leading-5 tabular-nums">{value}</p>
+      {note !== undefined && <p className="text-[11px] leading-4 text-ink-muted">{note}</p>}
+    </div>
+  );
+}
+
 function Facts({ rows }: { rows: readonly (readonly [string, string])[] }) {
   return (
     <dl className="px-3 py-2 text-xs">
@@ -386,12 +424,15 @@ function Facts({ rows }: { rows: readonly (readonly [string, string])[] }) {
 function Section({
   title,
   total,
+  way,
   unit,
   children,
 }: {
   title: string;
   /** How many there are in all, when the heading should say. */
   total?: number;
+  /** Whether the total counts files importing ("in") or files imported ("out"): it takes that direction's arrow and colour. */
+  way?: "in" | "out";
   /** What each row's number counts. */
   unit?: string;
   children: ReactNode;
@@ -400,7 +441,12 @@ function Section({
     <section className="border-t border-line pt-1">
       <h3 className="flex h-6 items-center gap-1.5 px-3 text-xs">
         <span className="font-medium">{title}</span>
-        {total !== undefined && <span className="text-ink-muted tabular-nums">{count.format(total)}</span>}
+        {total !== undefined &&
+          (way === undefined ? (
+            <span className="text-ink-muted tabular-nums">{count.format(total)}</span>
+          ) : (
+            <FanCount way={way} n={total} />
+          ))}
         {unit !== undefined && <span className="ml-auto text-[11px] text-ink-muted">{unit}</span>}
       </h3>
       {children}
@@ -411,11 +457,14 @@ function Section({
 /** Paths, each with the number its section counts if there is one. */
 function PathList({
   paths,
+  way,
   empty,
   more = 0,
   onMore,
 }: {
   paths: readonly (readonly [path: string, n?: number])[];
+  /** The numbers count files importing each path ("in") or that it imports ("out"). */
+  way?: "in" | "out";
   empty: string;
   /** Rows not listed yet. */
   more?: number;
@@ -425,7 +474,7 @@ function PathList({
   return (
     <ul className="text-xs">
       {paths.map(([path, n]) => (
-        <PathRow key={path} path={path} n={n} />
+        <PathRow key={path} path={path} n={n} way={way} />
       ))}
       {more > 0 && (
         <li>
@@ -443,7 +492,7 @@ function PathList({
   );
 }
 
-function PathRow({ path, n }: { path: string; n?: number }) {
+function PathRow({ path, n, way }: { path: string; n?: number; way?: "in" | "out" }) {
   const { hovered, select, hover } = usePathLinks();
   const slash = path.lastIndexOf("/");
   return (
@@ -462,7 +511,15 @@ function PathRow({ path, n }: { path: string; n?: number }) {
           <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
           <span className="min-w-0 truncate">{path.slice(slash + 1)}</span>
         </span>
-        {n !== undefined && <span className="ml-auto shrink-0 pl-2 text-ink-muted tabular-nums">{count.format(n)}</span>}
+        {n !== undefined && (
+          <span className="ml-auto shrink-0 pl-2">
+            {way === undefined ? (
+              <span className="text-ink-muted tabular-nums">{count.format(n)}</span>
+            ) : (
+              <FanCount way={way} n={n} />
+            )}
+          </span>
+        )}
       </button>
     </li>
   );
