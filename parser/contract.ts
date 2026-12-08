@@ -1,7 +1,7 @@
 // The shape the parser writes. Everything built after the parser reads this,
 // so changing it changes every consumer: bump FORMAT_VERSION with any change.
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export const EDGE_KINDS = ["import", "re_export", "dynamic_import"] as const;
 export type EdgeKind = (typeof EDGE_KINDS)[number];
@@ -18,6 +18,12 @@ export interface ParsedFile {
   fanIn: number;
   /** Distinct files this one imports. */
   fanOut: number;
+  /**
+   * Loaded by a framework or a tool because of where it sits or what it's
+   * called, rather than by an import: a page, a route handler, a config file,
+   * a test. Nothing importing it says nothing about whether it's used.
+   */
+  entry: boolean;
 }
 
 /** One per source, target and kind. Both ends are always files in the list. */

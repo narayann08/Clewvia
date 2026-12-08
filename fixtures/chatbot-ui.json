@@ -1,6 +1,6 @@
 {
-  "formatVersion": 1,
-  "adapter": "none",
+  "formatVersion": 2,
+  "adapter": "nextjs",
   "files": [
     {
       "path": "__tests__/lib/openapi-conversion.test.ts",
@@ -8,7 +8,8 @@
       "lines": 369,
       "hash": "def4b67ba0149bcf187d913032d75dda94086ddcddb101212db57f32280aa825",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "__tests__/playwright-test/playwright.config.ts",
@@ -16,7 +17,8 @@
       "lines": 77,
       "hash": "6e77239ee8f3d2912ac2fbf9891c552a6ec24dd0bad57dcfa2e1b20feca0640b",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "__tests__/playwright-test/tests/login.spec.ts",
@@ -24,7 +26,8 @@
       "lines": 46,
       "hash": "9b0d6372bf2d07b48247f385f32ed0ab8ebbab91a63676dc54547bb95e27bbf2",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "app/[locale]/[workspaceid]/chat/[chatid]/page.tsx",
@@ -32,7 +35,8 @@
       "lines": 7,
       "hash": "8bba8dd9f36a1f0bc6cc9237d7ea2d46d515b63fd4b252d50049e7f69bd67eb9",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "app/[locale]/[workspaceid]/chat/page.tsx",
@@ -40,7 +44,8 @@
       "lines": 58,
       "hash": "0ead299c90b6677bee8cddf70db819dc5f83566d95f27cd0c03ea937afe9109a",
       "fanIn": 0,
-      "fanOut": 9
+      "fanOut": 9,
+      "entry": true
     },
     {
       "path": "app/[locale]/[workspaceid]/layout.tsx",
@@ -48,7 +53,8 @@
       "lines": 183,
       "hash": "9c2d4a92477f1d2d70f35fb9cc2919320af6438df5189f48cc3b20395ceb865e",
       "fanIn": 0,
-      "fanOut": 17
+      "fanOut": 17,
+      "entry": true
     },
     {
       "path": "app/[locale]/[workspaceid]/page.tsx",
@@ -56,7 +62,8 @@
       "lines": 14,
       "hash": "1346afd56c46dcd10ab7af5a87f2a37d81bf8b31d73b463d20ab512dfc9384df",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "app/[locale]/help/page.tsx",
@@ -64,7 +71,8 @@
       "lines": 7,
       "hash": "a5859890b4acbfd8a12e34925dbf93c6eb3b23c8ad0156b82880f303e28211ad",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "app/[locale]/layout.tsx",
@@ -72,7 +80,8 @@
       "lines": 107,
       "hash": "351d8e442fde228713040be3f1b539b42cc3d8408733d957811e55be17867f95",
       "fanIn": 0,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": true
     },
     {
       "path": "app/[locale]/loading.tsx",
@@ -80,7 +89,8 @@
       "lines": 9,
       "hash": "a0b20a46e419656ac50f2c6a17a80c8a0c6dcd3685a367693d13553d811c8454",
       "fanIn": 2,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "app/[locale]/login/page.tsx",
@@ -88,7 +98,8 @@
       "lines": 221,
       "hash": "611dd7b859d7f1365fffcfbf94aa537fdc63f3d5acb825af332c61fed4bfbda0",
       "fanIn": 0,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": true
     },
     {
       "path": "app/[locale]/login/password/page.tsx",
@@ -96,7 +107,8 @@
       "lines": 30,
       "hash": "bad77b82dc03a0eb50f6321a5ca34422dc9079dfa9b500524d6e2ddf4b4fb31e",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/[locale]/page.tsx",
@@ -104,7 +116,8 @@
       "lines": 28,
       "hash": "c77efa8e6cf92ccc67bc1f0f82a8104fec8a91148ea05219cda98115bb429d6e",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "app/[locale]/setup/page.tsx",
@@ -112,7 +125,8 @@
       "lines": 256,
       "hash": "734fb63d72e09a9002e5290ed9280ca597bedb8fcd91fa0e85f3583ef799e48d",
       "fanIn": 0,
-      "fanOut": 10
+      "fanOut": 10,
+      "entry": true
     },
     {
       "path": "app/api/assistants/openai/route.ts",
@@ -120,7 +134,8 @@
       "lines": 32,
       "hash": "f99b5b7d40b2d90debb10f6a0b0011b815275801813865f37d564e0e5dae0d33",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "app/api/chat/anthropic/route.ts",
@@ -128,7 +143,8 @@
       "lines": 111,
       "hash": "71abb5f5eff20294b1d45bd74475db7a7b4e2127747b89bfacc7fff177b06eaf",
       "fanIn": 0,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": true
     },
     {
       "path": "app/api/chat/azure/route.ts",
@@ -136,7 +152,8 @@
       "lines": 72,
       "hash": "0f9ceba03ea4faa7448f4eb5c7a2dce6eed08d12416bf4e7ff1de8a8bdc02faa",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/api/chat/custom/route.ts",
@@ -144,7 +161,8 @@
       "lines": 66,
       "hash": "ffe9bb2b8e9bdaa029b8dbdd2819affef708dd280a645ea2bff1d72bcd74076a",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/api/chat/google/route.ts",
@@ -152,7 +170,8 @@
       "lines": 64,
       "hash": "3eae66133167d93e8e64de959250bbb8e09d7f359529eb1a446d19f3a97a15db",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/api/chat/groq/route.ts",
@@ -160,7 +179,8 @@
       "lines": 55,
       "hash": "72d4c1f4f325c27dc9487d78767def03aa46c95b603d7aa8c6a5d2bd0045021c",
       "fanIn": 0,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": true
     },
     {
       "path": "app/api/chat/mistral/route.ts",
@@ -168,7 +188,8 @@
       "lines": 56,
       "hash": "f5e12e12ce1d9aa4aad0e9b94b09918ad0646363c7571553f48e9e15439da2f2",
       "fanIn": 0,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": true
     },
     {
       "path": "app/api/chat/openai/route.ts",
@@ -176,7 +197,8 @@
       "lines": 58,
       "hash": "14a8409191a35e31291ab47c6372d5a93e502082406cf8d2c354c927fa32be58",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/api/chat/openrouter/route.ts",
@@ -184,7 +206,8 @@
       "lines": 51,
       "hash": "cb40d19cd00f07894de101a0b80e75aa76b2c852243c604b9188790148ea6f3d",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/api/chat/perplexity/route.ts",
@@ -192,7 +215,8 @@
       "lines": 51,
       "hash": "2b9dff16c75b88a51e640a8d5f0685067190606a973fb1abfc2a952de8d16ab8",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/api/chat/tools/route.ts",
@@ -200,7 +224,8 @@
       "lines": 218,
       "hash": "8a40a837790210746b87524d7cece62251d4b8ac779737ddf360f48bb6b812ce",
       "fanIn": 0,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": true
     },
     {
       "path": "app/api/command/route.ts",
@@ -208,7 +233,8 @@
       "lines": 54,
       "hash": "efb33c64c4a334ee678df893522905b3ee02a6d650fc8d2dc1bde1abd1f8900d",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "app/api/keys/route.ts",
@@ -216,7 +242,8 @@
       "lines": 38,
       "hash": "2f79c8f701242e83f5c4bc5c49f31b3ee5dfec558fdc88c5f97b75ac2c4e6783",
       "fanIn": 0,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": true
     },
     {
       "path": "app/api/retrieval/process/docx/route.ts",
@@ -224,7 +251,8 @@
       "lines": 121,
       "hash": "0bb58f2bd28f13da388a5f51ed487e3f01a897e2d5ccfdd1e7d3e233a4c7f358",
       "fanIn": 0,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": true
     },
     {
       "path": "app/api/retrieval/process/route.ts",
@@ -232,7 +260,8 @@
       "lines": 175,
       "hash": "25f9360d73bcc936e80a874dd25027681c4ccb5e8cec8a27398265bfa8065708",
       "fanIn": 0,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": true
     },
     {
       "path": "app/api/retrieval/retrieve/route.ts",
@@ -240,7 +269,8 @@
       "lines": 102,
       "hash": "f9978342ee97923e7226bc559d21eff0a0e9965c7f332ab3c1556ff6ba1dcbad",
       "fanIn": 0,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": true
     },
     {
       "path": "app/api/username/available/route.ts",
@@ -248,7 +278,8 @@
       "lines": 37,
       "hash": "b333f6f46c867f9d1fd1501eed6a91cd9e30a6ebdded5279ea69e537e2545750",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "app/api/username/get/route.ts",
@@ -256,7 +287,8 @@
       "lines": 38,
       "hash": "9bc20aeb4d41da4af37acc5fce300832fbc4328ed96ac012a9ce266e59ac52e7",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "app/auth/callback/route.ts",
@@ -264,7 +296,8 @@
       "lines": 21,
       "hash": "938f76892c569af9ca0025fbb81862396083c9dcb5479777b8591e0824242e78",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": true
     },
     {
       "path": "components/chat/assistant-picker.tsx",
@@ -272,7 +305,8 @@
       "lines": 128,
       "hash": "c1d1b4d9b8691be6df474785257fac8fd62b052c2675423caf976411994a4895",
       "fanIn": 1,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/chat/chat-command-input.tsx",
@@ -280,7 +314,8 @@
       "lines": 48,
       "hash": "57896e09b080bdf2f333aa75067f3800ced87c357bd636f6ed20a6ec33b3c3be",
       "fanIn": 1,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": false
     },
     {
       "path": "components/chat/chat-files-display.tsx",
@@ -288,7 +323,8 @@
       "lines": 283,
       "hash": "5a0fd5af018b0a2f06ebdafeb2a135e9ede130e92318686128e4fba38e411e51",
       "fanIn": 1,
-      "fanOut": 9
+      "fanOut": 9,
+      "entry": false
     },
     {
       "path": "components/chat/chat-help.tsx",
@@ -296,7 +332,8 @@
       "lines": 208,
       "hash": "b8830172c88d8878901f7c0483ff353bd34fd39849a2d9a851e529c10f81d086",
       "fanIn": 2,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/chat/chat-helpers/index.ts",
@@ -304,7 +341,8 @@
       "lines": 511,
       "hash": "0e0903fed346dae77c068da91f2026ee7b9777a4f3dab3c48a4d4e442980090e",
       "fanIn": 1,
-      "fanOut": 9
+      "fanOut": 9,
+      "entry": false
     },
     {
       "path": "components/chat/chat-hooks/use-chat-handler.tsx",
@@ -312,7 +350,8 @@
       "lines": 422,
       "hash": "202b484679ee2b4875230598bc62034dc14a3a487cbad9793499e0ec200b5527",
       "fanIn": 10,
-      "fanOut": 12
+      "fanOut": 12,
+      "entry": false
     },
     {
       "path": "components/chat/chat-hooks/use-chat-history.tsx",
@@ -320,7 +359,8 @@
       "lines": 77,
       "hash": "cb091d4d3855cc2242cbbe91f78821a3bac4299f247f01ee2707977e333e45ed",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/chat/chat-hooks/use-prompt-and-command.tsx",
@@ -328,7 +368,8 @@
       "lines": 190,
       "hash": "86dbb830f97dcc898c0a4398f952179aa7631237b8d19fe90495ef05216c5d4b",
       "fanIn": 5,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/chat/chat-hooks/use-scroll.tsx",
@@ -336,7 +377,8 @@
       "lines": 87,
       "hash": "4348f874cf16f2e87c10fd876abdb9207063de668225459bddc0fe03c19cd788",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/chat/chat-hooks/use-select-file-handler.tsx",
@@ -344,7 +386,8 @@
       "lines": 204,
       "hash": "72bd54ec5868cb98774ae7044f9c90ef6edd7fc343149481ba0e4be059dbcb81",
       "fanIn": 3,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/chat/chat-input.tsx",
@@ -352,7 +395,8 @@
       "lines": 281,
       "hash": "def5fe6e8e2408f271c77bd844beedcaaf07ca1a910b9ef4e9d9908c94561ce4",
       "fanIn": 2,
-      "fanOut": 12
+      "fanOut": 12,
+      "entry": false
     },
     {
       "path": "components/chat/chat-messages.tsx",
@@ -360,7 +404,8 @@
       "lines": 38,
       "hash": "cb6540dacb3bc90907d283c6e8e55a03809f77d0eaedd2998ecf2bded4a00d40",
       "fanIn": 1,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": false
     },
     {
       "path": "components/chat/chat-retrieval-settings.tsx",
@@ -368,7 +413,8 @@
       "lines": 65,
       "hash": "ccdcb3339dbba6d4cb219f3b5eb3d9f5e2a61b0aa3e16dbcaaa3d7b472f9a5b6",
       "fanIn": 1,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": false
     },
     {
       "path": "components/chat/chat-scroll-buttons.tsx",
@@ -376,7 +422,8 @@
       "lines": 41,
       "hash": "e8af6cdfcd8e809c40685cdca801bff0c068caca933fecadf233e78943751338",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/chat/chat-secondary-buttons.tsx",
@@ -384,7 +431,8 @@
       "lines": 78,
       "hash": "5f4628a07b3771f72ac1d2f149a14fb7795867f97d2145d7ad75284216d5480f",
       "fanIn": 1,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/chat/chat-settings.tsx",
@@ -392,7 +440,8 @@
       "lines": 94,
       "hash": "4dda6c5a5be1054f3758865257addcb22d481921303511fdd61d145b382d0135",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/chat/chat-ui.tsx",
@@ -400,7 +449,8 @@
       "lines": 230,
       "hash": "906605e43026918584557fc550415cf22cb4aa1f8e451e0d3dd0b02df4002fc1",
       "fanIn": 2,
-      "fanOut": 18
+      "fanOut": 18,
+      "entry": false
     },
     {
       "path": "components/chat/file-picker.tsx",
@@ -408,7 +458,8 @@
       "lines": 158,
       "hash": "b356685c3c03beff7cffc452cb53550f5e3ab1fa59024fc382d2c8cfc3c11789",
       "fanIn": 1,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/chat/prompt-picker.tsx",
@@ -416,7 +467,8 @@
       "lines": 215,
       "hash": "ffa7dad2a452e62240e64377d42f80fb662d58641cd17ea9395e64cb1cb0a095",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/chat/quick-setting-option.tsx",
@@ -424,7 +476,8 @@
       "lines": 71,
       "hash": "fef3f1108dad04eb3974dd2344ebb17223a029066535cacd0909661cc3534e36",
       "fanIn": 1,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": false
     },
     {
       "path": "components/chat/quick-settings.tsx",
@@ -432,7 +485,8 @@
       "lines": 308,
       "hash": "ca33a32c9d14ef7de31b3e10052e84e4ec5c5f37cce829a7e7a29331305c91e1",
       "fanIn": 1,
-      "fanOut": 14
+      "fanOut": 14,
+      "entry": false
     },
     {
       "path": "components/chat/tool-picker.tsx",
@@ -440,7 +494,8 @@
       "lines": 110,
       "hash": "69454c9953c18c5a76c5d9203f72ae49f61a9c8cf20a427a9a327b9e1fa641f3",
       "fanIn": 1,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/icons/anthropic-svg.tsx",
@@ -448,7 +503,8 @@
       "lines": 44,
       "hash": "4e305ebbf5fd1fbb4c1de355408211639a6aeac19ea70d311a354968b2852c54",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/icons/chatbotui-svg.tsx",
@@ -456,7 +512,8 @@
       "lines": 37,
       "hash": "5bee0a1eaf6738964fb195e49fe66989b6e577c3d32b1559097a4ec1be9496ea",
       "fanIn": 2,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/icons/google-svg.tsx",
@@ -464,7 +521,8 @@
       "lines": 42,
       "hash": "edf455e079503fae7cbea19ddb96a9942299c96e7c2658615c21c2163d5d2561",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/icons/openai-svg.tsx",
@@ -472,7 +530,8 @@
       "lines": 31,
       "hash": "dca2cb7c05ecba93b7d9b5e8a931b964c997bf648a124f1c4ce1134254846ca9",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/messages/message-actions.tsx",
@@ -480,7 +539,8 @@
       "lines": 117,
       "hash": "3f3fb194348d00366097d30ad735007a45627c35cf0a89f5fa59332d0f44d2a0",
       "fanIn": 2,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/messages/message-codeblock.tsx",
@@ -488,7 +548,8 @@
       "lines": 135,
       "hash": "49a081d875ceb017268c433b08a6646bf29b5897bad960242c20de37ea508547",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/messages/message-markdown-memoized.tsx",
@@ -496,7 +557,8 @@
       "lines": 9,
       "hash": "e978f6b864b0346beaa0ca41709b6a2fc433ea6485ad0350b622663430a9b68c",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/messages/message-markdown.tsx",
@@ -504,7 +566,8 @@
       "lines": 65,
       "hash": "e19065da4f80cd4c3a3e312161f290b5805e2de2ef52bc28d0e5a2217a3f45ab",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/messages/message-replies.tsx",
@@ -512,7 +575,8 @@
       "lines": 51,
       "hash": "a3fb09e6e0e46b4748abd3a5eac2733fe5e187d44d44e9d3ecc08f6f1bea4b2f",
       "fanIn": 0,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/messages/message.tsx",
@@ -520,7 +584,8 @@
       "lines": 445,
       "hash": "5d7e7972b07af7a9036112dd0b24415cc14afe606679af4381dbd2e96fd231a9",
       "fanIn": 1,
-      "fanOut": 14
+      "fanOut": 14,
+      "entry": false
     },
     {
       "path": "components/models/model-icon.tsx",
@@ -528,7 +593,8 @@
       "lines": 107,
       "hash": "b74da4da4136e6bd2be25062708003469b6b97238cfb5ea7ba8dfeb1e429b1f2",
       "fanIn": 7,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/models/model-option.tsx",
@@ -536,7 +602,8 @@
       "lines": 49,
       "hash": "55cdfec9c364bb6c38e5c95958f94dc47e8feae911a595dff2f98ea45caa5853",
       "fanIn": 1,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/models/model-select.tsx",
@@ -544,7 +611,8 @@
       "lines": 203,
       "hash": "2953c503bd384b40918f3ad0f108f1f9a0f95131631da2bbd25e2d2d6735f41b",
       "fanIn": 1,
-      "fanOut": 8
+      "fanOut": 8,
+      "entry": false
     },
     {
       "path": "components/setup/api-step.tsx",
@@ -552,7 +620,8 @@
       "lines": 243,
       "hash": "4f6aa0366176abb2daa81f006169cbce317a6f1b8f00386194126ae2118d1edf",
       "fanIn": 1,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/setup/finish-step.tsx",
@@ -560,7 +629,8 @@
       "lines": 18,
       "hash": "66eb46b7ffcf908ccb6f35630d807e255e7d128104f3075ff9af4421cf19e0ef",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/setup/profile-step.tsx",
@@ -568,7 +638,8 @@
       "lines": 149,
       "hash": "3f0f5cd4b9000d16ad782d4c97d63534bce0dac3a498590f6d3ba44ccd24c691",
       "fanIn": 1,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": false
     },
     {
       "path": "components/setup/step-container.tsx",
@@ -576,7 +647,8 @@
       "lines": 89,
       "hash": "19064992a91325c0f5be7d27eb87e739d488bd71055944bc2210b2166814dd85",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/all/sidebar-create-item.tsx",
@@ -584,7 +656,8 @@
       "lines": 254,
       "hash": "bcea0d47c2dab08622fac0726d387b01254bff6812746a95f5e59b77b826124e",
       "fanIn": 7,
-      "fanOut": 19
+      "fanOut": 19,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/all/sidebar-delete-item.tsx",
@@ -592,7 +665,8 @@
       "lines": 142,
       "hash": "1bbd50a4009269cd5aebb29a74c6b6f493e6617c8a82d4ad0a1545ce42272e7a",
       "fanIn": 1,
-      "fanOut": 14
+      "fanOut": 14,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/all/sidebar-display-item.tsx",
@@ -600,7 +674,8 @@
       "lines": 127,
       "hash": "e3e679f1eb424e191becfc903d262115fab52a6306d080a9166d1704ef7f9c7c",
       "fanIn": 7,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/all/sidebar-update-item.tsx",
@@ -608,7 +683,8 @@
       "lines": 680,
       "hash": "65ba887897b4f018a8b738c26d140961e4f634aa7f9e14557599e6d3d3d28240",
       "fanIn": 1,
-      "fanOut": 22
+      "fanOut": 22,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/assistants/assistant-item.tsx",
@@ -616,7 +692,8 @@
       "lines": 303,
       "hash": "6952ad0f808f7dc6c1155a25495ac17bee7d86436db2243c724dd59e4593cd53",
       "fanIn": 1,
-      "fanOut": 10
+      "fanOut": 10,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/assistants/assistant-retrieval-select.tsx",
@@ -624,7 +701,8 @@
       "lines": 197,
       "hash": "2846d70d34e909a8d7bc728c809db65205ba3ddfb7760a20507e39252b260859",
       "fanIn": 2,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/assistants/assistant-tool-select.tsx",
@@ -632,7 +710,8 @@
       "lines": 161,
       "hash": "a095e96d6ae014c772f1cf0236e5308b7917e78217bc0f2351e5634233034b56",
       "fanIn": 2,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/assistants/create-assistant.tsx",
@@ -640,7 +719,8 @@
       "lines": 211,
       "hash": "0631352135f0198f4e563d34fdc24901516ed819075d5a8acb2c932cbda94dd6",
       "fanIn": 1,
-      "fanOut": 10
+      "fanOut": 10,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/chat/chat-item.tsx",
@@ -648,7 +728,8 @@
       "lines": 110,
       "hash": "eb53d9b637ed16bfdd214e5e40f3d249e6c6f31da5e94b05f7d0d05b42ec6ff0",
       "fanIn": 1,
-      "fanOut": 9
+      "fanOut": 9,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/chat/delete-chat.tsx",
@@ -656,7 +737,8 @@
       "lines": 80,
       "hash": "f4e4efacc97aed30834bfd42543865885db1bb93db264c8ce3e9180fa0a9e60e",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/chat/update-chat.tsx",
@@ -664,7 +746,8 @@
       "lines": 76,
       "hash": "aa972f2d586a5105fbc8696c4726b5f8aa53c1b285c14f7f7f226842e374facb",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/collections/collection-file-select.tsx",
@@ -672,7 +755,8 @@
       "lines": 155,
       "hash": "edde3784223a34ffe922921d8d0d01dd40df2cbfa29f72ac44884b758198fb93",
       "fanIn": 2,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/collections/collection-item.tsx",
@@ -680,7 +764,8 @@
       "lines": 117,
       "hash": "4e5ff2d8f1e417b1d2624b48d909337ed5b10ec50049e9a74219277d1ee20a2b",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/collections/create-collection.tsx",
@@ -688,7 +773,8 @@
       "lines": 100,
       "hash": "827e82be72816fdd4154f3a7ffb2b990de01a0b50b8a4f96885cf3af76c00cbd",
       "fanIn": 1,
-      "fanOut": 8
+      "fanOut": 8,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/files/create-file.tsx",
@@ -696,7 +782,8 @@
       "lines": 93,
       "hash": "f60687b1029a8b2781474393ec9adbe3f31482174cb931f838adfcc70b24e72f",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/files/file-item.tsx",
@@ -704,7 +791,8 @@
       "lines": 95,
       "hash": "78e21cc6ce31aa3625bd62da1a74f46091c91a291d8c56ba1162b454ea9fcc09",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/folders/delete-folder.tsx",
@@ -712,7 +800,8 @@
       "lines": 141,
       "hash": "1bf01cb1a5b8aefab76dbcca23f51adf5bcfa776678f0af47f9f410325e36e93",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/folders/folder-item.tsx",
@@ -720,7 +809,8 @@
       "lines": 114,
       "hash": "e8d1b7433e0cdec20ca067e99f7b59a75834a2f38b9e4ed70401b74b8e683406",
       "fanIn": 1,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/folders/update-folder.tsx",
@@ -728,7 +818,8 @@
       "lines": 76,
       "hash": "1c9b85956b13376c441b29e24c36a558e17bed31073fb38b93f06771f1c29c49",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/models/create-model.tsx",
@@ -736,7 +827,8 @@
       "lines": 117,
       "hash": "7ccb13cdcbfcb0d37203e434c7b01e880b3ea0928d35d1faaf7a0fb001f0f25b",
       "fanIn": 1,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/models/model-item.tsx",
@@ -744,7 +836,8 @@
       "lines": 102,
       "hash": "0c4d8313a4a266babe830e7d12b58872bb9e54a45a767f50db91eedcd31538c8",
       "fanIn": 1,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/presets/create-preset.tsx",
@@ -752,7 +845,8 @@
       "lines": 81,
       "hash": "f8b1aeda70e84ff282524ec02dd46a4606e5073e37316d844b38501a35468089",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/presets/preset-item.tsx",
@@ -760,7 +854,8 @@
       "lines": 75,
       "hash": "eec4f5dd1a6ac8e66396065ad8fe41031f6f425bb86e658ec2119aacd3d0cdc8",
       "fanIn": 1,
-      "fanOut": 8
+      "fanOut": 8,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/prompts/create-prompt.tsx",
@@ -768,7 +863,8 @@
       "lines": 72,
       "hash": "62add8b72f6c7135bd766f531592e93add25317f1ee26a095a11bbd1919e44b7",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/prompts/prompt-item.tsx",
@@ -776,7 +872,8 @@
       "lines": 57,
       "hash": "10d587cc46d81ad86342b0a40712039cb30451391cbf361ef3bb823e3c215371",
       "fanIn": 1,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/tools/create-tool.tsx",
@@ -784,7 +881,8 @@
       "lines": 172,
       "hash": "4723f6710aaf0dadffd7c9be44f81cf9fcc889707908b9a53d04a835395b630e",
       "fanIn": 1,
-      "fanOut": 8
+      "fanOut": 8,
+      "entry": false
     },
     {
       "path": "components/sidebar/items/tools/tool-item.tsx",
@@ -792,7 +890,8 @@
       "lines": 166,
       "hash": "b974c3a3bbb840ce377acc19c9ce6aedbd1162cbec2cb31878f4f81ee5eb37f1",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/sidebar/sidebar-content.tsx",
@@ -800,7 +899,8 @@
       "lines": 50,
       "hash": "3312c8b5bbcddd2599bd3df81439ef6d612a522a9ba817977d2921eabbe53143",
       "fanIn": 1,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/sidebar/sidebar-create-buttons.tsx",
@@ -808,7 +908,8 @@
       "lines": 157,
       "hash": "9f6b7d033d699778035f2cd7484ddc0786bb0eac529b95fedc3e8ece8521b5d2",
       "fanIn": 1,
-      "fanOut": 12
+      "fanOut": 12,
+      "entry": false
     },
     {
       "path": "components/sidebar/sidebar-data-list.tsx",
@@ -816,7 +917,8 @@
       "lines": 344,
       "hash": "958bd306a29257211b84794afbbf9350344bfd3f2319db9911bdf777495046f1",
       "fanIn": 1,
-      "fanOut": 22
+      "fanOut": 22,
+      "entry": false
     },
     {
       "path": "components/sidebar/sidebar-search.tsx",
@@ -824,7 +926,8 @@
       "lines": 23,
       "hash": "8978b3e2420594f4a03b8cc47f2603a9b303b3150f8c510a671e8ec68f3079ef",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/sidebar/sidebar-switch-item.tsx",
@@ -832,7 +935,8 @@
       "lines": 33,
       "hash": "6f8efd3ad1719fd7d40902e95a8ac6db09a5a19cbabc50e7c92852601d74fdb4",
       "fanIn": 1,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "components/sidebar/sidebar-switcher.tsx",
@@ -840,7 +944,8 @@
       "lines": 93,
       "hash": "0e7b03bacea00fc0f8b1eddab73d62d59df94ae636baae6d59c4abd7f031f7a6",
       "fanIn": 6,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/sidebar/sidebar.tsx",
@@ -848,7 +953,8 @@
       "lines": 111,
       "hash": "fb3dae4011fa3b3807c0df24892ae88e6ff8d505307bd2a7d8d34634e3d1d06a",
       "fanIn": 1,
-      "fanOut": 8
+      "fanOut": 8,
+      "entry": false
     },
     {
       "path": "components/ui/accordion.tsx",
@@ -856,7 +962,8 @@
       "lines": 58,
       "hash": "ce30bcc5e14914975439405359ace6559790bbeb8354e2f75d067fe60c8fbe31",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/advanced-settings.tsx",
@@ -864,7 +971,8 @@
       "lines": 40,
       "hash": "e682f8ea1c8a552e4cd21d3007e26093825b75a5abbdc0fdf08ee45b344b803f",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/alert-dialog.tsx",
@@ -872,7 +980,8 @@
       "lines": 141,
       "hash": "895965528d43d9bf26c5fc1c99ccd6954bdf750dd2d813e401eb88c068e179c0",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/ui/alert.tsx",
@@ -880,7 +989,8 @@
       "lines": 59,
       "hash": "de83b531a546659b9f07a8706e614c12a5db4aa7789e8bb62d056f8625843c26",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/aspect-ratio.tsx",
@@ -888,7 +998,8 @@
       "lines": 7,
       "hash": "589c299c27e2ad99c2e96c9a90e6ad49051cf99fc88f0c42a13465177379186f",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/ui/avatar.tsx",
@@ -896,7 +1007,8 @@
       "lines": 50,
       "hash": "a9c988e11bd608bb853c9b2d2b56d1db0124febf0619c591b1d9c4def112d1ea",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/badge.tsx",
@@ -904,7 +1016,8 @@
       "lines": 36,
       "hash": "3f2af0bd8ada09bccc9c328759968f72a6e00a953e7b00714d55147f4aede026",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/brand.tsx",
@@ -912,7 +1025,8 @@
       "lines": 26,
       "hash": "840b05236cd6273c70f498dfe4ca98060376cbd67eb489472a0d7626c6df9aa3",
       "fanIn": 2,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/button.tsx",
@@ -920,7 +1034,8 @@
       "lines": 56,
       "hash": "3ea5931703ccbb75cef63df05f662fadec543701d6ff333bc3d886698e788ba0",
       "fanIn": 34,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/calendar.tsx",
@@ -928,7 +1043,8 @@
       "lines": 66,
       "hash": "f2b45e7b252273f0ecf0c0857804d299a06ceffc8730929615479d2ba1eb34c5",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/ui/card.tsx",
@@ -936,7 +1052,8 @@
       "lines": 79,
       "hash": "80c4aeb21a2adc4853610018d0ebb9d9d9062c8c3a9e2e90849a5e3d59c995a1",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/chat-settings-form.tsx",
@@ -944,7 +1061,8 @@
       "lines": 253,
       "hash": "9ca375c9367f40fcc05d4f49b490d71db8bdd5243a382e8962ee54dc22f66f28",
       "fanIn": 6,
-      "fanOut": 11
+      "fanOut": 11,
+      "entry": false
     },
     {
       "path": "components/ui/checkbox.tsx",
@@ -952,7 +1070,8 @@
       "lines": 30,
       "hash": "d142290e3d236b8407d3bf708585d3efbba68787ff343f496dfbdcda37cdd2b5",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/collapsible.tsx",
@@ -960,7 +1079,8 @@
       "lines": 11,
       "hash": "f4cdd104de29928bfcd40b865c7d08eed9157a537fbb8b5e6d0921f02b63cc04",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/ui/command.tsx",
@@ -968,7 +1088,8 @@
       "lines": 155,
       "hash": "295967b12b9afc9b8188f45523f628e940c3a1218a3ddc797e35c13fed994bb6",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/ui/context-menu.tsx",
@@ -976,7 +1097,8 @@
       "lines": 200,
       "hash": "e70068b637dff6698f031f3538b0a4baeec57f9ba97e86a86e1e4eaf17da197f",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/dashboard.tsx",
@@ -984,7 +1106,8 @@
       "lines": 133,
       "hash": "423f14f7400a0b200f7f56e820dcc143f9a43ce2c1554f37336b3c2b7ef7cd60",
       "fanIn": 2,
-      "fanOut": 9
+      "fanOut": 9,
+      "entry": false
     },
     {
       "path": "components/ui/dialog.tsx",
@@ -992,7 +1115,8 @@
       "lines": 121,
       "hash": "b5b0b89574e9dd216424526d68bc29309473b6b42b94bd13f5ecac1ca0924e35",
       "fanIn": 13,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/dropdown-menu.tsx",
@@ -1000,7 +1124,8 @@
       "lines": 200,
       "hash": "631072a7c107a0b38204e3d8dadbe47a6b733eda350810fba2a30197fe7f1328",
       "fanIn": 8,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/file-icon.tsx",
@@ -1008,7 +1133,8 @@
       "lines": 36,
       "hash": "7b062fa339b949caf23428d2de93d18fce9ecb96155d8356b5d5d893256d7359",
       "fanIn": 4,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/ui/file-preview.tsx",
@@ -1016,7 +1142,8 @@
       "lines": 68,
       "hash": "9f6ffd6420409cd3169e7e109fdc6003309e6b32e484766e08aa094abdf23b13",
       "fanIn": 2,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/ui/form.tsx",
@@ -1024,7 +1151,8 @@
       "lines": 176,
       "hash": "f6f8e44b38dcd43350add2bfadf565165d857698fc8ddf85e8643e4cefa29c58",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/ui/hover-card.tsx",
@@ -1032,7 +1160,8 @@
       "lines": 29,
       "hash": "96725c20242fe81a5b9d01d84eebc4bd39d4794a0fd560cd8708f030b5ad7f0d",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/image-picker.tsx",
@@ -1040,7 +1169,8 @@
       "lines": 98,
       "hash": "5c39fcbebe35ac2525500d95f62d0cedaecc699c2ff3a65100e7a1a408f4b52c",
       "fanIn": 4,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/input.tsx",
@@ -1048,7 +1178,8 @@
       "lines": 25,
       "hash": "667de3330ea2cbe0f8284cf890e3169b3c679250114d629a5ad4d4007bd7c3cf",
       "fanIn": 34,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/label.tsx",
@@ -1056,7 +1187,8 @@
       "lines": 26,
       "hash": "4ae61df45e276a24ddb638cfe20dd0d917269241f5683abe535bf5314d3aaffa",
       "fanIn": 26,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/limit-display.tsx",
@@ -1064,7 +1196,8 @@
       "lines": 14,
       "hash": "ec85fcdf6674304660cfe17baa951b726a45688d2e5abdbe418e9ebddbced895",
       "fanIn": 3,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/ui/menubar.tsx",
@@ -1072,7 +1205,8 @@
       "lines": 236,
       "hash": "6e465fa4b2569efb65ce1f2c17af6058ad1cef069531fd0c656f8e9c16d02b0c",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/navigation-menu.tsx",
@@ -1080,7 +1214,8 @@
       "lines": 128,
       "hash": "553fea0fda8fa397b73f129d479f0e8421a8d939b08a121cc80c872477cfb36a",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/popover.tsx",
@@ -1088,7 +1223,8 @@
       "lines": 31,
       "hash": "91d27461d5e6aceea08b82914c520e7208332ca4c3a2f426adf4d5b202e76f04",
       "fanIn": 4,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/progress.tsx",
@@ -1096,7 +1232,8 @@
       "lines": 28,
       "hash": "9b5b69cd7a00b52aba2aec64e3332c91ca04f44c9c62ae6973ef282ecbcb3a69",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/radio-group.tsx",
@@ -1104,7 +1241,8 @@
       "lines": 44,
       "hash": "d19ffc7eb749e039776ca6c4fdbd0d1611074ab2c051d433f726d2d5e77db47f",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/screen-loader.tsx",
@@ -1112,7 +1250,8 @@
       "lines": 12,
       "hash": "3f4d046e0891cc5b616790bc3468d85fe12fba67c39c8d83e3b3cf5957fc6cdd",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/ui/scroll-area.tsx",
@@ -1120,7 +1259,8 @@
       "lines": 48,
       "hash": "6e8924f2ad7871287c6176bb4bb50a95b1bb96a657d5b8c4a8e6f4467359ef0a",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/select.tsx",
@@ -1128,7 +1268,8 @@
       "lines": 160,
       "hash": "4acd7ae03621ff7bb2dece550c20c6a1642d2389f0a42b1879f903d7014c56a2",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/separator.tsx",
@@ -1136,7 +1277,8 @@
       "lines": 31,
       "hash": "87a41e747b3a427c77ce1aee211f89fd3ece781334fe8d27fc0c67b025bf61f5",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/sheet.tsx",
@@ -1144,7 +1286,8 @@
       "lines": 139,
       "hash": "7f2bd4c7b28d5def3f8a8d5692782481f20aaa54e7821f07ffbe8e13ca03bfaf",
       "fanIn": 5,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/skeleton.tsx",
@@ -1152,7 +1295,8 @@
       "lines": 15,
       "hash": "d0d3ac95bb76ce3b90bf1e5f142e704ed086dd47d3c3597cdd5ce998488d1991",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/slider.tsx",
@@ -1160,7 +1304,8 @@
       "lines": 28,
       "hash": "e0cbfc8830cbde4eefc755a742456dfeeadb2d116e65d87d3aa9fffc0936c686",
       "fanIn": 2,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/sonner.tsx",
@@ -1168,7 +1313,8 @@
       "lines": 31,
       "hash": "c4ab4323d41e26f5796d34f923f463a7268ee942cb4c8ddf71420df68bf3a393",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "components/ui/submit-button.tsx",
@@ -1176,7 +1322,8 @@
       "lines": 17,
       "hash": "dd2a5685546e5bcffd1b90560a8e0d699c324e4163f285f34e73857967204121",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/switch.tsx",
@@ -1184,7 +1331,8 @@
       "lines": 29,
       "hash": "ca86dce3e30e3033847abdb3283bf4e4268815d874d25ce3e8e18db7c8171663",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/table.tsx",
@@ -1192,7 +1340,8 @@
       "lines": 117,
       "hash": "49729e096c6ba34a1cdf7043f0f506b43e67788958bb636e295a93524b11dd70",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/tabs.tsx",
@@ -1200,7 +1349,8 @@
       "lines": 55,
       "hash": "92ed0b596c58ca3476f5612208ad5f3b11dcb154a8ec6807e4f0aaff0a6be3dc",
       "fanIn": 7,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/textarea-autosize.tsx",
@@ -1208,7 +1358,8 @@
       "lines": 55,
       "hash": "956ef8d41dbfe937fe58c1516d18c41ebafa4b99b462e737574a29bf5bc75deb",
       "fanIn": 11,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/textarea.tsx",
@@ -1216,7 +1367,8 @@
       "lines": 24,
       "hash": "732f9576fad657b1c27c381895211535c50cfe271762219bd941c18a5c160334",
       "fanIn": 0,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/toast.tsx",
@@ -1224,7 +1376,8 @@
       "lines": 127,
       "hash": "96812d68077e225e1a40a0300deed515522760d919ab8bfabb036859c77a5735",
       "fanIn": 2,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/toaster.tsx",
@@ -1232,7 +1385,8 @@
       "lines": 35,
       "hash": "6a261e8f3f6c8107abbef8891881dcaafac3472dfa7b4797bb239c697adfeb5c",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/ui/toggle-group.tsx",
@@ -1240,7 +1394,8 @@
       "lines": 61,
       "hash": "f2c9b9f3dade80c6ded413b969e4690690eaa1670c69821250106c8f681ad6ea",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/ui/toggle.tsx",
@@ -1248,7 +1403,8 @@
       "lines": 45,
       "hash": "e6c87ff0ad3484f286682898c68d326b651c1cf647f53ccdb37ae51ff59bf48a",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/tooltip.tsx",
@@ -1256,7 +1412,8 @@
       "lines": 30,
       "hash": "79183b79db63376ff6087887d55191690c6be6b3aaf396fa7f000737566aedc6",
       "fanIn": 2,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/use-toast.ts",
@@ -1264,7 +1421,8 @@
       "lines": 189,
       "hash": "604be2f659994b62825a54b918f2fd5be996fcc6f55b55bc99071cc6b82aac47",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/ui/with-tooltip.tsx",
@@ -1272,7 +1430,8 @@
       "lines": 33,
       "hash": "595025b4f874c926f9ba4fcfbfeee6e6ea586531c865aaf56de72ef4938c17cc",
       "fanIn": 13,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/utility/alerts.tsx",
@@ -1280,7 +1439,8 @@
       "lines": 30,
       "hash": "1ffd6e15d34741f2cc47724f29d3218ca0d174a027c7025f5c8d49880e1ffc5c",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/utility/announcements.tsx",
@@ -1288,7 +1448,8 @@
       "lines": 168,
       "hash": "b2b3b1c902e846427e8940644a4517b3577b242fa65c4f6c0b49bcc721ce4e81",
       "fanIn": 1,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": false
     },
     {
       "path": "components/utility/change-password.tsx",
@@ -1296,7 +1457,8 @@
       "lines": 64,
       "hash": "46c6ff0bd70eab202ad734e6147a4a9dd971787e4fc05b0addc6410925ecf583",
       "fanIn": 1,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": false
     },
     {
       "path": "components/utility/command-k.tsx",
@@ -1304,7 +1466,8 @@
       "lines": 87,
       "hash": "7567d354fe16f6c6d15bdcd140b2daa2ed877ecadd19e1f3982b919712ab774a",
       "fanIn": 1,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": false
     },
     {
       "path": "components/utility/drawing-canvas.tsx",
@@ -1312,7 +1475,8 @@
       "lines": 108,
       "hash": "ecb87fe98e7857fee54a9760a3fe526629ce73c9120d3b2179c8b7b49dd93539",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/utility/global-state.tsx",
@@ -1320,7 +1484,8 @@
       "lines": 331,
       "hash": "fd913a489faab8dc2a77892c69b99e5e8bd61392d65cde4c11e3fb6c8b542532",
       "fanIn": 1,
-      "fanOut": 11
+      "fanOut": 11,
+      "entry": false
     },
     {
       "path": "components/utility/import.tsx",
@@ -1328,7 +1493,8 @@
       "lines": 292,
       "hash": "ee2495d6b1e95ce07f2cb768dc09bdfc3b8c8a9dc7541c75e1a5f787a6ab4c31",
       "fanIn": 0,
-      "fanOut": 13
+      "fanOut": 13,
+      "entry": false
     },
     {
       "path": "components/utility/profile-settings.tsx",
@@ -1336,7 +1502,8 @@
       "lines": 763,
       "hash": "b5fe68f0cda7f63ec3798a8699ff0b2f95abdcfa10e19b4395289e9820513ffa",
       "fanIn": 1,
-      "fanOut": 21
+      "fanOut": 21,
+      "entry": false
     },
     {
       "path": "components/utility/providers.tsx",
@@ -1344,7 +1511,8 @@
       "lines": 14,
       "hash": "a42b8ac3bdccaad86f0d88e0309458558f9386ac1c6f86a5b77e28393eb50ec1",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/utility/theme-switcher.tsx",
@@ -1352,7 +1520,8 @@
       "lines": 32,
       "hash": "1613f57170ec56a47bfa96bc35c1105478c0f15c0d73a39e77ade4db6c281ee9",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "components/utility/translations-provider.tsx",
@@ -1360,7 +1529,8 @@
       "lines": 18,
       "hash": "6ab66e3985b3712ba9b98388cacb131102bea66eb922f9030dd0af280b01555d",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "components/utility/workspace-switcher.tsx",
@@ -1368,7 +1538,8 @@
       "lines": 229,
       "hash": "8fa610726dd0961e2fc5cf8c3379be880066b727c341d91a6da1461dc1b8a442",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/workspace/assign-workspaces.tsx",
@@ -1376,7 +1547,8 @@
       "lines": 160,
       "hash": "0c30fe30a7b48b3c3f18a4b497cff2bb6705f8fef6d498933d4b3717af554d9b",
       "fanIn": 1,
-      "fanOut": 5
+      "fanOut": 5,
+      "entry": false
     },
     {
       "path": "components/workspace/delete-workspace.tsx",
@@ -1384,7 +1556,8 @@
       "lines": 105,
       "hash": "97e3456cea6b076ee30fa6255027157f92776116b4faa823302886c6b3dcca95",
       "fanIn": 1,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "components/workspace/workspace-settings.tsx",
@@ -1392,7 +1565,8 @@
       "lines": 300,
       "hash": "1e16f4719bf1fe4832b6808519af684d77874f4a15d267c617ab93e0814599e3",
       "fanIn": 1,
-      "fanOut": 17
+      "fanOut": 17,
+      "entry": false
     },
     {
       "path": "context/context.tsx",
@@ -1400,7 +1574,8 @@
       "lines": 265,
       "hash": "457e22826a8db0421e54d4c88e5ecd0e8166ea737752afe49d4d222931f4ddff",
       "fanIn": 58,
-      "fanOut": 4
+      "fanOut": 4,
+      "entry": false
     },
     {
       "path": "db/assistant-collections.ts",
@@ -1408,7 +1583,8 @@
       "lines": 69,
       "hash": "ab6942d401c3995f2ee5ef212b549e2b6e3fde7f15a263f0ad36f35dc18a581b",
       "fanIn": 5,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/assistant-files.ts",
@@ -1416,7 +1592,8 @@
       "lines": 67,
       "hash": "ba4b051a4c044388e3b736d3ddab8136026133f0518c46ce93824c04d731833a",
       "fanIn": 5,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/assistant-tools.ts",
@@ -1424,7 +1601,8 @@
       "lines": 67,
       "hash": "9ed7350db56b642fb7cc925f95688ff2f8e7965d1b4d960d12ec5b481cfd300a",
       "fanIn": 6,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/assistants.ts",
@@ -1432,7 +1610,8 @@
       "lines": 184,
       "hash": "ae6281d5eca054d85c5222d8e98deab3ad36c598bba451d965c0739fe282e482",
       "fanIn": 7,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/chat-files.ts",
@@ -1440,7 +1619,8 @@
       "lines": 50,
       "hash": "235cd54eff0d74811a9b5789c03e2fcfe8168c14290fb18d33e0560779753f80",
       "fanIn": 2,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/chats.ts",
@@ -1448,7 +1628,8 @@
       "lines": 81,
       "hash": "760b60135a5815a612873e35a049f38fec6fd0214cf815f76a687728a84c704b",
       "fanIn": 13,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/collection-files.ts",
@@ -1456,7 +1637,8 @@
       "lines": 69,
       "hash": "55fdccff384ff9d18b1654231dcbe7ac51006182b988de3d8e50dd9239bb3674",
       "fanIn": 5,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/collections.ts",
@@ -1464,7 +1646,8 @@
       "lines": 184,
       "hash": "02d2a98d5c6524141997b4989eae2d851a5ad8bab40bd121f9984d54c37e667f",
       "fanIn": 6,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/files.ts",
@@ -1472,7 +1655,8 @@
       "lines": 316,
       "hash": "3eb3764bfb6f2ac899a2497824bf4db551ec5648b6d1a0cdf937b3751d7f9239",
       "fanIn": 8,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "db/folders.ts",
@@ -1480,7 +1664,8 @@
       "lines": 57,
       "hash": "e3c83662507d41cfbe11e97d4d5d80330ebda36fef4991d7adda69eef0aafffd",
       "fanIn": 5,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/index.ts",
@@ -1488,7 +1673,8 @@
       "lines": 10,
       "hash": "257d02c728d6942622805a007b1da839e14959b1f026341909fcb7e42cf6fdbd",
       "fanIn": 0,
-      "fanOut": 9
+      "fanOut": 9,
+      "entry": false
     },
     {
       "path": "db/limits.ts",
@@ -1496,7 +1682,8 @@
       "lines": 43,
       "hash": "2facf98717f4cf91b0c953eccdcd09a2babdbd9cdbc94eb81a35a5cf98d6a9bd",
       "fanIn": 17,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "db/message-file-items.ts",
@@ -1504,7 +1691,8 @@
       "lines": 36,
       "hash": "d8044318060910e566b73ea042de88e3f0b36489428037c141d4ddc26acaed43",
       "fanIn": 2,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/messages.ts",
@@ -1512,7 +1700,8 @@
       "lines": 104,
       "hash": "65da722bcdd5fb8badd0590459996d198577c3d35bc5515ddca8e532e27c8640",
       "fanIn": 4,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/models.ts",
@@ -1520,7 +1709,8 @@
       "lines": 177,
       "hash": "c015b9d1d6d77da119fddcbd916e0d1534d6b861a7032627aa481d43fdf1a93e",
       "fanIn": 5,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/presets.ts",
@@ -1528,7 +1718,8 @@
       "lines": 177,
       "hash": "69480fb8e0e3c46d9bb839e04dc80680672acb7e3267d66c7d2cf5d04277f296",
       "fanIn": 7,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/profile.ts",
@@ -1536,7 +1727,8 @@
       "lines": 71,
       "hash": "f25838cf2ec10bcc20a9863c60e9697390c0df5a819f537616a9b24365b6e08b",
       "fanIn": 4,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/prompts.ts",
@@ -1544,7 +1736,8 @@
       "lines": 177,
       "hash": "d03f84274e8aeb07cc0bc3429d73edfc6d0c422486c7fc3889475adcc8f9e1cf",
       "fanIn": 7,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/storage/assistant-images.ts",
@@ -1552,7 +1745,8 @@
       "lines": 56,
       "hash": "7d2348f3e80bf608b9d686ded5f766b1a2db6a8d15d4e551eb7d74070901d8c7",
       "fanIn": 3,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/storage/files.ts",
@@ -1560,7 +1754,8 @@
       "lines": 57,
       "hash": "1651b94c2d306f8f9b560cd14353c7ddc13d40d13d52b6ba661c36ca7450384f",
       "fanIn": 4,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "db/storage/message-images.ts",
@@ -1568,7 +1763,8 @@
       "lines": 33,
       "hash": "d86ecc0b2b4821673ca04e216c61b0d7520b06ac839d71479f563510a7c1731d",
       "fanIn": 2,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "db/storage/profile-images.ts",
@@ -1576,7 +1772,8 @@
       "lines": 47,
       "hash": "cef3b8e7acf440ecb111583e617f9946240868543cd9de1169db462b12bbfdeb",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/storage/workspace-images.ts",
@@ -1584,7 +1781,8 @@
       "lines": 56,
       "hash": "2aa40a9acfa6b9675c881e81b803712d5e656c9d9b6ccc7063bd4cee721b53aa",
       "fanIn": 2,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/tools.ts",
@@ -1592,7 +1790,8 @@
       "lines": 177,
       "hash": "3309d96c4c8fb6609e86e1b253282995a2ae5e516358283dde6c13d6ec076507",
       "fanIn": 6,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "db/workspaces.ts",
@@ -1600,7 +1799,8 @@
       "lines": 92,
       "hash": "267e05741188deed5af9df3352f69ff14ea2077cb07d31e056dc073485af676c",
       "fanIn": 7,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "i18nConfig.js",
@@ -1608,7 +1808,8 @@
       "lines": 25,
       "hash": "ffe536f53fda6bb562001605eaee648abe2156fe5afaf48dc9b0b53e07943240",
       "fanIn": 2,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "jest.config.ts",
@@ -1616,7 +1817,8 @@
       "lines": 18,
       "hash": "2dac57e52a38f4324fc6b3017cba89f6cc72f93fdd11d08d1181883b4ffd3ac6",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "lib/blob-to-b64.ts",
@@ -1624,7 +1826,8 @@
       "lines": 8,
       "hash": "50ac610f2ae7bb7c9e5026544af05cfb732fcb75a4301307def23decd140c4f0",
       "fanIn": 6,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/build-prompt.ts",
@@ -1632,7 +1835,8 @@
       "lines": 260,
       "hash": "71d04e9bb369115347156094eb6df76b0c7e572726bccf5d545ed65ca3b8bde5",
       "fanIn": 2,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "lib/chat-setting-limits.ts",
@@ -1640,7 +1844,8 @@
       "lines": 240,
       "hash": "af988ec84f0318c4b19e1f29ca4228a775bbb537a231d5721e2a2a630781f751",
       "fanIn": 6,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/consume-stream.ts",
@@ -1648,7 +1853,8 @@
       "lines": 32,
       "hash": "3f8b97864b5f2507785477aa4ae70daf11390b8ac8044af9d8541616e16a90af",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/envs.ts",
@@ -1656,7 +1862,8 @@
       "lines": 6,
       "hash": "273136acc150c472f5cb1982feef4b33c3d2132521003f2b94b992967085006e",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/export-old-data.ts",
@@ -1664,7 +1871,8 @@
       "lines": 21,
       "hash": "a7e6fea773c1b1796efc8823264660b8f9c7834fd76e76d3bb706ca21bd743bb",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/generate-local-embedding.ts",
@@ -1672,7 +1880,8 @@
       "lines": 17,
       "hash": "d20ce0fac0df0b05ac42986de2c7afeeab7b60259b7facfbe9d170bacc3cc31f",
       "fanIn": 3,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/hooks/use-copy-to-clipboard.tsx",
@@ -1680,7 +1889,8 @@
       "lines": 31,
       "hash": "6fa3fd386a03bb6cbbb84e989b4fcad8ee52ffc6acca98a816d1de1a45ca74b1",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/hooks/use-hotkey.tsx",
@@ -1688,7 +1898,8 @@
       "lines": 20,
       "hash": "8cd78b8be8f6d89203e9ac5de0c70b3c121ab355a27abf5ab40c122c018ecd55",
       "fanIn": 11,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/i18n.ts",
@@ -1696,7 +1907,8 @@
       "lines": 41,
       "hash": "4959d233d9fbde2f3f94c28c5770ab47b44145bdb319645c886945bcea793fd7",
       "fanIn": 2,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/models/fetch-models.ts",
@@ -1704,7 +1916,8 @@
       "lines": 113,
       "hash": "7c8f664b591d4a97238692928fd7647df7170921832a444cd7726e8460cb9788",
       "fanIn": 3,
-      "fanOut": 3
+      "fanOut": 3,
+      "entry": false
     },
     {
       "path": "lib/models/llm/anthropic-llm-list.ts",
@@ -1712,7 +1925,8 @@
       "lines": 111,
       "hash": "a5e672ebeaa72d226f5b813ab528d8a2e7d13fc91935ab1d9ee558543281c8b3",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/models/llm/google-llm-list.ts",
@@ -1720,7 +1934,8 @@
       "lines": 47,
       "hash": "4d3b9fa92a73b1277ee3c19f9cd025c49384cafb78818fc63a83066274cf58e8",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/models/llm/groq-llm-list.ts",
@@ -1728,7 +1943,8 @@
       "lines": 70,
       "hash": "dc1411071f026b9ba23cc76a701b4f02ed5657c8869510814ed893df6a387689",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/models/llm/llm-list.ts",
@@ -1736,7 +1952,8 @@
       "lines": 26,
       "hash": "a0b040062e23d6bad3f37bcf82c374e50f959a07214d9a0a1b783bf92ce8c3d3",
       "fanIn": 10,
-      "fanOut": 7
+      "fanOut": 7,
+      "entry": false
     },
     {
       "path": "lib/models/llm/mistral-llm-list.ts",
@@ -1744,7 +1961,8 @@
       "lines": 70,
       "hash": "6bb6b08762c1a74e23f1ad5fb6b17b70988aec557af856452bf609f17e1da3ab",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/models/llm/openai-llm-list.ts",
@@ -1752,7 +1970,8 @@
       "lines": 90,
       "hash": "c74e1b9d7eed5304f023da4d63f6d1a98993cad9d8361a98d474a87c45bdf3bb",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/models/llm/perplexity-llm-list.ts",
@@ -1760,7 +1979,8 @@
       "lines": 88,
       "hash": "8d7682371152a7dfe9974122c1ef3a233a7319ee8201e77c370bf2dac15ec094",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/openapi-conversion.ts",
@@ -1768,7 +1988,8 @@
       "lines": 170,
       "hash": "9293ec8003f1f3bef32c5c6c698a39ffd41baf6bb1dcaad47567c8de3248590b",
       "fanIn": 4,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/retrieval/processing/csv.ts",
@@ -1776,7 +1997,8 @@
       "lines": 31,
       "hash": "82fe93ba43d5041bda75f599ece5784c625f58990b2297e07aa1795a69ba34b1",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "lib/retrieval/processing/docx.ts",
@@ -1784,7 +2006,8 @@
       "lines": 25,
       "hash": "2d534f9e29d330dd77403bf3147820e33899a149b33e683293e1efb496d8eb8c",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "lib/retrieval/processing/index.ts",
@@ -1792,7 +2015,8 @@
       "lines": 9,
       "hash": "5cf593e01fba5d5e7fca910e3d0d1461cb8e10fcaa1881e55dfd196a29558ac0",
       "fanIn": 8,
-      "fanOut": 6
+      "fanOut": 6,
+      "entry": false
     },
     {
       "path": "lib/retrieval/processing/json.ts",
@@ -1800,7 +2024,8 @@
       "lines": 34,
       "hash": "d2b1cc92f21f7998677cbf7e16e7fb83c1c37087393208c3db3e7c4f39af3a1c",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "lib/retrieval/processing/md.ts",
@@ -1808,7 +2033,8 @@
       "lines": 32,
       "hash": "8911777d461a5545bd503696284621556a6f2cc67ce9ff9739c78e9a18bcd926",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "lib/retrieval/processing/pdf.ts",
@@ -1816,7 +2042,8 @@
       "lines": 30,
       "hash": "22063e63615d5e70a54e23739b4ce63cf0aef8df66e8a73090c438e6055266e3",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "lib/retrieval/processing/txt.ts",
@@ -1824,7 +2051,8 @@
       "lines": 29,
       "hash": "682464ab7d75aa12520be84d8808813d89022b35518ca26428aa8705ec68de79",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "lib/server/server-chat-helpers.ts",
@@ -1832,7 +2060,8 @@
       "lines": 73,
       "hash": "7b6db765252cd034f0c0d6e27c099fe009db303d9ff75968f1e759b3d3e927b5",
       "fanIn": 14,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "lib/server/server-utils.ts",
@@ -1840,7 +2069,8 @@
       "lines": 8,
       "hash": "b8286cb655f8b46478ebc486c8e6a3fe55811baadb2065a27647c3960f3bdc05",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/supabase/browser-client.ts",
@@ -1848,7 +2078,8 @@
       "lines": 7,
       "hash": "617c2a041b7e7a5c874cc643dcd61c3e0ff4416916ff6b63b5c135aa8f9a75c4",
       "fanIn": 30,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "lib/supabase/client.ts",
@@ -1856,7 +2087,8 @@
       "lines": 7,
       "hash": "4d2c4376dde9d79efbb56c7e002a3a288fd949ad81170546875add41f176ccba",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/supabase/middleware.ts",
@@ -1864,7 +2096,8 @@
       "lines": 61,
       "hash": "ef3c8e6dab282b9eaa0ac8cfd90d3e91a2a9161da757e19a164f8163df6541b5",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/supabase/server.ts",
@@ -1872,7 +2105,8 @@
       "lines": 34,
       "hash": "464604608a87f80326b45224f462541e203b0f9ebe03e22d3f4a73d598ba3e40",
       "fanIn": 2,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "lib/utils.ts",
@@ -1880,7 +2114,8 @@
       "lines": 25,
       "hash": "4fcfeb677189c07cd93be66f8ea73e49202fc3c6dc076ab0ba6d211b862dc71d",
       "fanIn": 50,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "middleware.ts",
@@ -1888,7 +2123,8 @@
       "lines": 46,
       "hash": "5a4dab934c1679668c8ff0382a1e50a1b1dac144fbff228f5ddac1a18f6de896",
       "fanIn": 0,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": true
     },
     {
       "path": "next.config.js",
@@ -1896,7 +2132,8 @@
       "lines": 32,
       "hash": "8ddb28d7ffd40254dccdf8f24af55c7b8fd2518d28b494e27a04ec46273e6155",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "postcss.config.js",
@@ -1904,7 +2141,8 @@
       "lines": 6,
       "hash": "251ecddd4672c9cf467547e3dc535de00ad2129df26e7e7ae728fa4e5ac45fc5",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "prettier.config.cjs",
@@ -1912,7 +2150,8 @@
       "lines": 36,
       "hash": "8091a4ff7156b246e32923c6aaa5b070bf54c07cfacb6d74f0e1550fc00ffba8",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "public/worker-development.js",
@@ -1920,7 +2159,8 @@
       "lines": 5,
       "hash": "f059ab9a01348a8c1f3875cb40f142517e3ba70646f585e2c8f53088205c16b0",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "supabase/types.ts",
@@ -1928,7 +2168,8 @@
       "lines": 1823,
       "hash": "cfd0739fc03535118bbcd0ac463abb171d2fabfd9314d7394b64f1810bb53031",
       "fanIn": 83,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "tailwind.config.ts",
@@ -1936,7 +2177,8 @@
       "lines": 76,
       "hash": "8831bbd212c22dd658bef29b8bbd5e0ff2d91e16e782ab4a274871c6fa2e2962",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": true
     },
     {
       "path": "types/announcement.ts",
@@ -1944,7 +2186,8 @@
       "lines": 8,
       "hash": "ddd097540f7def56c8a2d58b8fba80a8247a73d90aa1e5671e66009ebb3d0675",
       "fanIn": 2,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/assistant-retrieval-item.ts",
@@ -1952,7 +2195,8 @@
       "lines": 5,
       "hash": "4268502362bac4e08a7d0b1209d6ad973eb180f67d644b353f0ad280997d0403",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/chat-file.tsx",
@@ -1960,7 +2204,8 @@
       "lines": 6,
       "hash": "c19d5d50f02dc598b001b850664ffc8e7ef9c0371a4c34dbe07c79be30602e1f",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/chat-message.ts",
@@ -1968,7 +2213,8 @@
       "lines": 6,
       "hash": "777e6f1b2dcbfddf3b077b0ff8452f65d2633c0e620e65b91b189f40f3b47ae9",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "types/chat.ts",
@@ -1976,7 +2222,8 @@
       "lines": 26,
       "hash": "ac22e39e9d8533a046a08003b33bbcf9db7e88dcf6e003115a2625275b1072e1",
       "fanIn": 1,
-      "fanOut": 2
+      "fanOut": 2,
+      "entry": false
     },
     {
       "path": "types/collection-file.ts",
@@ -1984,7 +2231,8 @@
       "lines": 5,
       "hash": "2101318f83aae8f760b63208603c8b9fb1a73a83aa05478fe9c245a12f450cde",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/content-type.ts",
@@ -1992,7 +2240,8 @@
       "lines": 9,
       "hash": "95537dd38928b73920ad9bd4b1855d6ddb66f1fec1d7dfb39de63135fb21289b",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/error-response.ts",
@@ -2000,7 +2249,8 @@
       "lines": 15,
       "hash": "af0829c7174d2d3802fd58c263fc7f85f09a44c6d34961b24ff16c13f05ca4ca",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/file-item-chunk.ts",
@@ -2008,7 +2258,8 @@
       "lines": 4,
       "hash": "4b452c2e98bfada2065d264eb1b51002d62ddd4c1e9631d20481693c34239862",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/images/assistant-image.ts",
@@ -2016,7 +2267,8 @@
       "lines": 6,
       "hash": "9652bc1c8b4e455669411d2cc03191e345f1b3b0234c3056f48dcf92ccb75653",
       "fanIn": 3,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/images/message-image.ts",
@@ -2024,7 +2276,8 @@
       "lines": 7,
       "hash": "a5df505932afe5ced5e21ff64ef1ba5fbfecc3c136d59a52b3011da528ccdf8a",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/images/workspace-image.ts",
@@ -2032,7 +2285,8 @@
       "lines": 6,
       "hash": "5e5f85a9db800699efb760a745af816b720fb247446bab71dd42abe49206b022",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/index.ts",
@@ -2040,7 +2294,8 @@
       "lines": 15,
       "hash": "ef4b725a813295938839b413fc43a3e3cd88fd48100a6966848a7a24bfbd429f",
       "fanIn": 67,
-      "fanOut": 15
+      "fanOut": 15,
+      "entry": false
     },
     {
       "path": "types/key-type.ts",
@@ -2048,7 +2303,8 @@
       "lines": 8,
       "hash": "fb770e83257415761d9da8444a73a015b9e21709aaf9ce3c0e07d5e4bcd32a1c",
       "fanIn": 2,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/llms.ts",
@@ -2056,7 +2312,8 @@
       "lines": 81,
       "hash": "7ac18a0a96424c0dc333b11b600fe905177f1d78a86b96854d756d883d162c01",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "types/models.ts",
@@ -2064,7 +2321,8 @@
       "lines": 10,
       "hash": "e9a356fcd680f2ebaf7b27f8886ca30c8863d8ef7af615d6db204b52ba711dfa",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/sharing.ts",
@@ -2072,7 +2330,8 @@
       "lines": 1,
       "hash": "a4532525111f538c5620ceb3df1fbdb360258f756fa54878d554feab26bccf17",
       "fanIn": 1,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "types/sidebar-data.ts",
@@ -2080,7 +2339,8 @@
       "lines": 21,
       "hash": "d2bee69e03767451af4675b7f852a686a08fdcfb4d18feea5f79f63a0c0e5e3a",
       "fanIn": 1,
-      "fanOut": 1
+      "fanOut": 1,
+      "entry": false
     },
     {
       "path": "types/valid-keys.ts",
@@ -2088,7 +2348,8 @@
       "lines": 18,
       "hash": "4b683c5a5c6c7308cc81043f522c7d2de49128650e7954e34053874b7f6991f0",
       "fanIn": 4,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     },
     {
       "path": "worker/index.js",
@@ -2096,7 +2357,8 @@
       "lines": 1,
       "hash": "b1383d96e791208d9ff4cffebb2611ecdc9525bb857eb73148e1ac321e833e06",
       "fanIn": 0,
-      "fanOut": 0
+      "fanOut": 0,
+      "entry": false
     }
   ],
   "edges": [

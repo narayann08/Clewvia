@@ -1,6 +1,7 @@
 import path from "node:path";
 import { ts } from "ts-morph";
 import type { ConfigReport } from "./contract";
+import { readRepositoryFile } from "./read";
 import { compareStrings, relativeTo, resolvePath } from "./paths";
 
 export interface ResolutionConfig {
@@ -37,14 +38,6 @@ const IGNORED_DIAGNOSTICS = new Set([
   5107,
 ]);
 
-// The file list a config describes is never needed, only its options, so
-// reading the directory tree for it is skipped.
-const PARSE_HOST: ts.ParseConfigHost = {
-  useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
-  readDirectory: () => [],
-  fileExists: (file) => ts.sys.fileExists(file),
-  readFile: (file) => ts.sys.readFile(file),
-};
 
 // tsconfig wins over jsconfig in the same directory, as it does in TypeScript.
 const CONFIG_NAMES = ["tsconfig.json", "jsconfig.json"];
@@ -56,6 +49,17 @@ export function createConfigLookup(root: string) {
   const reports: ConfigReport[] = [];
 
   const withoutConfig = makeConfig(root, null, root, {});
+
+  // The file list a config describes is never needed, only its options, so
+  // reading the directory tree for it is skipped. A config, or one it
+  // extends, is only read from inside the repository.
+  const readFile = (file: string) => readRepositoryFile(root, file);
+  const parseHost: ts.ParseConfigHost = {
+    useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+    readDirectory: () => [],
+    fileExists: (file) => readFile(file) !== undefined,
+    readFile,
+  };
 
   const load = (configAbs: string): ResolutionConfig => {
     const existing = byConfig.get(configAbs);
@@ -69,13 +73,13 @@ export function createConfigLookup(root: string) {
       ts.flattenDiagnosticMessageText(diagnostic.messageText, " ").split(`${root}/`).join("");
 
     let options: ts.CompilerOptions = {};
-    const read = ts.readConfigFile(configAbs, (file) => ts.sys.readFile(file));
+    const read = ts.readConfigFile(configAbs, readFile);
     if (read.error) {
       problems.push(describe(read.error));
     } else {
       const parsed = ts.parseJsonConfigFileContent(
         read.config,
-        PARSE_HOST,
+        parseHost,
         directory,
         undefined,
         configAbs,

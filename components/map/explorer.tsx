@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Edge, ParsedFile } from "@/parser/contract";
+import { categoryOf, countCategories, type CategoryId } from "@/lib/map/categories";
 import { foldFolders } from "@/lib/map/fold";
 import {
   buildView,
@@ -16,6 +17,7 @@ import {
 import { DependencyMap } from "./dependency-map";
 import { DetailPane } from "./detail-pane";
 import type { MapActions } from "./nodes";
+import { Rail } from "./rail";
 
 export interface ExplorerProps {
   /** owner/name. */
@@ -26,8 +28,9 @@ export interface ExplorerProps {
   edges: Edge[];
 }
 
-// The map and the detail pane, which share a selection and a pointer, so one
-// component holds both. Renders two cells of the shell's grid.
+// The rail, the map and the detail pane, which share a selection, a pointer
+// and a lens, so one component holds all three. Renders the shell's three
+// cells.
 export function Explorer({ repository, adapter, files, edges }: ExplorerProps) {
   const folding = useMemo(() => foldFolders(files), [files]);
   const fans = useMemo(() => groupFans(folding, edges), [folding, edges]);
@@ -49,6 +52,22 @@ export function Explorer({ repository, adapter, files, edges }: ExplorerProps) {
   const [hover, setHover] = useState<Hover>(null);
 
   const view = useMemo(() => buildView(files, edges, folding, fans, open), [files, edges, folding, fans, open]);
+
+  const categories = useMemo(() => countCategories(files.map((f) => f.path)), [files]);
+  const [lens, setLens] = useState<CategoryId | null>(null);
+  // The lens's files, and how many of each group's files it holds: every
+  // file is in one group, so those counts add up to the rail's.
+  const lensFiles = useMemo(
+    () => (lens === null ? null : new Set(files.filter((f) => categoryOf(f.path) === lens).map((f) => f.path))),
+    [files, lens],
+  );
+  const matched = useMemo(
+    () =>
+      lensFiles === null
+        ? null
+        : new Map(folding.groups.map((g) => [g.folder, g.files.filter((path) => lensFiles.has(path)).length])),
+    [folding, lensFiles],
+  );
 
   // Every action clears the pointer. Whatever it was on may be about to
   // unmount, which fires no pointerleave, and it would stay lit.
@@ -96,10 +115,18 @@ export function Explorer({ repository, adapter, files, edges }: ExplorerProps) {
 
   return (
     <>
+      <Rail
+        files={files.length}
+        categories={categories}
+        lens={lens}
+        pick={(id) => setLens((current) => (current === id ? null : id))}
+      />
       <DependencyMap
         view={view}
         selection={selection}
         groupOf={groupOf}
+        lens={lensFiles}
+        matched={matched}
         actions={actions}
         linked={linkedEndpoint(hover, view)}
       />

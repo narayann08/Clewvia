@@ -113,6 +113,8 @@ export interface MapEdge {
   target: Endpoint;
   /** Distinct file-to-file imports drawn as this one line. */
   files: number;
+  /** Those imports, as importer and imported. */
+  pairs: (readonly [source: string, target: string])[];
   /** Both ends in the same panel. */
   internal: boolean;
 }
@@ -224,7 +226,7 @@ export function buildView(
   // Two files behind the same pair of endpoints share one line. A line from
   // an endpoint to itself isn't drawn: both files are inside one folded node,
   // or both are behind the same panel's "more" row.
-  const merged = new Map<string, { source: Endpoint; target: Endpoint; pairs: Set<string> }>();
+  const merged = new Map<string, { source: Endpoint; target: Endpoint; pairs: Map<string, readonly [string, string]> }>();
   for (const edge of edges) {
     const source = endpointOf.get(edge.source);
     const target = endpointOf.get(edge.target);
@@ -235,8 +237,8 @@ export function buildView(
     const t = endpointKey(target);
     if (s === t) continue;
     const id = `${s}>${t}`;
-    const line = merged.get(id) ?? { source, target, pairs: new Set<string>() };
-    line.pairs.add(`${edge.source}\0${edge.target}`);
+    const line = merged.get(id) ?? { source, target, pairs: new Map<string, readonly [string, string]>() };
+    line.pairs.set(`${edge.source}\0${edge.target}`, [edge.source, edge.target]);
     merged.set(id, line);
   }
 
@@ -246,6 +248,7 @@ export function buildView(
       source: line.source,
       target: line.target,
       files: line.pairs.size,
+      pairs: [...line.pairs.values()],
       internal: line.source.node === line.target.node,
     }))
     .sort((a, b) => compareStrings(a.id, b.id));
@@ -290,7 +293,7 @@ export function linkedEndpoint(hover: Hover, view: MapView): string | null {
   return e === undefined ? null : endpointKey(e);
 }
 
-/** "rest" when nothing is selected; otherwise everything is selected, lit or dimmed. */
+/** "rest" is full strength with nothing selected; with a selection everything is selected, lit or dimmed. */
 export type Tone = "rest" | "selected" | "lit" | "dim";
 
 /** Which way a lit line runs relative to the selection. */
@@ -303,11 +306,53 @@ export interface Lighting {
 }
 
 /**
+ * What stays at full strength. The selection lights itself, its lines and
+ * whatever they reach. A lens (the files of one category, picked in the rail)
+ * then dims everything it doesn't hold, on top of that: a node or row showing
+ * none of its files, and a line carrying no import to or from one. Nothing is
+ * removed, so the shape of the whole map stays on screen.
+ */
+export function lightUp(
+  view: MapView,
+  selection: Selection,
+  groupOf: ReadonlyMap<string, string>,
+  lens: ReadonlySet<string> | null,
+): Lighting {
+  const lit = lightSelection(view, selection, groupOf);
+  if (lens === null) return lit;
+
+  const endpoints = new Set<string>();
+  const nodes = new Set<string>();
+  for (const path of lens) {
+    const e = view.endpointOf.get(path);
+    if (e === undefined) continue;
+    endpoints.add(endpointKey(e));
+    nodes.add(e.node);
+  }
+  const edges = new Set(
+    view.edges.filter((e) => e.pairs.some(([s, t]) => lens.has(s) || lens.has(t))).map((e) => e.id),
+  );
+  // A file someone clicked stays visible whatever the lens says. A selected
+  // folder keeps its box, but its rows follow the lens like any others.
+  return {
+    endpoint: (e) => {
+      const tone = lit.endpoint(e);
+      return endpoints.has(endpointKey(e)) || (tone === "selected" && selection?.kind === "file") ? tone : "dim";
+    },
+    node: (id) => {
+      const tone = lit.node(id);
+      return nodes.has(id) || tone === "selected" ? tone : "dim";
+    },
+    edge: (id) => (edges.has(id) ? lit.edge(id) : "dim"),
+  };
+}
+
+/**
  * The selection, its lines, and whatever those lines reach stay at full
  * strength; everything else dims. A selected folder that's open is every row
  * of its panel.
  */
-export function lightUp(view: MapView, selection: Selection, groupOf: ReadonlyMap<string, string>): Lighting {
+function lightSelection(view: MapView, selection: Selection, groupOf: ReadonlyMap<string, string>): Lighting {
   if (selection === null) return { endpoint: () => "rest", node: () => "rest", edge: () => "rest" };
 
   const selected = new Set<string>();

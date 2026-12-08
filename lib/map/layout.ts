@@ -32,17 +32,28 @@ export const METRICS = {
   PANEL_BOTTOM: 4,
 } as const;
 
-/** Width follows the label so a long name doesn't read as an important file; height follows fan-in. */
+/**
+ * Width follows the label so a long name doesn't read as an important file;
+ * height follows fan-in. Room is kept for the longest count a lens can put on
+ * the second line, so picking a category in the rail never moves anything.
+ */
 export function nodeSize(node: MapNode): { width: number; height: number } {
   const m = METRICS;
   if (node.kind === "folder") {
-    const width = node.label.length * advance(NODE_FONT) + 2 * (m.PAD_X + m.BORDER);
+    const text = Math.max(
+      node.label.length * advance(NODE_FONT),
+      folderStats(node, node.fileCount).length * advance(ROW_FONT),
+    );
+    const width = text + 2 * (m.PAD_X + m.BORDER);
     // Log scale: a folder thirty files lean on is clearly taller than one
     // three files do, without pushing everything else off the screen.
     const height = m.NODE_MIN_HEIGHT + m.NODE_HEIGHT_STEP * Math.log2(1 + node.fanIn);
     return { width: clamp(Math.ceil(width), m.NODE_MIN_WIDTH, m.NODE_MAX_WIDTH), height: Math.round(height) };
   }
-  const header = Math.max(node.label.length * advance(NODE_FONT), panelStats(node).length * advance(ROW_FONT));
+  const header = Math.max(
+    node.label.length * advance(NODE_FONT),
+    panelStats(node, node.fileCount).length * advance(ROW_FONT),
+  );
   // Every page's rows and count line are measured, not just this page's, so
   // turning a page leaves the panel exactly where and how big it was.
   const pages = Array.from({ length: node.pages }, (_, page) => page);
@@ -56,9 +67,17 @@ export function nodeSize(node: MapNode): { width: number; height: number } {
   };
 }
 
-/** The panel header's second line. Here because its length sets the panel's width. */
-export function panelStats(node: { fileCount: number; fanIn: number; fanOut: number }): string {
-  return `${node.fileCount} files · fan-in ${node.fanIn} · fan-out ${node.fanOut}`;
+/**
+ * A folded node's second line: its file count, or with a lens on, how many of
+ * its files the lens holds. Here because its length sets the node's width.
+ */
+export function folderStats(node: { fileCount: number }, matched: number | null): string {
+  return matched === null ? `${node.fileCount} files` : `${matched} of ${node.fileCount} files`;
+}
+
+/** The panel header's second line, for the same reason. */
+export function panelStats(node: { fileCount: number; fanIn: number; fanOut: number }, matched: number | null): string {
+  return `${folderStats(node, matched)} · fan-in ${node.fanIn} · fan-out ${node.fanOut}`;
 }
 
 /**

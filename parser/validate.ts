@@ -114,6 +114,11 @@ function string(value: unknown, at: string): string {
   return value;
 }
 
+function boolean(value: unknown, at: string): boolean {
+  if (typeof value !== "boolean") throw new ContractError(at, "true or false");
+  return value;
+}
+
 function count(value: unknown, at: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     throw new ContractError(at, "a whole number, zero or more");
@@ -147,7 +152,7 @@ function parseResult(value: unknown, at: string): ParseResult {
 }
 
 function parsedFile(value: unknown, at: string): ParsedFile {
-  const o = object(value, at, ["path", "folder", "lines", "hash", "fanIn", "fanOut"]);
+  const o = object(value, at, ["path", "folder", "lines", "hash", "fanIn", "fanOut", "entry"]);
   return {
     path: string(field(o, "path", at), `${at}.path`),
     folder: string(field(o, "folder", at), `${at}.folder`),
@@ -155,6 +160,7 @@ function parsedFile(value: unknown, at: string): ParsedFile {
     hash: string(field(o, "hash", at), `${at}.hash`),
     fanIn: count(field(o, "fanIn", at), `${at}.fanIn`),
     fanOut: count(field(o, "fanOut", at), `${at}.fanOut`),
+    entry: boolean(field(o, "entry", at), `${at}.entry`),
   };
 }
 

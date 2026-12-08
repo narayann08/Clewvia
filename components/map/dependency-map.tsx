@@ -35,6 +35,10 @@ export interface DependencyMapProps {
   view: MapView;
   selection: Selection;
   groupOf: ReadonlyMap<string, string>;
+  /** The files of the category picked in the rail; null when none is. */
+  lens: ReadonlySet<string> | null;
+  /** With a lens, how many of each group's files it holds, by folder. */
+  matched: ReadonlyMap<string, number> | null;
   actions: MapActions;
   /** The endpoint showing what the pointer is on in the detail pane. */
   linked: string | null;
@@ -50,9 +54,11 @@ export function DependencyMap(props: DependencyMapProps) {
   );
 }
 
-function Canvas({ view, selection, groupOf, actions, linked }: DependencyMapProps) {
+function Canvas({ view, selection, groupOf, lens, matched, actions, linked }: DependencyMapProps) {
+  // The layout reads the view alone, so picking a lens or a selection only
+  // changes how strongly things are drawn, never where.
   const layout = useMemo(() => layoutView(view), [view]);
-  const lighting = useMemo(() => lightUp(view, selection, groupOf), [view, selection, groupOf]);
+  const lighting = useMemo(() => lightUp(view, selection, groupOf, lens), [view, selection, groupOf, lens]);
 
   const nodes = useMemo(
     () =>
@@ -67,17 +73,18 @@ function Canvas({ view, selection, groupOf, actions, linked }: DependencyMapProp
           height: p.height,
           style: { pointerEvents: "all" as const },
         };
+        const count = matched?.get(p.node.folder) ?? null;
         if (p.node.kind === "folder") {
-          return { ...base, type: "folder", data: { node: p.node, tone: lighting.node(p.node.id) } };
+          return { ...base, type: "folder", data: { node: p.node, tone: lighting.node(p.node.id), matched: count } };
         }
         const node = p.node;
         const rowTones: Record<string, Tone> = {};
         for (const row of [...node.rows.map((r) => r.row), MORE_ROW]) {
           rowTones[row] = lighting.endpoint({ node: node.id, row });
         }
-        return { ...base, type: "panel", data: { node, tone: lighting.node(node.id), rowTones } };
+        return { ...base, type: "panel", data: { node, tone: lighting.node(node.id), rowTones, matched: count } };
       }),
-    [layout, lighting],
+    [layout, lighting, matched],
   );
 
   const flowEdges = useMemo(

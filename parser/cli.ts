@@ -65,6 +65,12 @@ function print(result: ParseResult): void {
       : coverage.directoriesNotEntered.map((d) => `${d.path}/ (${d.reason})`).join(", "),
   );
 
+  const entries = files.filter((file) => file.entry);
+  line(
+    "entry points",
+    `${entries.length}, loaded by convention; ${entries.filter((file) => file.fanIn === 0).length} of them nothing imports`,
+  );
+
   const folders = new Set(files.map((file) => file.folder));
   line("folders", `${folders.size} distinct, one per file`);
 
