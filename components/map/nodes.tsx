@@ -4,23 +4,45 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { CATEGORY_SWATCH } from "@/lib/map/categories";
 import { METRICS, moreLabel, panelStats } from "@/lib/map/layout";
-import { handleId, MORE_ROW, nextPage, type FolderNode, type PanelNode, type Tone } from "@/lib/map/view";
+import {
+  endpointKey,
+  handleId,
+  MORE_ROW,
+  nextPage,
+  type Endpoint,
+  type FolderNode,
+  type Hover,
+  type PanelNode,
+  type Tone,
+} from "@/lib/map/view";
 
-// What a click on the canvas can do. Passed by context rather than in node
-// data, so node data stays plain values.
+// What a click or the pointer on the canvas can do. Passed by context rather
+// than in node data, so node data stays plain values.
 export interface MapActions {
   open(folder: string): void;
   close(folder: string): void;
   showPage(folder: string, page: number): void;
   selectFile(path: string): void;
+  deselect(): void;
+  hover(target: Hover): void;
 }
 
 export const MapActionsContext = createContext<MapActions | null>(null);
+
+/**
+ * The endpoint showing whatever the pointer is on in the detail pane. Its own
+ * context, because it changes on every pointer move and the actions don't.
+ */
+export const LinkedEndpointContext = createContext<string | null>(null);
 
 function useMapActions(): MapActions {
   const actions = useContext(MapActionsContext);
   if (actions === null) throw new Error("Map nodes render inside MapActionsContext");
   return actions;
+}
+
+function useLinked(endpoint: Endpoint): boolean {
+  return useContext(LinkedEndpointContext) === endpointKey(endpoint);
 }
 
 export type FolderFlowNode = Node<{ node: FolderNode; tone: Tone }, "folder">;
@@ -42,18 +64,23 @@ function Handles({ row }: { row: string | null }) {
 }
 
 export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNode>) {
-  const { open } = useMapActions();
+  const { open, hover } = useMapActions();
+  const endpoint = { node: node.id, row: null };
+  // Lit from the pane: the same look as the pointer being on it here.
+  const linked = useLinked(endpoint);
   return (
-    <div className={`relative h-full w-full ${tone === "dim" ? DIM : ""}`}>
+    <div className={`relative h-full w-full ${tone === "dim" && !linked ? DIM : ""}`}>
       <Handles row={null} />
       <button
         type="button"
         title={node.folder}
         onClick={() => open(node.folder)}
+        onPointerEnter={() => hover({ kind: "endpoint", endpoint })}
+        onPointerLeave={() => hover(null)}
         style={{ paddingInline: METRICS.PAD_X }}
-        className={`flex h-full w-full flex-col justify-center rounded-[3px] border bg-panel text-left hover:bg-raised ${
-          tone === "selected" ? "border-accent" : "border-line"
-        }`}
+        className={`flex h-full w-full flex-col justify-center rounded-[3px] border text-left ${
+          tone === "selected" ? "border-accent" : linked ? "border-ink-muted" : "border-line"
+        } ${linked ? "bg-raised" : "bg-panel hover:bg-raised"}`}
       >
         <span className="truncate font-mono leading-4" style={{ fontSize: METRICS.NODE_FONT }}>
           {node.label}
@@ -67,7 +94,7 @@ export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNod
 }
 
 export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<PanelFlowNode>) {
-  const { close, showPage, selectFile } = useMapActions();
+  const { close, showPage, selectFile, hover } = useMapActions();
   const rowTone = (row: string): Tone => rowTones[row] ?? "rest";
   return (
     <div
@@ -80,6 +107,8 @@ export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<Pane
         title={node.folder}
         aria-label={`Close ${node.folder}`}
         onClick={() => close(node.folder)}
+        onPointerEnter={() => hover({ kind: "folder", folder: node.folder })}
+        onPointerLeave={() => hover(null)}
         style={{ height: METRICS.HEADER_HEIGHT, paddingInline: METRICS.PAD_X }}
         className={`flex shrink-0 flex-col justify-center border-b border-line text-left hover:bg-raised ${
           tone === "dim" ? DIM : ""
@@ -93,46 +122,80 @@ export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<Pane
         </span>
       </button>
       <ul className="flex flex-1 flex-col" style={{ fontSize: METRICS.ROW_FONT }}>
-        {node.rows.map((row) => {
-          const t = rowTone(row.row);
-          return (
-            <li key={row.row} className={`relative ${t === "dim" ? DIM : ""}`} style={{ height: METRICS.ROW_HEIGHT }}>
-              <Handles row={row.row} />
-              <button
-                type="button"
-                title={row.path}
-                onClick={() => selectFile(row.path)}
-                style={{ paddingInline: METRICS.PAD_X }}
-                className={`flex h-full w-full items-center gap-2 text-left ${
-                  t === "selected" ? "bg-accent/15" : "hover:bg-raised"
-                }`}
-              >
-                <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[row.category]}`} />
-                <span className="truncate font-mono">{row.label}</span>
-              </button>
-            </li>
-          );
-        })}
+        {node.rows.map((row) => (
+          <FileRowView
+            key={row.row}
+            node={node}
+            row={row}
+            tone={rowTone(row.row)}
+            onSelect={() => selectFile(row.path)}
+          />
+        ))}
         {node.hidden > 0 && (
-          // Pinned to the bottom, so on a short last page it stays under the
-          // pointer and the next click lands on it again.
-          <li
-            className={`relative mt-auto ${rowTone(MORE_ROW) === "dim" ? DIM : ""}`}
-            style={{ height: METRICS.ROW_HEIGHT }}
-          >
-            <Handles row={MORE_ROW} />
-            <button
-              type="button"
-              onClick={() => showPage(node.folder, nextPage(node, node.page))}
-              // Inset to line up with the labels above, past where a swatch would be.
-              style={{ paddingLeft: METRICS.PAD_X + METRICS.ROW_INSET, paddingRight: METRICS.PAD_X }}
-              className="flex h-full w-full items-center text-left text-ink-muted hover:bg-raised hover:text-ink"
-            >
-              <span className="truncate tabular-nums">{moreLabel(node, node.page)}</span>
-            </button>
-          </li>
+          <MoreRowView node={node} tone={rowTone(MORE_ROW)} onNext={() => showPage(node.folder, nextPage(node, node.page))} />
         )}
       </ul>
     </div>
+  );
+}
+
+function FileRowView({
+  node,
+  row,
+  tone,
+  onSelect,
+}: {
+  node: PanelNode;
+  row: PanelNode["rows"][number];
+  tone: Tone;
+  onSelect(): void;
+}) {
+  const { hover } = useMapActions();
+  const endpoint = { node: node.id, row: row.row };
+  const linked = useLinked(endpoint);
+  return (
+    <li className={`relative ${tone === "dim" && !linked ? DIM : ""}`} style={{ height: METRICS.ROW_HEIGHT }}>
+      <Handles row={row.row} />
+      <button
+        type="button"
+        title={row.path}
+        onClick={onSelect}
+        onPointerEnter={() => hover({ kind: "endpoint", endpoint })}
+        onPointerLeave={() => hover(null)}
+        style={{ paddingInline: METRICS.PAD_X }}
+        className={`flex h-full w-full items-center gap-2 text-left ${
+          tone === "selected" ? "bg-accent/15" : linked ? "bg-raised" : "hover:bg-raised"
+        }`}
+      >
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[row.category]}`} />
+        <span className="truncate font-mono">{row.label}</span>
+      </button>
+    </li>
+  );
+}
+
+function MoreRowView({ node, tone, onNext }: { node: PanelNode; tone: Tone; onNext(): void }) {
+  const { hover } = useMapActions();
+  const endpoint = { node: node.id, row: MORE_ROW };
+  const linked = useLinked(endpoint);
+  return (
+    // Pinned to the bottom, so on a short last page it stays under the
+    // pointer and the next click lands on it again.
+    <li className={`relative mt-auto ${tone === "dim" && !linked ? DIM : ""}`} style={{ height: METRICS.ROW_HEIGHT }}>
+      <Handles row={MORE_ROW} />
+      <button
+        type="button"
+        onClick={onNext}
+        onPointerEnter={() => hover({ kind: "endpoint", endpoint })}
+        onPointerLeave={() => hover(null)}
+        // Inset to line up with the labels above, past where a swatch would be.
+        style={{ paddingLeft: METRICS.PAD_X + METRICS.ROW_INSET, paddingRight: METRICS.PAD_X }}
+        className={`flex h-full w-full items-center text-left ${
+          linked ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
+        }`}
+      >
+        <span className="truncate tabular-nums">{moreLabel(node, node.page)}</span>
+      </button>
+    </li>
   );
 }

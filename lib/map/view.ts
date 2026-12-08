@@ -24,6 +24,11 @@ function pageCount(fileCount: number): number {
   return fileCount <= PANEL_ROWS ? 1 : Math.ceil(fileCount / PAGE_ROWS);
 }
 
+/** The page that shows the file at this 0-based index of its group. */
+export function pageOf(fileCount: number, index: number): number {
+  return fileCount <= PANEL_ROWS ? 0 : Math.floor(index / PAGE_ROWS);
+}
+
 export interface GroupFans {
   /** Distinct files outside the group that import a file in it. */
   fanIn: number;
@@ -249,6 +254,41 @@ export function buildView(
 }
 
 export type Selection = { kind: "folder"; folder: string } | { kind: "file"; path: string } | null;
+
+/**
+ * What the pointer is on: a path in the detail pane, or on the map a folded
+ * node or panel row (an endpoint) or a panel's header (its folder).
+ */
+export type Hover =
+  | { kind: "file"; path: string }
+  | { kind: "endpoint"; endpoint: Endpoint }
+  | { kind: "folder"; folder: string }
+  | null;
+
+/** Whether the pointer is on this file, or on whatever shows it on the map. */
+export function hovers(hover: Hover, path: string, view: MapView, groupOf: ReadonlyMap<string, string>): boolean {
+  if (hover === null) return false;
+  switch (hover.kind) {
+    case "file":
+      return hover.path === path;
+    case "endpoint": {
+      const e = view.endpointOf.get(path);
+      return e !== undefined && endpointKey(e) === endpointKey(hover.endpoint);
+    }
+    case "folder":
+      return groupOf.get(path) === hover.folder;
+  }
+}
+
+/**
+ * The endpoint on the map showing a path the pointer is on in the pane. Null
+ * when the pointer is on the map itself, which shows its own hover.
+ */
+export function linkedEndpoint(hover: Hover, view: MapView): string | null {
+  if (hover?.kind !== "file") return null;
+  const e = view.endpointOf.get(hover.path);
+  return e === undefined ? null : endpointKey(e);
+}
 
 /** "rest" when nothing is selected; otherwise everything is selected, lit or dimmed. */
 export type Tone = "rest" | "selected" | "lit" | "dim";

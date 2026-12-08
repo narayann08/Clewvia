@@ -1,16 +1,15 @@
 import type { Edge, ParsedFile } from "@/parser/contract";
 import { CATEGORY_SWATCH, countCategories } from "@/lib/map/categories";
-import { DependencyMap } from "./dependency-map";
+import { Explorer } from "./explorer";
 
 // The analysis screen, three fixed columns: a rail of file categories, the
 // map, and a detail pane. Later phases fill these; they don't move them.
-export function MapShell({ files, edges }: { files: ParsedFile[]; edges: Edge[] }) {
+export function MapShell(props: { repository: string; adapter: string; files: ParsedFile[]; edges: Edge[] }) {
   return (
     <div className="grid h-full grid-cols-[176px_minmax(0,1fr)_304px]">
-      <Rail files={files} />
-      <DependencyMap files={files} edges={edges} />
-      {/* Empty until phase 5 fills it. */}
-      <aside aria-label="Details" className="border-l border-line bg-panel" />
+      <Rail files={props.files} />
+      {/* The map and the detail pane, the second and third columns. */}
+      <Explorer {...props} />
     </div>
   );
 }

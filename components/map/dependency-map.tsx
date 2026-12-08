@@ -9,23 +9,13 @@ import {
   type EdgeTypes,
   type NodeTypes,
 } from "@xyflow/react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Edge, ParsedFile } from "@/parser/contract";
-import { foldFolders } from "@/lib/map/fold";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { layoutView, type MapLayout } from "@/lib/map/layout";
-import {
-  buildView,
-  groupFans,
-  groupIndex,
-  handleId,
-  lightUp,
-  MORE_ROW,
-  type Selection,
-  type Tone,
-} from "@/lib/map/view";
+import { handleId, lightUp, MORE_ROW, type MapView, type Selection, type Tone } from "@/lib/map/view";
 import { LoopEdge, WireEdge, type LoopFlowEdge, type WireFlowEdge } from "./edges";
 import {
   FolderNodeView,
+  LinkedEndpointContext,
   MapActionsContext,
   PanelNodeView,
   type FolderFlowNode,
@@ -41,7 +31,18 @@ const MAX_ZOOM = 2;
 // Pixels: React Flow 13 reads a bare number as px, not as a fraction.
 const FIT_PADDING = 24;
 
-export function DependencyMap(props: { files: ParsedFile[]; edges: Edge[] }) {
+export interface DependencyMapProps {
+  view: MapView;
+  selection: Selection;
+  groupOf: ReadonlyMap<string, string>;
+  actions: MapActions;
+  /** The endpoint showing what the pointer is on in the detail pane. */
+  linked: string | null;
+}
+
+// Draws a view. What's open and selected is held by whoever owns the detail
+// pane too; the map only owns where the camera is.
+export function DependencyMap(props: DependencyMapProps) {
   return (
     <ReactFlowProvider>
       <Canvas {...props} />
@@ -49,16 +50,7 @@ export function DependencyMap(props: { files: ParsedFile[]; edges: Edge[] }) {
   );
 }
 
-function Canvas({ files, edges }: { files: ParsedFile[]; edges: Edge[] }) {
-  const folding = useMemo(() => foldFolders(files), [files]);
-  const fans = useMemo(() => groupFans(folding, edges), [folding, edges]);
-  const groupOf = useMemo(() => groupIndex(folding), [folding]);
-
-  // Each open folder, and which page of its files it's showing.
-  const [open, setOpen] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const [selection, setSelection] = useState<Selection>(null);
-
-  const view = useMemo(() => buildView(files, edges, folding, fans, open), [files, edges, folding, fans, open]);
+function Canvas({ view, selection, groupOf, actions, linked }: DependencyMapProps) {
   const layout = useMemo(() => layoutView(view), [view]);
   const lighting = useMemo(() => lightUp(view, selection, groupOf), [view, selection, groupOf]);
 
@@ -118,69 +110,47 @@ function Canvas({ files, edges }: { files: ParsedFile[]; edges: Edge[] }) {
     [setViewport],
   );
 
-  // Opening or closing a folder asks for a refit by leaving the zoom it was
-  // clicked at here. The refit runs after the render that change produced, so
-  // it reads that render's layout, never the one before the click, and it may
-  // zoom out to fit but never in past where the person was.
-  const refitFrom = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (refitFrom.current === null) return;
-    fit(layout.bounds, refitFrom.current);
-    refitFrom.current = null;
-  }, [layout, fit]);
-
-  const actions = useMemo<MapActions>(
-    () => ({
-      open(folder) {
-        refitFrom.current = getZoom();
-        setOpen((current) => new Map(current).set(folder, 0));
-        setSelection({ kind: "folder", folder });
-      },
-      close(folder) {
-        refitFrom.current = getZoom();
-        setOpen((current) => {
-          const next = new Map(current);
-          next.delete(folder);
-          return next;
-        });
-        // A row that's about to disappear hands the selection to its folder.
-        setSelection((current) =>
-          current?.kind === "file" && groupOf.get(current.path) === folder ? { kind: "folder", folder } : current,
-        );
-      },
-      // No refit: every page of a panel is the same size, so nothing else moves.
-      showPage(folder, page) {
-        setOpen((current) => (current.has(folder) ? new Map(current).set(folder, page) : current));
-      },
-      selectFile(path) {
-        setSelection({ kind: "file", path });
-      },
-    }),
-    [getZoom, groupOf],
+  // A folder opening or closing, from a click here or in the pane, refits the
+  // view. This runs after the render that change produced, so it fits that
+  // render's layout, never the one before the click; and the camera hasn't
+  // moved yet, so getZoom is still where the person was, and the refit may
+  // zoom out to fit but never in. Turning a page isn't a change here: every
+  // page of a panel is the same size, so nothing else moves.
+  const openFolders = useMemo(
+    () => JSON.stringify(view.nodes.filter((n) => n.kind === "panel").map((n) => n.folder)),
+    [view],
   );
+  const fitted = useRef(openFolders);
+  useLayoutEffect(() => {
+    if (fitted.current === openFolders) return;
+    fitted.current = openFolders;
+    fit(layout.bounds, getZoom());
+  }, [openFolders, layout, fit, getZoom]);
 
   return (
     <div ref={wrapper} className="h-full min-w-0">
       <MapActionsContext value={actions}>
-        <ReactFlow
-          nodes={nodes}
-          edges={flowEdges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onInit={() => fit(layout.bounds, 1)}
-          onPaneClick={() => setSelection(null)}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          nodesFocusable={false}
-          edgesFocusable={false}
-          elementsSelectable={false}
-          zoomOnDoubleClick={false}
-          deleteKeyCode={null}
-          selectionKeyCode={null}
-          multiSelectionKeyCode={null}
-          minZoom={MIN_ZOOM}
-          maxZoom={MAX_ZOOM}
-        />
+        <LinkedEndpointContext value={linked}>
+          <ReactFlow
+            nodes={nodes}
+            edges={flowEdges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onInit={() => fit(layout.bounds, 1)}
+            onPaneClick={actions.deselect}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            nodesFocusable={false}
+            edgesFocusable={false}
+            elementsSelectable={false}
+            zoomOnDoubleClick={false}
+            deleteKeyCode={null}
+            selectionKeyCode={null}
+            multiSelectionKeyCode={null}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
+          />
+        </LinkedEndpointContext>
       </MapActionsContext>
     </div>
   );

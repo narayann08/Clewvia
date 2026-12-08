@@ -1,0 +1,338 @@
+"use client";
+
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import type { Edge, ParsedFile } from "@/parser/contract";
+import { CATEGORY_SWATCH, categoryName, categoryOf, countCategories } from "@/lib/map/categories";
+import { neighbourIndex, summarise } from "@/lib/map/details";
+import type { Folding } from "@/lib/map/fold";
+import type { Selection } from "@/lib/map/view";
+
+// The right-hand column. With nothing selected it summarises the repository,
+// which is the pane's resting state; with something selected it describes
+// that. Everything shown is already in the browser.
+
+const TABS = [
+  { id: "structure", name: "Structure" },
+  { id: "explanation", name: "Explanation" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+/** Files nothing imports, listed before the rest are asked for. */
+const FIRST_UNIMPORTED = 10;
+
+// Fixed, so the server's render and the browser's agree whatever the locale.
+const count = new Intl.NumberFormat("en-US");
+
+/** What every file path in the pane does: select it on the map, and light it there under the pointer. */
+interface PathLinks {
+  /** The pointer is on this file, here or on the map. */
+  hovered(path: string): boolean;
+  select(path: string): void;
+  hover(path: string | null): void;
+}
+
+const PathLinksContext = createContext<PathLinks | null>(null);
+
+function usePathLinks(): PathLinks {
+  const links = useContext(PathLinksContext);
+  if (links === null) throw new Error("Paths render inside the detail pane");
+  return links;
+}
+
+export interface DetailPaneProps extends PathLinks {
+  /** owner/name. */
+  repository: string;
+  adapter: string;
+  files: ParsedFile[];
+  edges: Edge[];
+  folding: Folding;
+  selection: Selection;
+}
+
+export function DetailPane({ repository, adapter, files, edges, folding, selection, hovered, select, hover }: DetailPaneProps) {
+  // Both held here rather than in what they show, so they outlast the
+  // selection: someone comparing explanations across files keeps the tab.
+  const [tab, setTab] = useState<Tab>("structure");
+  const [allUnimported, setAllUnimported] = useState(false);
+
+  const summary = useMemo(() => summarise(files), [files]);
+  const neighbours = useMemo(() => neighbourIndex(files, edges), [files, edges]);
+  const fileAt = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
+
+  let body: ReactNode;
+  if (selection === null) {
+    const unimported = allUnimported ? summary.unimported : summary.unimported.slice(0, FIRST_UNIMPORTED);
+    body = (
+      <>
+        <header className="shrink-0 border-b border-line px-3 py-2">
+          <h2 className="truncate font-mono text-xs font-semibold" title={repository}>
+            {repository}
+          </h2>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          {/* The parser's output carries no routes and no roles: no adapter
+              reads framework conventions yet. So no route is known, which
+              isn't the same as there being none, and no file has been
+              identified by convention. */}
+          <Facts
+            rows={[
+              ["Framework", adapter === "none" ? "none recognised" : adapter],
+              ["Files", count.format(summary.files)],
+              ["Imports", count.format(summary.imports)],
+              ["Routes", "—"],
+              ["Not identified by convention", count.format(summary.files)],
+            ]}
+          />
+          {adapter === "none" && (
+            <p className="px-3 pb-2 text-[11px] leading-4 text-ink-muted">
+              No adapter recognised this repository&apos;s framework, so no routes were extracted and no file
+              was identified by convention.
+            </p>
+          )}
+          <Section title="Most imported" unit="imported by">
+            <PathList
+              paths={summary.mostImported.map((f) => [f.path, f.fanIn])}
+              empty="Nothing in this repository imports another file in it."
+            />
+          </Section>
+          <Section title="Nothing imports these" total={summary.unimported.length} unit="imports">
+            <PathList
+              paths={unimported.map((f) => [f.path, f.fanOut])}
+              empty="Every file is imported by another."
+              more={summary.unimported.length - unimported.length}
+              onMore={() => setAllUnimported(true)}
+            />
+          </Section>
+        </div>
+      </>
+    );
+  } else if (selection.kind === "file") {
+    const file = fileAt.get(selection.path);
+    const n = neighbours.get(selection.path);
+    if (file === undefined || n === undefined) throw new Error(`${selection.path} isn't in the file list`);
+    const kind = categoryOf(file.path);
+    body = (
+      <Selected
+        heading={<FileHeading path={file.path} />}
+        tab={tab}
+        onTab={setTab}
+        what="file"
+        structure={
+          <>
+            <Facts
+              rows={[
+                ["Kind", categoryName(kind)],
+                ["Lines", count.format(file.lines)],
+              ]}
+            />
+            <Section title="Imports" total={n.imports.length}>
+              <PathList paths={n.imports.map((path) => [path])} empty="No files in this repository." />
+            </Section>
+            <Section title="Imported by" total={n.importedBy.length}>
+              <PathList paths={n.importedBy.map((path) => [path])} empty="No files in this repository." />
+            </Section>
+          </>
+        }
+      />
+    );
+  } else {
+    const group = folding.groups.find((g) => g.folder === selection.folder);
+    if (group === undefined) throw new Error(`${selection.folder} isn't a folded folder`);
+    body = (
+      <Selected
+        heading={
+          <h2 className="font-mono text-xs leading-[18px] font-semibold break-all">
+            {group.folder === "." ? "./" : `${group.folder}/`}
+          </h2>
+        }
+        tab={tab}
+        onTab={setTab}
+        what="folder"
+        structure={
+          <>
+            <Facts rows={[["Files", count.format(group.files.length)]]} />
+            <Section title="Kinds of file">
+              <ul className="text-xs">
+                {countCategories(group.files).map((c) => (
+                  <li key={c.id} className="flex h-5 items-center gap-2 px-3">
+                    <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[c.id]}`} />
+                    {c.name}
+                    <span className="ml-auto text-ink-muted tabular-nums">{count.format(c.count)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </>
+        }
+      />
+    );
+  }
+
+  return (
+    <aside aria-label="Details" className="flex min-h-0 flex-col overflow-hidden border-l border-line bg-panel">
+      <PathLinksContext value={{ hovered, select, hover }}>{body}</PathLinksContext>
+    </aside>
+  );
+}
+
+/** A selection's heading, then its two tabs. */
+function Selected({
+  heading,
+  tab,
+  onTab,
+  what,
+  structure,
+}: {
+  heading: ReactNode;
+  tab: Tab;
+  onTab(tab: Tab): void;
+  what: "file" | "folder";
+  structure: ReactNode;
+}) {
+  return (
+    <>
+      <header className="shrink-0 px-3 pt-2 pb-1.5">{heading}</header>
+      <div role="tablist" aria-label="Detail" className="flex h-7 shrink-0 gap-4 border-b border-line px-3">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => onTab(t.id)}
+            className={`-mb-px border-b text-xs ${
+              tab === t.id ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"
+            }`}
+          >
+            {t.name}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto pb-2">
+        {tab === "structure" ? (
+          structure
+        ) : (
+          // Nothing fills this until there's a model call to fill it with.
+          <p className="px-3 py-2 text-xs text-ink-muted">No explanation for this {what}.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Facts({ rows }: { rows: readonly (readonly [string, string])[] }) {
+  return (
+    <dl className="px-3 py-2 text-xs">
+      {rows.map(([term, value]) => (
+        <div key={term} className="flex h-5 items-center justify-between gap-3">
+          <dt className="text-ink-muted">{term}</dt>
+          <dd className="tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Section({
+  title,
+  total,
+  unit,
+  children,
+}: {
+  title: string;
+  /** How many there are in all, when the heading should say. */
+  total?: number;
+  /** What each row's number counts. */
+  unit?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="border-t border-line pt-1">
+      <h3 className="flex h-6 items-center gap-1.5 px-3 text-xs">
+        <span className="font-medium">{title}</span>
+        {total !== undefined && <span className="text-ink-muted tabular-nums">{count.format(total)}</span>}
+        {unit !== undefined && <span className="ml-auto text-[11px] text-ink-muted">{unit}</span>}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Paths, each with the number its section counts if there is one. */
+function PathList({
+  paths,
+  empty,
+  more = 0,
+  onMore,
+}: {
+  paths: readonly (readonly [path: string, n?: number])[];
+  empty: string;
+  /** Rows not listed yet. */
+  more?: number;
+  onMore?(): void;
+}) {
+  if (paths.length === 0) return <p className="px-3 pb-1.5 text-xs text-ink-muted">{empty}</p>;
+  return (
+    <ul className="text-xs">
+      {paths.map(([path, n]) => (
+        <PathRow key={path} path={path} n={n} />
+      ))}
+      {more > 0 && (
+        <li>
+          <button
+            type="button"
+            onClick={onMore}
+            // Lines up with the paths above, past where a swatch would be.
+            className="flex h-5 w-full items-center pr-3 pl-[26px] text-left text-ink-muted tabular-nums hover:bg-raised hover:text-ink"
+          >
+            {count.format(more)} more
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+function PathRow({ path, n }: { path: string; n?: number }) {
+  const { hovered, select, hover } = usePathLinks();
+  const slash = path.lastIndexOf("/");
+  return (
+    <li>
+      <button
+        type="button"
+        title={path}
+        onClick={() => select(path)}
+        onPointerEnter={() => hover(path)}
+        onPointerLeave={() => hover(null)}
+        className={`flex h-5 w-full items-center gap-2 px-3 text-left ${hovered(path) ? "bg-raised" : "hover:bg-raised"}`}
+      >
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[categoryOf(path)]}`} />
+        {/* The folder gives way before the file name does. */}
+        <span className="flex min-w-0 font-mono">
+          <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
+          <span className="min-w-0 truncate">{path.slice(slash + 1)}</span>
+        </span>
+        {n !== undefined && <span className="ml-auto shrink-0 pl-2 text-ink-muted tabular-nums">{count.format(n)}</span>}
+      </button>
+    </li>
+  );
+}
+
+/** The selected file's own path. Clickable like any other: it brings the file's row back if its page was turned. */
+function FileHeading({ path }: { path: string }) {
+  const { hovered, select, hover } = usePathLinks();
+  return (
+    <button
+      type="button"
+      onClick={() => select(path)}
+      onPointerEnter={() => hover(path)}
+      onPointerLeave={() => hover(null)}
+      className={`-mx-1 flex w-[calc(100%+0.5rem)] items-start gap-2 rounded-[2px] px-1 text-left ${
+        hovered(path) ? "bg-raised" : "hover:bg-raised"
+      }`}
+    >
+      <span aria-hidden className={`mt-[5px] size-2 shrink-0 rounded-[2px] ${CATEGORY_SWATCH[categoryOf(path)]}`} />
+      <span className="font-mono text-xs leading-[18px] font-semibold break-all">{path}</span>
+    </button>
+  );
+}

@@ -48,6 +48,12 @@ export function categoryOf(path: string): CategoryId {
   throw new Error(`No category for ${path}: the parser only emits TypeScript and JavaScript files`);
 }
 
+export function categoryName(id: CategoryId): string {
+  const category = CATEGORIES.find((c) => c.id === id);
+  if (category === undefined) throw new Error(`No category ${id}`);
+  return category.name;
+}
+
 /** Every category in rail order with how many files are in it, empty ones dropped. */
 export function countCategories(paths: readonly string[]): { id: CategoryId; name: string; count: number }[] {
   const counts = new Map<CategoryId, number>();
