@@ -24,14 +24,14 @@ const APP_FILES = new Set([
   "default",
   "route",
   // Metadata generated in code.
-  "icon",
-  "apple-icon",
-  "opengraph-image",
-  "twitter-image",
   "sitemap",
-  "robots",
-  "manifest",
 ]);
+
+/** Metadata images, in any segment. Next also takes one digit after the name, as in icon1, for several of a kind. */
+const METADATA_IMAGE = /^(icon|apple-icon|opengraph-image|twitter-image)\d?$/;
+
+/** Metadata Next only loads from the app directory itself, never from a segment inside it. */
+const APP_ROOT_FILES = new Set(["robots", "manifest"]);
 
 /** Files Next loads from the project root, or from src/ when the app lives there. */
 const ROOT_FILES = new Set(["proxy", "middleware", "instrumentation", "instrumentation-client", "mdx-components"]);
@@ -69,7 +69,8 @@ function isAppFile(path: string, appDir: string): boolean {
   // A folder starting with an underscore is private: nothing in it is routed.
   if (segments.slice(0, -1).some((s) => s.startsWith("_"))) return false;
   const name = stem(segments[segments.length - 1]);
-  return name !== null && APP_FILES.has(name);
+  if (name === null) return false;
+  return APP_FILES.has(name) || METADATA_IMAGE.test(name) || (segments.length === 1 && APP_ROOT_FILES.has(name));
 }
 
 /** Every file in the Pages Router's directory is a page, an API route or one of its special files. */
