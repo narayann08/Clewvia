@@ -62,8 +62,6 @@ export interface DetailPaneProps extends PathLinks {
   /** owner/name. */
   repository: string;
   adapter: string;
-  /** Imports inside the repository the parser didn't follow to a file read, as the coverage banner counts them. */
-  notFollowed: number;
   files: ParsedFile[];
   edges: Edge[];
   folding: Folding;
@@ -73,7 +71,6 @@ export interface DetailPaneProps extends PathLinks {
 export function DetailPane({
   repository,
   adapter,
-  notFollowed,
   files,
   edges,
   folding,
@@ -116,11 +113,10 @@ export function DetailPane({
               isn't the same as there being none. */}
           <div className="grid grid-cols-3 border-y border-line">
             <Tile label="Files" value={count.format(summary.files)} />
-            <Tile
-              label="Imports"
-              value={count.format(summary.imports)}
-              note={notFollowed > 0 ? `${count.format(notFollowed)} not followed` : undefined}
-            />
+            {/* Links between files, so no "not followed" here: what wasn't
+                followed is counted in import statements, which the coverage
+                banner gives, and the two side by side read as a contradiction. */}
+            <Tile label="Imports" value={count.format(summary.imports)} />
             <Tile label="Routes" value="—" note="not extracted" />
           </div>
           {/* The only files identified by convention so far are the ones a

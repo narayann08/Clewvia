@@ -147,7 +147,6 @@ export function Explorer({ repository, adapter, files, edges, coverage, notExtra
       <DetailPane
         repository={repository}
         adapter={adapter}
-        notFollowed={gaps.unresolved.length + gaps.toUnread}
         files={files}
         edges={edges}
         folding={folding}
