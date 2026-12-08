@@ -17,9 +17,7 @@ const APP_FILES = new Set([
   "template",
   "loading",
   "error",
-  "global-error",
   "not-found",
-  "global-not-found",
   "forbidden",
   "unauthorized",
   "default",
@@ -31,10 +29,10 @@ const APP_FILES = new Set([
 /** Metadata images, in any segment. Next also takes one digit after the name, as in icon1, for several of a kind. */
 const METADATA_IMAGE = /^(icon|apple-icon|opengraph-image|twitter-image)\d?$/;
 
-/** Metadata Next only loads from the app directory itself, never from a segment inside it. */
-const APP_ROOT_FILES = new Set(["robots", "manifest"]);
+/** Files Next only loads from the app directory itself, never from a segment inside it. */
+const APP_ROOT_FILES = new Set(["global-error", "global-not-found", "robots", "manifest"]);
 
-/** Files Next loads from the project root, or from src/ when the app lives there. */
+/** Files Next loads from beside the app or pages directory: the project root, or src/ when they live there. */
 const ROOT_FILES = new Set(["proxy", "middleware", "instrumentation", "instrumentation-client", "mdx-components"]);
 
 export const nextjs: Adapter = {
@@ -49,9 +47,11 @@ export const nextjs: Adapter = {
     // src/app and src/pages are only used when the root has no app or pages.
     const appDir = isDirectory(`${root}/app`) ? "app" : "src/app";
     const pagesDir = isDirectory(`${root}/pages`) ? "pages" : "src/pages";
+    // Where the root files sit: beside app or pages, so src/ only when neither is at the root.
+    const base = appDir === "app" || pagesDir === "pages" ? "" : "src/";
     const entries = new Set<string>();
     for (const path of paths) {
-      if (isAppFile(path, appDir) || isPage(path, pagesDir) || isRootFile(path) || path.startsWith("public/")) {
+      if (isAppFile(path, appDir) || isPage(path, pagesDir) || isRootFile(path, base) || path.startsWith("public/")) {
         entries.add(path);
       }
     }
@@ -79,8 +79,9 @@ function isPage(path: string, pagesDir: string): boolean {
   return path.startsWith(`${pagesDir}/`) && stem(path.slice(path.lastIndexOf("/") + 1)) !== null;
 }
 
-function isRootFile(path: string): boolean {
-  const relative = path.startsWith("src/") ? path.slice("src/".length) : path;
+function isRootFile(path: string, base: string): boolean {
+  if (!path.startsWith(base)) return false;
+  const relative = path.slice(base.length);
   if (relative.includes("/")) return false;
   const name = stem(relative);
   return name !== null && ROOT_FILES.has(name);
