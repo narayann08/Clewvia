@@ -85,7 +85,11 @@ export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNod
         <span className="truncate font-mono leading-4" style={{ fontSize: METRICS.NODE_FONT }}>
           {node.label}
         </span>
-        <span className="leading-4 text-ink-muted tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+        {/* Muted grey is too faint to read on the linked fill. */}
+        <span
+          className={`leading-4 tabular-nums ${linked ? "text-ink" : "text-ink-muted"}`}
+          style={{ fontSize: METRICS.ROW_FONT }}
+        >
           {node.fileCount} files
         </span>
       </button>
