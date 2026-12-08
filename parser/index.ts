@@ -1,6 +1,6 @@
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { pickAdapter } from "./adapters";
+import { entryPoints, pickAdapter } from "./adapters";
 import {
   FORMAT_VERSION,
   type Edge,
@@ -85,10 +85,9 @@ export function parseRepository(directory: string): ParseResult {
   }
 
   const edges = dedupeEdges(rawEdges);
-  const fans = fanCounts(
-    walk.sources.map((source) => source.path),
-    edges,
-  );
+  const paths = walk.sources.map((source) => source.path);
+  const fans = fanCounts(paths, edges);
+  const entries = entryPoints(adapter, root, paths);
 
   const result: ParseResult = {
     formatVersion: FORMAT_VERSION,
@@ -100,6 +99,7 @@ export function parseRepository(directory: string): ParseResult {
       hash: source.hash,
       fanIn: fans.get(source.path)?.fanIn ?? 0,
       fanOut: fans.get(source.path)?.fanOut ?? 0,
+      entry: entries.has(source.path),
     })),
     edges,
     coverage: {
