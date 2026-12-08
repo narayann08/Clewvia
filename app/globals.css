@@ -65,6 +65,8 @@
 :root .react-flow {
   color-scheme: inherit;
   --xy-background-color: var(--color-canvas);
+  /* Under the default 1, so a dense bundle of lines doesn't outweigh the labels. */
+  --xy-edge-stroke-width: 0.75;
 }
 
 /* Where a line meets a node. Nothing is ever dragged from one, so it's a

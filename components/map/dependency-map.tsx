@@ -64,7 +64,16 @@ function Canvas({ files, edges }: { files: ParsedFile[]; edges: Edge[] }) {
   const nodes = useMemo(
     () =>
       layout.placed.map((p): FolderFlowNode | PanelFlowNode => {
-        const base = { id: p.node.id, position: { x: p.x, y: p.y }, width: p.width, height: p.height };
+        // React Flow turns pointer events off on a node that is neither
+        // selectable nor draggable, which would swallow every click on the
+        // buttons inside it. Selection and opening are ours, so turn them back on.
+        const base = {
+          id: p.node.id,
+          position: { x: p.x, y: p.y },
+          width: p.width,
+          height: p.height,
+          style: { pointerEvents: "all" as const },
+        };
         if (p.node.kind === "folder") {
           return { ...base, type: "folder", data: { node: p.node, tone: lighting.node(p.node.id) } };
         }
