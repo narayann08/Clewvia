@@ -3,7 +3,7 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { CATEGORY_SWATCH } from "@/lib/map/categories";
-import { METRICS, moreLabel, panelStats } from "@/lib/map/layout";
+import { folderStats, METRICS, moreLabel, panelStats } from "@/lib/map/layout";
 import {
   endpointKey,
   handleId,
@@ -45,8 +45,13 @@ function useLinked(endpoint: Endpoint): boolean {
   return useContext(LinkedEndpointContext) === endpointKey(endpoint);
 }
 
-export type FolderFlowNode = Node<{ node: FolderNode; tone: Tone }, "folder">;
-export type PanelFlowNode = Node<{ node: PanelNode; tone: Tone; rowTones: Record<string, Tone> }, "panel">;
+// `matched` is how many of the node's files the rail's lens holds, on every
+// page; null with no lens.
+export type FolderFlowNode = Node<{ node: FolderNode; tone: Tone; matched: number | null }, "folder">;
+export type PanelFlowNode = Node<
+  { node: PanelNode; tone: Tone; rowTones: Record<string, Tone>; matched: number | null },
+  "panel"
+>;
 
 const DIM = "opacity-30";
 
@@ -63,7 +68,7 @@ function Handles({ row }: { row: string | null }) {
   );
 }
 
-export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNode>) {
+export function FolderNodeView({ data: { node, tone, matched } }: NodeProps<FolderFlowNode>) {
   const { open, hover } = useMapActions();
   const endpoint = { node: node.id, row: null };
   // The pointer is on one of its files in the pane.
@@ -90,14 +95,14 @@ export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNod
           className={`leading-4 tabular-nums ${linked ? "text-ink" : "text-ink-muted"}`}
           style={{ fontSize: METRICS.ROW_FONT }}
         >
-          {node.fileCount} files
+          {folderStats(node, matched)}
         </span>
       </button>
     </div>
   );
 }
 
-export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<PanelFlowNode>) {
+export function PanelNodeView({ data: { node, tone, rowTones, matched } }: NodeProps<PanelFlowNode>) {
   const { close, showPage, selectFile, hover } = useMapActions();
   const rowTone = (row: string): Tone => rowTones[row] ?? "rest";
   return (
@@ -122,7 +127,7 @@ export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<Pane
           {node.label}
         </span>
         <span className="truncate leading-4 text-ink-muted tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
-          {panelStats(node)}
+          {panelStats(node, matched)}
         </span>
       </button>
       <ul className="flex flex-1 flex-col" style={{ fontSize: METRICS.ROW_FONT }}>

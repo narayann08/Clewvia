@@ -3,8 +3,10 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Edge, ParsedFile } from "@/parser/contract";
 import { CATEGORY_SWATCH, categoryName, categoryOf, countCategories } from "@/lib/map/categories";
-import { neighbourIndex, summarise } from "@/lib/map/details";
+import { neighbourIndex, summarise, type Neighbours } from "@/lib/map/details";
 import type { Folding } from "@/lib/map/fold";
+import { findInsights, INSIGHT_SENTENCE, OVERSIZED_LINES, type ImportCycle, type Insights } from "@/lib/map/insights";
+import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
 import type { Selection } from "@/lib/map/view";
 
 // The right-hand column. With nothing selected it summarises the repository,
@@ -16,6 +18,22 @@ const TABS = [
   { id: "explanation", name: "Explanation" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
+
+// The two walks from a file. Each is a button; what it returns is a list.
+const WALKS = [
+  {
+    id: "dependents",
+    name: "Blast radius",
+    note: `Files that import this one, up to ${REACH_DEPTH} imports away.`,
+    empty: "No file in this repository imports this one.",
+  },
+  {
+    id: "dependencies",
+    name: "Dependency chain",
+    note: `Files this one imports, up to ${REACH_DEPTH} imports away.`,
+    empty: "This file imports no file in this repository.",
+  },
+] as const satisfies readonly { id: Direction; name: string; note: string; empty: string }[];
 
 /** Files nothing imports, listed before the rest are asked for. */
 const FIRST_UNIMPORTED = 10;
@@ -54,8 +72,13 @@ export function DetailPane({ repository, adapter, files, edges, folding, selecti
   // selection: someone comparing explanations across files keeps the tab.
   const [tab, setTab] = useState<Tab>("structure");
   const [allUnimported, setAllUnimported] = useState(false);
+  // Likewise the walk on show, so stepping through files keeps showing it,
+  // and whether the insights are open.
+  const [walk, setWalk] = useState<Direction | null>(null);
+  const [insightsOpen, setInsightsOpen] = useState(false);
 
   const summary = useMemo(() => summarise(files), [files]);
+  const insights = useMemo(() => findInsights(files, edges), [files, edges]);
   const neighbours = useMemo(() => neighbourIndex(files, edges), [files, edges]);
   const fileAt = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
 
@@ -70,23 +93,22 @@ export function DetailPane({ repository, adapter, files, edges, folding, selecti
           </h2>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-          {/* The parser's output carries no routes and no roles: no adapter
-              reads framework conventions yet. So no route is known, which
-              isn't the same as there being none, and no file has been
-              identified by convention. */}
+          {/* No adapter extracts routes yet, so no route is known, which
+              isn't the same as there being none. The only files identified by
+              convention so far are the ones a framework or tool loads. */}
           <Facts
             rows={[
               ["Framework", adapter === "none" ? "none recognised" : adapter],
               ["Files", count.format(summary.files)],
               ["Imports", count.format(summary.imports)],
               ["Routes", "—"],
-              ["Not identified by convention", count.format(summary.files)],
+              ["Not identified by convention", count.format(summary.files - summary.entries)],
             ]}
           />
           {adapter === "none" && (
             <p className="px-3 pb-2 text-[11px] leading-4 text-ink-muted">
-              No adapter recognised this repository&apos;s framework, so no routes were extracted and no file
-              was identified by convention.
+              No adapter recognised this repository&apos;s framework, so no routes were extracted, and only tool
+              conventions (config, tests, type declarations) identified files.
             </p>
           )}
           <Section title="Most imported" unit="imported by">
@@ -103,6 +125,22 @@ export function DetailPane({ repository, adapter, files, edges, folding, selecti
               onMore={() => setAllUnimported(true)}
             />
           </Section>
+          {/* Last, and closed until asked for: this explains a codebase, it
+              doesn't grade one. */}
+          <section className="border-t border-line">
+            <button
+              type="button"
+              aria-expanded={insightsOpen}
+              onClick={() => setInsightsOpen((o) => !o)}
+              className="flex h-7 w-full items-center gap-1.5 px-3 text-left text-xs hover:bg-raised"
+            >
+              <span aria-hidden className="w-2 text-ink-muted">
+                {insightsOpen ? "▾" : "▸"}
+              </span>
+              <span className="font-medium">Insights</span>
+            </button>
+            {insightsOpen && <InsightList insights={insights} adapter={adapter} />}
+          </section>
         </div>
       </>
     );
@@ -125,6 +163,8 @@ export function DetailPane({ repository, adapter, files, edges, folding, selecti
                 ["Lines", count.format(file.lines)],
               ]}
             />
+            <WalkButtons walk={walk} onWalk={setWalk} />
+            {walk !== null && <Walk start={file.path} direction={walk} neighbours={neighbours} />}
             <Section title="Imports" total={n.imports.length}>
               <PathList paths={n.imports.map((path) => [path])} empty="No files in this repository." />
             </Section>
@@ -218,6 +258,116 @@ function Selected({
       </div>
     </>
   );
+}
+
+/** Blast radius and dependency chain. Pressing the one showing puts it away. */
+function WalkButtons({ walk, onWalk }: { walk: Direction | null; onWalk(walk: Direction | null): void }) {
+  return (
+    <div className="flex gap-1.5 px-3 pb-2">
+      {WALKS.map((w) => (
+        <button
+          key={w.id}
+          type="button"
+          aria-pressed={walk === w.id}
+          onClick={() => onWalk(walk === w.id ? null : w.id)}
+          className={`h-6 flex-1 rounded-[3px] border text-xs ${
+            walk === w.id ? "border-accent bg-accent/15" : "border-line text-ink-muted hover:bg-raised hover:text-ink"
+          }`}
+        >
+          {w.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A walk's result: arithmetic over the edge list already in the browser, so there's nothing to wait for. */
+function Walk({
+  start,
+  direction,
+  neighbours,
+}: {
+  start: string;
+  direction: Direction;
+  neighbours: ReadonlyMap<string, Neighbours>;
+}) {
+  const w = WALKS.find((x) => x.id === direction);
+  if (w === undefined) throw new Error(`No walk ${direction}`);
+  const reached = useMemo(() => reach(neighbours, start, direction), [neighbours, start, direction]);
+  return (
+    <Section title={w.name} total={reached.length} unit="steps">
+      <Note>{w.note}</Note>
+      <PathList paths={reached.map((r) => [r.path, r.steps])} empty={w.empty} />
+    </Section>
+  );
+}
+
+/** The four insights, in a fixed order, each described by its one fixed sentence. */
+function InsightList({ insights, adapter }: { insights: Insights; adapter: string }) {
+  const { unimported, loadedByConvention, heavilyImported, cycles, oversized } = insights;
+  return (
+    <>
+      <Section title="Nothing imports or loads these" total={unimported.length}>
+        <Note>{INSIGHT_SENTENCE.unimported}</Note>
+        <PathList
+          paths={unimported.map((f) => [f.path])}
+          empty="Every file is imported by another, or loaded by convention."
+        />
+        {loadedByConvention > 0 && (
+          <Note>
+            {count.format(loadedByConvention)} more that nothing imports are left out, because a framework or tool
+            loads them by convention.
+          </Note>
+        )}
+        {adapter === "none" && <Note>No framework was recognised, so only tool conventions were checked.</Note>}
+      </Section>
+      <Section title="Heavily imported" total={heavilyImported.files.length} unit="imported by">
+        <Note>{INSIGHT_SENTENCE.heavily_imported}</Note>
+        {heavilyImported.threshold !== null && (
+          <Note>Cut-off: more than {count.format(heavilyImported.threshold)}, from this repository&apos;s own spread.</Note>
+        )}
+        <PathList
+          paths={heavilyImported.files.map((f) => [f.path, f.fanIn])}
+          empty="No file has an unusual number of importers."
+        />
+      </Section>
+      <Section title="Import cycles" total={cycles.length} unit="step">
+        <Note>{INSIGHT_SENTENCE.cycle}</Note>
+        {cycles.length === 0 ? (
+          <p className="px-3 pb-1.5 text-xs text-ink-muted">No import leads back to the file it started from.</p>
+        ) : (
+          cycles.map((cycle) => <Cycle key={cycle.loop[0]} cycle={cycle} />)
+        )}
+      </Section>
+      <Section title="Long files" total={oversized.length} unit="lines">
+        <Note>{INSIGHT_SENTENCE.oversized}</Note>
+        <PathList
+          paths={oversized.map((f) => [f.path, f.lines])}
+          empty={`No file is over ${OVERSIZED_LINES} lines.`}
+        />
+      </Section>
+    </>
+  );
+}
+
+/** One loop, numbered in import order so it can be walked by hand. */
+function Cycle({ cycle }: { cycle: ImportCycle }) {
+  return (
+    <div className="pb-1.5">
+      <PathList paths={cycle.loop.map((path, i) => [path, i + 1])} empty="" />
+      {cycle.members > cycle.loop.length && (
+        <Note>
+          One loop of several: {count.format(cycle.members)} files here can each reach all the others through
+          imports.
+        </Note>
+      )}
+    </div>
+  );
+}
+
+/** A line of muted text under a heading or a list. */
+function Note({ children }: { children: ReactNode }) {
+  return <p className="px-3 pb-1 text-[11px] leading-4 text-ink-muted">{children}</p>;
 }
 
 function Facts({ rows }: { rows: readonly (readonly [string, string])[] }) {

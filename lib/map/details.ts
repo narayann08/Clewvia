@@ -10,6 +10,8 @@ export const MOST_IMPORTED = 10;
 
 export interface RepositorySummary {
   files: number;
+  /** Files a framework or tool loads by convention. */
+  entries: number;
   /** Distinct file-to-file imports: the parser's lines before folding merges any. */
   imports: number;
   /** Files something imports, most importers first. The top MOST_IMPORTED only. */
@@ -25,6 +27,7 @@ export function summarise(files: readonly ParsedFile[]): RepositorySummary {
   const byPath = (a: ParsedFile, b: ParsedFile) => compareStrings(a.path, b.path);
   return {
     files: files.length,
+    entries: files.filter((f) => f.entry).length,
     imports: files.reduce((sum, f) => sum + f.fanOut, 0),
     mostImported: files
       .filter((f) => f.fanIn > 0)
