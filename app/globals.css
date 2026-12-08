@@ -42,6 +42,10 @@
 
   /* The one accent: selection and anything interactive. */
   --color-accent: light-dark(#2563eb, #4d8bff);
+  /* What the pointer is on in the detail pane, found on the map. Strong
+     enough to see on a row at any zoom, and solid, so lines passing under a
+     node don't show through it. */
+  --color-linked: color-mix(in oklab, var(--color-accent) 40%, var(--color-panel));
 
   /* Something stopped and needs a person to look at it. Nothing else is red. */
   --color-fail: light-dark(#c4302b, #f2685f);

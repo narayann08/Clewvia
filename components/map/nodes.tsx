@@ -66,7 +66,7 @@ function Handles({ row }: { row: string | null }) {
 export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNode>) {
   const { open, hover } = useMapActions();
   const endpoint = { node: node.id, row: null };
-  // Lit from the pane: the same look as the pointer being on it here.
+  // The pointer is on one of its files in the pane.
   const linked = useLinked(endpoint);
   return (
     <div className={`relative h-full w-full ${tone === "dim" && !linked ? DIM : ""}`}>
@@ -79,13 +79,17 @@ export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNod
         onPointerLeave={() => hover(null)}
         style={{ paddingInline: METRICS.PAD_X }}
         className={`flex h-full w-full flex-col justify-center rounded-[3px] border text-left ${
-          tone === "selected" ? "border-accent" : linked ? "border-ink-muted" : "border-line"
-        } ${linked ? "bg-raised" : "bg-panel hover:bg-raised"}`}
+          tone === "selected" ? "border-accent" : "border-line"
+        } ${linked ? "bg-linked" : "bg-panel hover:bg-raised"}`}
       >
         <span className="truncate font-mono leading-4" style={{ fontSize: METRICS.NODE_FONT }}>
           {node.label}
         </span>
-        <span className="leading-4 text-ink-muted tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+        {/* Muted grey is too faint to read on the linked fill. */}
+        <span
+          className={`leading-4 tabular-nums ${linked ? "text-ink" : "text-ink-muted"}`}
+          style={{ fontSize: METRICS.ROW_FONT }}
+        >
           {node.fileCount} files
         </span>
       </button>
@@ -164,7 +168,8 @@ function FileRowView({
         onPointerLeave={() => hover(null)}
         style={{ paddingInline: METRICS.PAD_X }}
         className={`flex h-full w-full items-center gap-2 text-left ${
-          tone === "selected" ? "bg-accent/15" : linked ? "bg-raised" : "hover:bg-raised"
+          // Linked first: pointing at the selected file in the pane still finds it.
+          linked ? "bg-linked" : tone === "selected" ? "bg-accent/15" : "hover:bg-raised"
         }`}
       >
         <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[row.category]}`} />
@@ -191,7 +196,7 @@ function MoreRowView({ node, tone, onNext }: { node: PanelNode; tone: Tone; onNe
         // Inset to line up with the labels above, past where a swatch would be.
         style={{ paddingLeft: METRICS.PAD_X + METRICS.ROW_INSET, paddingRight: METRICS.PAD_X }}
         className={`flex h-full w-full items-center text-left ${
-          linked ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
+          linked ? "bg-linked text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
         }`}
       >
         <span className="truncate tabular-nums">{moreLabel(node, node.page)}</span>
