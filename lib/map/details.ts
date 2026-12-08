@@ -5,17 +5,14 @@ import { compareStrings } from "./fold";
 // everything here is arithmetic over the file and edge lists the browser
 // already holds, so selecting something never waits on the network.
 
-/** How many files the summary ranks as most imported. */
-export const MOST_IMPORTED = 10;
-
 export interface RepositorySummary {
   files: number;
   /** Files a framework or tool loads by convention. */
   entries: number;
   /** Distinct file-to-file imports: the parser's lines before folding merges any. */
   imports: number;
-  /** Files something imports, most importers first. The top MOST_IMPORTED only. */
-  mostImported: ParsedFile[];
+  /** Every file something imports, most importers first. */
+  imported: ParsedFile[];
   /**
    * Every file nothing imports, the ones importing most first: a file that
    * reaches further into the repository is a better place to start reading.
@@ -29,10 +26,7 @@ export function summarise(files: readonly ParsedFile[]): RepositorySummary {
     files: files.length,
     entries: files.filter((f) => f.entry).length,
     imports: files.reduce((sum, f) => sum + f.fanOut, 0),
-    mostImported: files
-      .filter((f) => f.fanIn > 0)
-      .sort((a, b) => b.fanIn - a.fanIn || byPath(a, b))
-      .slice(0, MOST_IMPORTED),
+    imported: files.filter((f) => f.fanIn > 0).sort((a, b) => b.fanIn - a.fanIn || byPath(a, b)),
     unimported: files.filter((f) => f.fanIn === 0).sort((a, b) => b.fanOut - a.fanOut || byPath(a, b)),
   };
 }

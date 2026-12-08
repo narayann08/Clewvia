@@ -42,7 +42,7 @@ export function nodeSize(node: MapNode): { width: number; height: number } {
   if (node.kind === "folder") {
     const text = Math.max(
       node.label.length * advance(NODE_FONT),
-      folderStats(node, node.fileCount).length * advance(ROW_FONT),
+      statsText(node, node.fileCount).length * advance(ROW_FONT),
     );
     const width = text + 2 * (m.PAD_X + m.BORDER);
     // Log scale: a folder thirty files lean on is clearly taller than one
@@ -52,7 +52,7 @@ export function nodeSize(node: MapNode): { width: number; height: number } {
   }
   const header = Math.max(
     node.label.length * advance(NODE_FONT),
-    panelStats(node, node.fileCount).length * advance(ROW_FONT),
+    statsText(node, node.fileCount).length * advance(ROW_FONT),
   );
   // Every page's rows and count line are measured, not just this page's, so
   // turning a page leaves the panel exactly where and how big it was.
@@ -68,16 +68,32 @@ export function nodeSize(node: MapNode): { width: number; height: number } {
 }
 
 /**
- * A folded node's second line: its file count, or with a lens on, how many of
- * its files the lens holds. Here because its length sets the node's width.
+ * The start of a node's second line, folded or open: its file count, or with
+ * a lens on, how many of its files the lens holds. Here because its length
+ * sets the node's width.
  */
 export function folderStats(node: { fileCount: number }, matched: number | null): string {
   return matched === null ? `${node.fileCount} files` : `${matched} of ${node.fileCount} files`;
 }
 
-/** The panel header's second line, for the same reason. */
-export function panelStats(node: { fileCount: number; fanIn: number; fanOut: number }, matched: number | null): string {
-  return `${folderStats(node, matched)} · fan-in ${node.fanIn} · fan-out ${node.fanOut}`;
+const count = new Intl.NumberFormat("en-US");
+
+/**
+ * A count of files importing something, and of files it imports, wherever
+ * either is shown. The arrows point the way lines run on the map: in on the
+ * left, out on the right.
+ */
+export function incomingLabel(n: number): string {
+  return `←${count.format(n)}`;
+}
+
+export function outgoingLabel(n: number): string {
+  return `${count.format(n)}→`;
+}
+
+/** The whole second line as drawn, with the folder's counts both ways after the files, for measuring. */
+function statsText(node: { fileCount: number; fanIn: number; fanOut: number }, matched: number | null): string {
+  return `${folderStats(node, matched)}  ${incomingLabel(node.fanIn)} ${outgoingLabel(node.fanOut)}`;
 }
 
 /**

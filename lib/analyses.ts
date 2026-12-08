@@ -1,19 +1,23 @@
 import { io } from "next/cache";
+import type { ParseResult } from "@/parser/contract";
+import { assembleParseResult } from "@/parser/validate";
 import { createDatabaseClient } from "./database";
+import { readNotExtracted, type NotExtracted } from "./pipeline/archive";
+import type { Progress } from "./progress";
+
+// No organization filter anywhere here: the policies return only the caller's
+// organization's rows. If another organization's row ever appears, the bug is
+// the policy.
 
 // The dashboard lists the most recent runs and says so when it's cut off here.
 export const ANALYSIS_LIST_LIMIT = 100;
 
-// No organization filter: the policy returns only the caller's organization's
-// rows. If another organization's row ever appears, the bug is the policy.
 export async function listAnalyses() {
   const db = await createDatabaseClient();
   const { data, error } = await db
     .from("analyses")
-    .select(
-      "id, status, stage, error, commit_sha, created_at, finished_at, project:projects(owner, name)",
-    )
-    .order("created_at", { ascending: false })
+    .select("id, status, stage, message, error, commit_sha, started_at, finished_at, project:projects(owner, name)")
+    .order("started_at", { ascending: false })
     .limit(ANALYSIS_LIST_LIMIT);
   if (error) throw new Error(`Listing analyses failed: ${error.message}`);
 
@@ -24,3 +28,50 @@ export async function listAnalyses() {
 }
 
 export type AnalysisListItem = Awaited<ReturnType<typeof listAnalyses>>["analyses"][number];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Anything else can't name an analysis, and the database would answer it with an error. */
+export function isAnalysisId(value: unknown): value is string {
+  return typeof value === "string" && UUID.test(value);
+}
+
+/** One analysis, and its graph when it has one stored. Null when there's no such analysis to see. */
+export async function readAnalysis(id: string) {
+  const db = await createDatabaseClient();
+  const { data: analysis, error } = await db
+    .from("analyses")
+    .select(
+      "id, run_id, status, stage, message, error, commit_sha, started_at, finished_at, not_extracted, project:projects(owner, name)",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`Reading the analysis failed: ${error.message}`);
+  if (analysis === null) return null;
+
+  let graph: { result: ParseResult; notExtracted: NotExtracted[] } | null = null;
+  if (analysis.status === "complete") {
+    // Null for an analysis completed before analyses were stored (the seeded
+    // demo rows), which has nothing to draw.
+    const { data, error: graphError } = await db.rpc("analysis_graph", { p_analysis_id: id });
+    if (graphError) throw new Error(`Reading the graph failed: ${graphError.message}`);
+    // Checked against the parser's contract on the way out, the same check its
+    // own output passes, so a stored graph that has drifted fails here rather
+    // than somewhere in the canvas.
+    if (data !== null) {
+      graph = { result: assembleParseResult(data), notExtracted: readNotExtracted(analysis.not_extracted) };
+    }
+  }
+
+  await io();
+  return { analysis, graph, readAt: Date.now() };
+}
+
+/** Where a run is now, for a page catching up with what it missed before it was listening. */
+export async function readProgressNow(id: string): Promise<Progress | null> {
+  const db = await createDatabaseClient();
+  const { data, error } = await db.from("analyses").select("status, stage, message, error").eq("id", id).maybeSingle();
+  if (error) throw new Error(`Reading the analysis's progress failed: ${error.message}`);
+  if (data === null) return null;
+  return { status: data.status, stage: data.stage, message: data.status === "failed" ? data.error : data.message };
+}

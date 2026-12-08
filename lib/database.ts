@@ -14,22 +14,7 @@ import { env } from "./env";
 // key. An anonymous client looks fine until the first policy exists, and then
 // quietly returns no rows.
 export async function createDatabaseClient() {
-  const { isAuthenticated, getToken, sessionClaims } = await auth();
-  if (!isAuthenticated) {
-    throw new Error("createDatabaseClient called without a signed-in session.");
-  }
-  // Every table belongs to an organization, and every policy reads it from a
-  // v2 token's `o.id` claim (private.requesting_org_id in the migrations). A
-  // token without it, whether an older token version or no active
-  // organization, matches no rows: every query would come back empty instead
-  // of failing.
-  const orgClaim = sessionClaims.v === 2 ? sessionClaims.o?.id : undefined;
-  if (!orgClaim) {
-    throw new Error(
-      `The session token (v${sessionClaims.v ?? 1}) has no organization at o.id, which is where the database policies read it.`,
-    );
-  }
-
+  const { getToken } = await session();
   return createClient<Database>(env.supabaseUrl, env.supabasePublishableKey, {
     accessToken: async () => {
       const token = await getToken();
@@ -37,4 +22,32 @@ export async function createDatabaseClient() {
       return token;
     },
   });
+}
+
+/**
+ * The organization the policies will see, for writing it into a new row. The
+ * policy still checks that it matches: this saves no check, it only fills in
+ * the column.
+ */
+export async function requestingOrgId(): Promise<string> {
+  return (await session()).orgId;
+}
+
+async function session() {
+  const { isAuthenticated, getToken, sessionClaims } = await auth();
+  if (!isAuthenticated) {
+    throw new Error("The database was reached without a signed-in session.");
+  }
+  // Every table belongs to an organization, and every policy reads it from a
+  // v2 token's `o.id` claim (private.requesting_org_id in the migrations). A
+  // token without it, whether an older token version or no active
+  // organization, matches no rows: every query would come back empty instead
+  // of failing.
+  const orgId = sessionClaims.v === 2 ? sessionClaims.o?.id : undefined;
+  if (!orgId) {
+    throw new Error(
+      `The session token (v${sessionClaims.v ?? 1}) has no organization at o.id, which is where the database policies read it.`,
+    );
+  }
+  return { getToken, orgId };
 }
