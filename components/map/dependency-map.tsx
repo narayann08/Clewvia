@@ -54,7 +54,8 @@ function Canvas({ files, edges }: { files: ParsedFile[]; edges: Edge[] }) {
   const fans = useMemo(() => groupFans(folding, edges), [folding, edges]);
   const groupOf = useMemo(() => groupIndex(folding), [folding]);
 
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  // Each open folder, and which page of its files it's showing.
+  const [open, setOpen] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [selection, setSelection] = useState<Selection>(null);
 
   const view = useMemo(() => buildView(files, edges, folding, fans, open), [files, edges, folding, fans, open]);
@@ -132,13 +133,13 @@ function Canvas({ files, edges }: { files: ParsedFile[]; edges: Edge[] }) {
     () => ({
       open(folder) {
         refitFrom.current = getZoom();
-        setOpen((current) => new Set(current).add(folder));
+        setOpen((current) => new Map(current).set(folder, 0));
         setSelection({ kind: "folder", folder });
       },
       close(folder) {
         refitFrom.current = getZoom();
         setOpen((current) => {
-          const next = new Set(current);
+          const next = new Map(current);
           next.delete(folder);
           return next;
         });
@@ -146,6 +147,10 @@ function Canvas({ files, edges }: { files: ParsedFile[]; edges: Edge[] }) {
         setSelection((current) =>
           current?.kind === "file" && groupOf.get(current.path) === folder ? { kind: "folder", folder } : current,
         );
+      },
+      // No refit: every page of a panel is the same size, so nothing else moves.
+      showPage(folder, page) {
+        setOpen((current) => (current.has(folder) ? new Map(current).set(folder, page) : current));
       },
       selectFile(path) {
         setSelection({ kind: "file", path });

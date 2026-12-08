@@ -3,14 +3,15 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { CATEGORY_SWATCH } from "@/lib/map/categories";
-import { METRICS, panelStats } from "@/lib/map/layout";
-import { handleId, MORE_ROW, type FolderNode, type PanelNode, type Tone } from "@/lib/map/view";
+import { METRICS, moreLabel, panelStats } from "@/lib/map/layout";
+import { handleId, MORE_ROW, nextPage, type FolderNode, type PanelNode, type Tone } from "@/lib/map/view";
 
 // What a click on the canvas can do. Passed by context rather than in node
 // data, so node data stays plain values.
 export interface MapActions {
   open(folder: string): void;
   close(folder: string): void;
+  showPage(folder: string, page: number): void;
   selectFile(path: string): void;
 }
 
@@ -66,7 +67,7 @@ export function FolderNodeView({ data: { node, tone } }: NodeProps<FolderFlowNod
 }
 
 export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<PanelFlowNode>) {
-  const { close, selectFile } = useMapActions();
+  const { close, showPage, selectFile } = useMapActions();
   const rowTone = (row: string): Tone => rowTones[row] ?? "rest";
   return (
     <div
@@ -91,7 +92,7 @@ export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<Pane
           {panelStats(node)}
         </span>
       </button>
-      <ul style={{ fontSize: METRICS.ROW_FONT }}>
+      <ul className="flex flex-1 flex-col" style={{ fontSize: METRICS.ROW_FONT }}>
         {node.rows.map((row) => {
           const t = rowTone(row.row);
           return (
@@ -113,13 +114,22 @@ export function PanelNodeView({ data: { node, tone, rowTones } }: NodeProps<Pane
           );
         })}
         {node.hidden > 0 && (
+          // Pinned to the bottom, so on a short last page it stays under the
+          // pointer and the next click lands on it again.
           <li
-            className={`relative flex items-center text-ink-muted ${rowTone(MORE_ROW) === "dim" ? DIM : ""}`}
-            // Inset to line up with the labels above, past where a swatch would be.
-            style={{ height: METRICS.ROW_HEIGHT, paddingLeft: METRICS.PAD_X + METRICS.ROW_INSET }}
+            className={`relative mt-auto ${rowTone(MORE_ROW) === "dim" ? DIM : ""}`}
+            style={{ height: METRICS.ROW_HEIGHT }}
           >
             <Handles row={MORE_ROW} />
-            <span className="tabular-nums">{node.hidden} more</span>
+            <button
+              type="button"
+              onClick={() => showPage(node.folder, nextPage(node, node.page))}
+              // Inset to line up with the labels above, past where a swatch would be.
+              style={{ paddingLeft: METRICS.PAD_X + METRICS.ROW_INSET, paddingRight: METRICS.PAD_X }}
+              className="flex h-full w-full items-center text-left text-ink-muted hover:bg-raised hover:text-ink"
+            >
+              <span className="truncate tabular-nums">{moreLabel(node, node.page)}</span>
+            </button>
           </li>
         )}
       </ul>

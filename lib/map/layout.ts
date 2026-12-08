@@ -1,6 +1,6 @@
 import { Graph, layout, type EdgeLabel, type GraphLabel, type NodeLabel } from "@dagrejs/dagre";
 import { compareStrings } from "./fold";
-import type { MapNode, MapView } from "./view";
+import { nextPage, pageSpan, PANEL_ROWS, type MapNode, type MapView, type PanelNode } from "./view";
 
 // Where everything sits. Sizes are computed here rather than measured from
 // the DOM, so the layout is a pure function of the view and the same view
@@ -43,9 +43,13 @@ export function nodeSize(node: MapNode): { width: number; height: number } {
     return { width: clamp(Math.ceil(width), m.NODE_MIN_WIDTH, m.NODE_MAX_WIDTH), height: Math.round(height) };
   }
   const header = Math.max(node.label.length * advance(NODE_FONT), panelStats(node).length * advance(ROW_FONT));
-  const rows = Math.max(0, ...node.rows.map((r) => r.label.length * advance(ROW_FONT) + m.ROW_INSET));
-  const width = Math.max(header, rows) + 2 * (m.PAD_X + m.BORDER);
-  const rowCount = node.rows.length + (node.hidden > 0 ? 1 : 0);
+  // Every page's rows and count line are measured, not just this page's, so
+  // turning a page leaves the panel exactly where and how big it was.
+  const pages = Array.from({ length: node.pages }, (_, page) => page);
+  const rows = node.widestLabel * advance(ROW_FONT) + m.ROW_INSET;
+  const more = node.pages > 1 ? Math.max(...pages.map((page) => moreLabel(node, page).length)) : 0;
+  const width = Math.max(header, rows, more * advance(ROW_FONT) + m.ROW_INSET) + 2 * (m.PAD_X + m.BORDER);
+  const rowCount = node.pages > 1 ? PANEL_ROWS : node.rows.length;
   return {
     width: clamp(Math.ceil(width), m.PANEL_MIN_WIDTH, m.PANEL_MAX_WIDTH),
     height: m.HEADER_HEIGHT + rowCount * m.ROW_HEIGHT + m.PANEL_BOTTOM,
@@ -55,6 +59,16 @@ export function nodeSize(node: MapNode): { width: number; height: number } {
 /** The panel header's second line. Here because its length sets the panel's width. */
 export function panelStats(node: { fileCount: number; fanIn: number; fanOut: number }): string {
   return `${node.fileCount} files · fan-in ${node.fanIn} · fan-out ${node.fanOut}`;
+}
+
+/**
+ * The last row of a panel with more files than fit, on a given page: how many
+ * aren't showing, and which ones a click shows next. Here for the same reason.
+ */
+export function moreLabel(node: Pick<PanelNode, "fileCount" | "pages">, page: number): string {
+  const [start, end] = pageSpan(node.fileCount, page);
+  const [nextStart, nextEnd] = pageSpan(node.fileCount, nextPage(node, page));
+  return `${node.fileCount - (end - start)} more · show ${nextStart + 1}–${nextEnd}`;
 }
 
 export interface Placed {
@@ -91,22 +105,32 @@ export function layoutView(view: MapView): MapLayout {
   g.setGraph({ rankdir: "LR", nodesep: 10, ranksep: 52, edgesep: 1, marginx: 0, marginy: 0 });
   g.setDefaultEdgeLabel(() => ({}));
 
-  // Inserted in a fixed order: dagre breaks ties by insertion order.
-  const nodes = [...view.nodes].sort((a, b) => compareStrings(a.id, b.id));
-  for (const node of nodes) g.setNode(node.id, nodeSize(node));
+  // Inserted in a fixed order: dagre breaks ties by insertion order. Named by
+  // folder, not node id, because a panel's id changes with its page and
+  // turning a page mustn't reorder the map.
+  const nodes = [...view.nodes].sort((a, b) => compareStrings(a.folder, b.folder));
+  for (const node of nodes) g.setNode(node.folder, nodeSize(node));
+  const folders = new Map(nodes.map((n) => [n.id, n.folder]));
+  const folderOf = (id: string) => {
+    const folder = folders.get(id);
+    if (folder === undefined) throw new Error(`An edge ends at ${id}, which isn't on the map`);
+    return folder;
+  };
 
   // One weighted pair per two nodes, however many rows the lines start from.
   const pairs = new Map<string, { source: string; target: string; files: number }>();
   for (const e of view.edges) {
     if (e.internal) continue;
-    const key = JSON.stringify([e.source.node, e.target.node]);
-    const pair = pairs.get(key) ?? { source: e.source.node, target: e.target.node, files: 0 };
+    const source = folderOf(e.source.node);
+    const target = folderOf(e.target.node);
+    const key = JSON.stringify([source, target]);
+    const pair = pairs.get(key) ?? { source, target, files: 0 };
     pair.files += e.files;
     pairs.set(key, pair);
   }
   const sorted = [...pairs].sort((a, b) => compareStrings(a[0], b[0])).map(([, pair]) => pair);
   const column = cycleColumns(
-    nodes.map((n) => n.id),
+    nodes.map((n) => n.folder),
     sorted,
   );
 
@@ -120,8 +144,8 @@ export function layoutView(view: MapView): MapLayout {
   layout(g);
 
   const placed = nodes.map((node) => {
-    const { x, y, width, height } = g.node(node.id);
-    if (x === undefined || y === undefined) throw new Error(`Layout gave ${node.id} no position`);
+    const { x, y, width, height } = g.node(node.folder);
+    if (x === undefined || y === undefined) throw new Error(`Layout gave ${node.folder} no position`);
     // dagre reports centres; the canvas positions by the top-left corner.
     return { node, x: x - width / 2, y: y - height / 2, width, height };
   });

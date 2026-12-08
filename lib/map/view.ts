@@ -10,6 +10,20 @@ import { shortestUniqueLabels } from "./labels";
 /** A panel shows at most this many rows, the last of them a count of the rest. */
 export const PANEL_ROWS = 20;
 
+/** Files on one page of a panel with more than fit: every row but the count. */
+const PAGE_ROWS = PANEL_ROWS - 1;
+
+/** Which of a group's files a page shows, as 0-based [start, end). */
+export function pageSpan(fileCount: number, page: number): [number, number] {
+  if (fileCount <= PANEL_ROWS) return [0, fileCount];
+  const start = page * PAGE_ROWS;
+  return [start, Math.min(fileCount, start + PAGE_ROWS)];
+}
+
+function pageCount(fileCount: number): number {
+  return fileCount <= PANEL_ROWS ? 1 : Math.ceil(fileCount / PAGE_ROWS);
+}
+
 export interface GroupFans {
   /** Distinct files outside the group that import a file in it. */
   fanIn: number;
@@ -63,9 +77,20 @@ export interface FolderNode extends GroupNode {
 
 export interface PanelNode extends GroupNode {
   kind: "panel";
+  /** The files on the page showing. */
   rows: FileRow[];
-  /** Files with no row of their own; their edges meet the "more" row. */
+  /** Files on other pages; their edges meet the "more" row. */
   hidden: number;
+  /** 0-based. A panel whose files all fit has one page. */
+  page: number;
+  pages: number;
+  /** The longest row label on any of its pages, in characters. */
+  widestLabel: number;
+}
+
+/** The page after this one, wrapping back to the first. */
+export function nextPage(node: Pick<PanelNode, "pages">, page: number): number {
+  return (page + 1) % node.pages;
 }
 
 export type MapNode = FolderNode | PanelNode;
@@ -97,7 +122,11 @@ export interface MapView {
 export const MORE_ROW = "more";
 const fileRow = (path: string) => `file:${path}`;
 export const folderNodeId = (folder: string) => `folder:${folder}`;
-export const panelNodeId = (folder: string) => `panel:${folder}`;
+// Each page is its own node. React Flow measures a node's handles when it
+// mounts or resizes, and turning a page does neither, so rows on the new page
+// would have no handles for their lines to meet.
+// The page goes first: it holds no colon, so the id can't be read two ways.
+export const panelNodeId = (folder: string, page: number) => `panel:${page}:${folder}`;
 // JSON rather than a separator, because a folder name can contain any separator.
 export const endpointKey = (e: Endpoint) => JSON.stringify([e.node, e.row]);
 
@@ -106,35 +135,59 @@ export function handleId(direction: "in" | "out" | "loop", row: string | null): 
   return row === null ? direction : `${direction}:${row}`;
 }
 
+/**
+ * `open` holds each open folder and the page of its files on show. A folder
+ * with more files than a panel has rows shows them a page at a time, the last
+ * row counting the rest, so a panel never grows past PANEL_ROWS.
+ */
 export function buildView(
   files: readonly ParsedFile[],
   edges: readonly Edge[],
   folding: Folding,
   fans: ReadonlyMap<string, GroupFans>,
-  open: ReadonlySet<string>,
+  open: ReadonlyMap<string, number>,
 ): MapView {
   const endpointOf = new Map<string, Endpoint>();
-  const rowsOf = new Map<string, { shown: string[]; hidden: number }>();
+  const rowsOf = new Map<string, { all: readonly string[]; shown: string[]; page: number; pages: number }>();
 
   for (const group of folding.groups) {
-    if (!open.has(group.folder)) {
+    const asked = open.get(group.folder);
+    if (asked === undefined) {
       const node = folderNodeId(group.folder);
       for (const path of group.files) endpointOf.set(path, { node, row: null });
       continue;
     }
-    // The last slot becomes the count, so a panel never grows past PANEL_ROWS.
-    const fits = group.files.length <= PANEL_ROWS;
-    const shown = fits ? group.files : group.files.slice(0, PANEL_ROWS - 1);
-    const node = panelNodeId(group.folder);
+    const pages = pageCount(group.files.length);
+    const page = Math.min(asked, pages - 1);
+    const [start, end] = pageSpan(group.files.length, page);
+    const node = panelNodeId(group.folder, page);
     group.files.forEach((path, i) =>
-      endpointOf.set(path, { node, row: i < shown.length ? fileRow(path) : MORE_ROW }),
+      endpointOf.set(path, { node, row: i >= start && i < end ? fileRow(path) : MORE_ROW }),
     );
-    rowsOf.set(group.folder, { shown, hidden: group.files.length - shown.length });
+    rowsOf.set(group.folder, { all: group.files, shown: group.files.slice(start, end), page, pages });
   }
 
   const folderLabels = shortestUniqueLabels(folding.groups.map((g) => g.folder));
-  const rowLabels = shortestUniqueLabels([...rowsOf.values()].flatMap((r) => r.shown));
+  const onScreen = [...rowsOf.values()].flatMap((r) => r.shown);
+  const rowLabels = shortestUniqueLabels(onScreen);
   if (files.length !== endpointOf.size) throw new Error("A file is in no group, or in two");
+
+  // A panel is as wide as its widest label on any page, each page labelled
+  // against what else is on screen, so turning a page never resizes it and
+  // the map stays where it is.
+  const widestLabel = new Map<string, number>();
+  for (const [folder, r] of rowsOf) {
+    const own = new Set(r.shown);
+    const others = onScreen.filter((path) => !own.has(path));
+    let widest = 0;
+    for (let page = 0; page < r.pages; page++) {
+      const [start, end] = pageSpan(r.all.length, page);
+      const paths = r.all.slice(start, end);
+      const labels = shortestUniqueLabels([...others, ...paths]);
+      for (const path of paths) widest = Math.max(widest, (labels.get(path) ?? path).length);
+    }
+    widestLabel.set(folder, widest);
+  }
 
   const nodes: MapNode[] = folding.groups.map((group) => {
     const base = {
@@ -148,14 +201,17 @@ export function buildView(
     return {
       ...base,
       kind: "panel",
-      id: panelNodeId(group.folder),
+      id: panelNodeId(group.folder, rows.page),
       rows: rows.shown.map((path) => ({
         row: fileRow(path),
         path,
         label: rowLabels.get(path) ?? path,
         category: categoryOf(path),
       })),
-      hidden: rows.hidden,
+      hidden: rows.all.length - rows.shown.length,
+      page: rows.page,
+      pages: rows.pages,
+      widestLabel: widestLabel.get(group.folder) ?? 0,
     };
   });
 
