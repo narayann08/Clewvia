@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import { ts } from "ts-morph";
@@ -11,6 +11,7 @@ import type {
 } from "./contract";
 import { createConfigLookup, matchPathAlias, type ResolutionConfig } from "./config";
 import { isInside, relativeTo, resolvePath, toPosix } from "./paths";
+import { readRepositoryFile } from "./read";
 import { SOURCE_EXTENSIONS, type Walk } from "./walk";
 
 export type Outcome =
@@ -59,7 +60,7 @@ export function createResolver(root: string, walk: Walk) {
   // else happens to be installed on this machine.
   const host: ts.ModuleResolutionHost = {
     fileExists: (file) => isInside(root, toPosix(file)) && ts.sys.fileExists(file),
-    readFile: (file) => (isInside(root, toPosix(file)) ? ts.sys.readFile(file) : undefined),
+    readFile: (file) => (isInside(root, toPosix(file)) ? readRepositoryFile(root, file) : undefined),
     directoryExists: (directory) =>
       isInside(root, toPosix(directory)) && (ts.sys.directoryExists?.(directory) ?? false),
     realpath: (file) => toPosix(ts.sys.realpath ? ts.sys.realpath(file) : file),
@@ -262,9 +263,14 @@ function readLocalPackages(
 ): Map<string, string[]> {
   const packages = new Map<string, string[]>();
   for (const rel of packageJsons) {
+    const text = readRepositoryFile(root, `${root}/${rel}`);
+    if (text === undefined) {
+      problems.push({ path: rel, problems: ["isn't a regular file inside the repository, so it wasn't read"] });
+      continue;
+    }
     let parsed: unknown;
     try {
-      parsed = JSON.parse(readFileSync(`${root}/${rel}`, "utf8"));
+      parsed = JSON.parse(text);
     } catch (error) {
       problems.push({
         path: rel,

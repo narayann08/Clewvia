@@ -87,7 +87,7 @@ export function parseRepository(directory: string): ParseResult {
   const edges = dedupeEdges(rawEdges);
   const paths = walk.sources.map((source) => source.path);
   const fans = fanCounts(paths, edges);
-  const entries = entryPoints(adapter, root, paths);
+  const entries = entryPoints(adapter, root, paths, walk.packageJsons);
 
   const result: ParseResult = {
     formatVersion: FORMAT_VERSION,

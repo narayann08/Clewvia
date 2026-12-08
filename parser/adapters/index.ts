@@ -36,8 +36,14 @@ export function pickAdapter(root: string): Adapter {
  * framework's own, plus config, tests and type declarations, which tools load
  * whatever the framework.
  */
-export function entryPoints(adapter: Adapter, root: string, paths: readonly string[]): Set<string> {
+export function entryPoints(
+  adapter: Adapter,
+  root: string,
+  paths: readonly string[],
+  packageJsons: readonly string[],
+): Set<string> {
   const entries = adapter.entries(root, paths);
-  for (const path of paths) if (loadedByTool(path)) entries.add(path);
+  const packageRoots = new Set(packageJsons.map((p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".")));
+  for (const path of paths) if (loadedByTool(path, packageRoots)) entries.add(path);
   return entries;
 }

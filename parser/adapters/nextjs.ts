@@ -1,4 +1,5 @@
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
+import { readRepositoryFile } from "../read";
 import type { Adapter } from "./index";
 
 // Next.js conventions, as its own documentation lists them. For now this only
@@ -40,7 +41,7 @@ export const nextjs: Adapter = {
   name: "nextjs",
 
   detects(root) {
-    const manifest = readJson(`${root}/package.json`);
+    const manifest = readJson(root, `${root}/package.json`);
     return dependsOn(manifest, "dependencies", "next") || dependsOn(manifest, "devDependencies", "next");
   },
 
@@ -93,9 +94,11 @@ function isDirectory(path: string): boolean {
   }
 }
 
-function readJson(path: string): unknown {
+function readJson(root: string, path: string): unknown {
+  const text = readRepositoryFile(root, path);
+  if (text === undefined) return null;
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return JSON.parse(text);
   } catch {
     // No manifest, or one that doesn't parse: nothing here says Next.js.
     return null;
