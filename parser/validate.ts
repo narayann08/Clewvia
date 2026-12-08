@@ -29,6 +29,48 @@ export function readParseResult(json: string): ParseResult {
 }
 
 /**
+ * A parse result kept somewhere that stores only what can't be derived: the
+ * adapter, the coverage, the files without their fan counts, and the edges.
+ * Fan counts are counted again from the edges, the format version is the
+ * current one, and the whole is held to the same contract and invariants as a
+ * result the parser has just written.
+ */
+export function assembleParseResult(value: unknown): ParseResult {
+  const at = "$";
+  const o = object(value, at, ["adapter", "coverage", "files", "edges"]);
+  const files = array(field(o, "files", at), `${at}.files`, keptFile);
+  const edges = array(field(o, "edges", at), `${at}.edges`, edge);
+  const fans = fanCounts(
+    files.map((f) => f.path),
+    edges,
+  );
+  const result: ParseResult = {
+    formatVersion: FORMAT_VERSION,
+    adapter: string(field(o, "adapter", at), `${at}.adapter`),
+    files: files.map((f) => ({
+      ...f,
+      fanIn: fans.get(f.path)?.fanIn ?? 0,
+      fanOut: fans.get(f.path)?.fanOut ?? 0,
+    })),
+    edges,
+    coverage: coverage(field(o, "coverage", at), `${at}.coverage`),
+  };
+  checkInvariants(result);
+  return result;
+}
+
+function keptFile(value: unknown, at: string): Omit<ParsedFile, "fanIn" | "fanOut"> {
+  const o = object(value, at, ["path", "folder", "lines", "hash", "entry"]);
+  return {
+    path: string(field(o, "path", at), `${at}.path`),
+    folder: string(field(o, "folder", at), `${at}.folder`),
+    lines: count(field(o, "lines", at), `${at}.lines`),
+    hash: string(field(o, "hash", at), `${at}.hash`),
+    entry: boolean(field(o, "entry", at), `${at}.entry`),
+  };
+}
+
+/**
  * Things the types can't say but every consumer relies on. Run after parsing
  * and after reading back; a violation throws rather than being smoothed over.
  */

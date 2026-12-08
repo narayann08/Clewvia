@@ -14,6 +14,7 @@ const REQUIRED = [
   "NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL",
   "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_SECRET_KEY",
 ] as const;
 
 type EnvName = (typeof REQUIRED)[number];
@@ -34,4 +35,7 @@ function read(name: EnvName): string {
 export const env = {
   supabaseUrl: read("NEXT_PUBLIC_SUPABASE_URL"),
   supabasePublishableKey: read("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"),
+  // Server only: it bypasses row-level security. Nothing in the browser can
+  // read it, because it has no NEXT_PUBLIC_ prefix.
+  supabaseSecretKey: read("SUPABASE_SECRET_KEY"),
 };

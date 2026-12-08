@@ -1,12 +1,10 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-// Paths reachable without a session: Clerk's own sign-in and sign-up pages,
-// and the map preview, which shows only a checked-in fixture and never
-// touches the database. It's an allowlist, so a path that fails to match is
-// treated as protected. Any mismatch sends someone to sign-in rather than
-// letting them through.
-const PUBLIC_PATHS = ["/sign-in", "/sign-up", "/preview"];
+// Paths reachable without a session: Clerk's own sign-in and sign-up pages.
+// It's an allowlist, so a path that fails to match is treated as protected.
+// Any mismatch sends someone to sign-in rather than letting them through.
+const PUBLIC_PATHS = ["/sign-in", "/sign-up"];
 const ORG_SETUP_PATH = "/onboarding";
 
 function isUnder(pathname: string, path: string) {

@@ -20,37 +20,55 @@ export type Database = {
     Tables: {
       analyses: {
         Row: {
+          adapter: string | null
           commit_sha: string | null
+          coverage: Json | null
           created_at: string
           error: string | null
           finished_at: string | null
           id: string
+          message: string | null
+          not_extracted: Json | null
           org_id: string
           project_id: string
+          run_id: string
           stage: Database["public"]["Enums"]["analysis_stage"]
+          started_at: string
           status: Database["public"]["Enums"]["analysis_status"]
         }
         ComputedFields: never
         Insert: {
+          adapter?: string | null
           commit_sha?: string | null
+          coverage?: Json | null
           created_at?: string
           error?: string | null
           finished_at?: string | null
           id?: string
+          message?: string | null
+          not_extracted?: Json | null
           org_id: string
           project_id: string
+          run_id?: string
           stage?: Database["public"]["Enums"]["analysis_stage"]
+          started_at?: string
           status?: Database["public"]["Enums"]["analysis_status"]
         }
         Update: {
+          adapter?: string | null
           commit_sha?: string | null
+          coverage?: Json | null
           created_at?: string
           error?: string | null
           finished_at?: string | null
           id?: string
+          message?: string | null
+          not_extracted?: Json | null
           org_id?: string
           project_id?: string
+          run_id?: string
           stage?: Database["public"]["Enums"]["analysis_stage"]
+          started_at?: string
           status?: Database["public"]["Enums"]["analysis_status"]
         }
         Relationships: [
@@ -64,7 +82,7 @@ export type Database = {
           {
             foreignKeyName: "analyses_org_id_project_id_fkey"
             columns: ["org_id", "project_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "projects"
             referencedColumns: ["org_id", "id"]
           },
@@ -200,6 +218,7 @@ export type Database = {
         Row: {
           analysis_id: string
           content_hash: string
+          entry: boolean
           folder: string
           line_count: number
           org_id: string
@@ -209,6 +228,7 @@ export type Database = {
         Insert: {
           analysis_id: string
           content_hash: string
+          entry: boolean
           folder: string
           line_count: number
           org_id: string
@@ -217,6 +237,7 @@ export type Database = {
         Update: {
           analysis_id?: string
           content_hash?: string
+          entry?: boolean
           folder?: string
           line_count?: number
           org_id?: string
@@ -376,7 +397,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      analysis_graph: { Args: { p_analysis_id: string }; Returns: Json }
+      store_analysis: {
+        Args: {
+          p_adapter: string
+          p_analysis_id: string
+          p_coverage: Json
+          p_edges: Json
+          p_files: Json
+          p_message: string
+          p_not_extracted: Json
+          p_run_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       analysis_stage: "fetch" | "select" | "parse" | "store"

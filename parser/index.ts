@@ -1,6 +1,6 @@
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { entryPoints, pickAdapter } from "./adapters";
+import { entryPoints, pickAdapter, type Adapter } from "./adapters";
 import {
   FORMAT_VERSION,
   type Edge,
@@ -16,7 +16,7 @@ import { importsIn } from "./imports";
 import { compareStrings, toPosix } from "./paths";
 import { createResolver } from "./resolve";
 import { checkInvariants } from "./validate";
-import { walkRepository } from "./walk";
+import { walkRepository, type Walk } from "./walk";
 
 /**
  * Parses the repository at a directory on disk into files, the edges between
@@ -24,14 +24,33 @@ import { walkRepository } from "./walk";
  * files and nothing else: no network, no database, no framework.
  */
 export function parseRepository(directory: string): ParseResult {
+  return parseSelection(selectFiles(directory));
+}
+
+/** Which files a repository's map is made of, read and ready to parse. */
+export interface Selection {
+  /** Absolute, forward slashes. */
+  root: string;
+  adapter: Adapter;
+  walk: Walk;
+}
+
+/**
+ * The first half of parsing: deciding which files become nodes, and reading
+ * them. Split out so a caller can say which half it's in; parseRepository is
+ * the two halves in a row.
+ */
+export function selectFiles(directory: string): Selection {
   const resolved = path.resolve(directory);
   if (!statSync(resolved).isDirectory()) throw new Error(`${directory} isn't a directory`);
   // The real path, so the root matches what the filesystem reports for files
   // under it, letter case and links included.
   const root = toPosix(realpathSync.native(resolved));
+  return { root, adapter: pickAdapter(root), walk: walkRepository(root) };
+}
 
-  const adapter = pickAdapter(root);
-  const walk = walkRepository(root);
+/** The second half: every selected file's imports, resolved into edges or accounted for. */
+export function parseSelection({ root, adapter, walk }: Selection): ParseResult {
   const resolver = createResolver(root, walk);
 
   const empty = (): ImportCounts => ({ seen: 0, resolved: 0, external: 0, excluded: 0, unresolved: 0 });
