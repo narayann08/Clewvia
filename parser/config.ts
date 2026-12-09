@@ -13,8 +13,8 @@ export interface ResolutionConfig {
   cache: ts.ModuleResolutionCache;
   /**
    * The same, for what runs rather than what type-checks: a require() loads
-   * code, so a package's "types" condition and declaration files are no
-   * answer to it. noDtsResolution is the resolver's own switch for that, the
+   * code in Node, so a package's "types" condition and declaration files are
+   * no answer to it, and its "node" condition is. noDtsResolution is the resolver's own switch for that, the
    * one the TypeScript server uses to go to a source definition.
    */
   runtime: { options: ts.CompilerOptions; cache: ts.ModuleResolutionCache };
@@ -139,7 +139,9 @@ function makeConfig(
   own: ts.CompilerOptions,
 ): ResolutionConfig {
   const options = { ...own, ...RESOLUTION_OVERRIDES };
-  const runtime = { ...options, noDtsResolution: true };
+  // Node's require() matches "require", "node" and "default" in a package's
+  // exports; bundler resolution leaves "node" out unless it's named.
+  const runtime = { ...options, noDtsResolution: true, customConditions: [...(options.customConditions ?? []), "node"] };
   return {
     path: rel,
     directory,

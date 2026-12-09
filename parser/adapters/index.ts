@@ -75,15 +75,12 @@ export function readConventions(
     roles.set(path, role);
   }
 
-  // A route a test declares belongs to the application the test builds, not
-  // this one.
+  // Which routes a test declares is the adapter's to say: a Nest test builds
+  // its own application, while a Next page named account.test.tsx is still a
+  // page.
   const kept: Route[] = [];
   const seen = new Set<string>();
   for (const route of routes) {
-    if (roles.get(route.file) === "test") {
-      routesNotExtracted.push({ file: route.file, line: route.line, detail: "declared in a test" });
-      continue;
-    }
     const key = JSON.stringify([route.file, route.line, route.method, route.pattern]);
     if (!seen.has(key)) kept.push(route);
     seen.add(key);

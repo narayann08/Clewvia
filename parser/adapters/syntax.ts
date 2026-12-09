@@ -45,6 +45,12 @@ export function bare(node: ts.Expression): ts.Expression {
   }
 }
 
+/** The identifiers a declaration binds, through any destructuring: `export const { GET, POST } = handlers`. */
+export function boundNames(name: ts.BindingName): ts.Identifier[] {
+  if (ts.isIdentifier(name)) return [name];
+  return name.elements.flatMap((element) => (ts.isBindingElement(element) ? boundNames(element.name) : []));
+}
+
 /** Every element a literal string, or null. */
 export function literalStrings(node: ts.Node): string[] | null {
   if (!ts.isArrayLiteralExpression(node)) return null;

@@ -1,7 +1,7 @@
 import { ts } from "ts-morph";
 import type { Route, RouteGap, SkippedFile } from "../contract";
 import type { Adapter } from "./index";
-import { bare, lineOf, literalString, literalStrings, parseSyntax, rootDependsOn } from "./syntax";
+import { bare, boundNames, lineOf, literalString, literalStrings, parseSyntax, rootDependsOn } from "./syntax";
 import type { Role } from "./taxonomy";
 import { isTestFile } from "./tooling";
 
@@ -96,8 +96,14 @@ export const nestjs: Adapter = {
       // A file that never names @nestjs/common can't import its decorators.
       if (!source.text.includes(COMMON)) continue;
       const found = controllerRoutes(source.path, parseSyntax(source.path, source.text), app);
+      // A route a test declares belongs to the application the test builds,
+      // not this one.
+      const inTest = isTestFile(source.path) || stemOf(source.path).endsWith(E2E_TEST);
       // Loops, not spreads: a spread of a very long list overflows the call stack.
-      for (const route of found.routes) routes.push(route);
+      for (const route of found.routes) {
+        if (inTest) gaps.push({ file: route.file, line: route.line, detail: "declared in a test" });
+        else routes.push(route);
+      }
       for (const gap of found.gaps) gaps.push(gap);
     }
     return { entries, roles, routes, routesNotExtracted: gaps };
@@ -125,6 +131,9 @@ interface Application {
    */
   uri: { prefix: string; defaultVersion: Version[] | null } | null;
 }
+
+/** The application's calls that register its routes: listen() calls init() when it hasn't been. */
+const REGISTERS: readonly string[] = ["init", "listen"];
 
 /** The calls that change every route's path, by method name. */
 const APP_SETTINGS = ["setGlobalPrefix", "enableVersioning"] as const;
@@ -181,13 +190,22 @@ function readApplication(sources: readonly { path: string; text: string }[], ski
     if (application !== null) applications.push(application);
     // The name nodes of calls read below, so any other mention can be told apart.
     const read = new Set<ts.Node>();
+    // Where the application first registers its routes. Nest reads the
+    // settings then, so one set after it, in the order the file is written,
+    // isn't settled.
+    let registered: string | null = null;
 
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
         const callee = calledMember(node.expression);
+        if (callee !== null && REGISTERS.includes(callee.name) && application !== null && tracer.isApplication(callee.receiver)) {
+          registered ??= at(node);
+        }
         if (callee !== null && (APP_SETTINGS as readonly string[]).includes(callee.name)) {
           read.add(callee.nameNode);
-          if (application === null || !tracer.isApplication(callee.receiver)) {
+          if (registered !== null) {
+            unsure.push({ detail: `${callee.name} is called after the application registers its routes at ${registered}`, at: at(node) });
+          } else if (application === null || !tracer.isApplication(callee.receiver)) {
             unsure.push({
               detail: `${callee.name} is called on ${callee.receiver.getText(tree)}, which isn't traced to an application NestFactory.create makes`,
               at: at(node),
@@ -336,14 +354,40 @@ function moduleBindings(tree: ts.SourceFile, from: string): (node: ts.Expression
       }
     }
   }
+  // A name bound to one of the package's exports that the file also
+  // declares for itself somewhere, as a parameter or a local, may mean either
+  // where it's used. Scope isn't followed, so it's neither.
+  const declared = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && !isRequireOf(node.initializer)) {
+      for (const id of boundNames(node.name)) declared.add(id.text);
+    } else if (ts.isParameter(node)) {
+      for (const id of boundNames(node.name)) declared.add(id.text);
+    } else if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isClassDeclaration(node) || ts.isClassExpression(node)) && node.name !== undefined) {
+      declared.add(node.name.text);
+    } else if (ts.isImportClause(node) && node.name !== undefined) {
+      declared.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+
   return (node) => {
-    if (ts.isIdentifier(node)) return named.get(node.text) ?? null;
+    if (ts.isIdentifier(node)) {
+      const name = named.get(node.text);
+      if (name === undefined) return null;
+      return declared.has(node.text) ? SHADOWED : name;
+    }
     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && namespaces.has(node.expression.text)) {
-      return node.name.text;
+      return declared.has(node.expression.text) ? SHADOWED : node.name.text;
     }
     return null;
   };
 }
+
+/** What moduleBindings gives for a name that's the package's in one place and the file's own in another. */
+const SHADOWED = "(shadowed)";
+const SHADOWED_DETAIL = "a decorator here has the name of one Nest exports, but the file declares that name for itself too, so whose it is isn't settled";
 
 /**
  * A setting read from everywhere it's set: the fallback if nowhere, its value
@@ -460,8 +504,12 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
       if (controllerDecorator !== undefined && base !== undefined) {
         gap(base, `extends ${base.expression.getText(tree)}, and any route it inherits from there isn't followed`);
       }
-      const controller =
-        controllerDecorator === undefined ? null : readController(tree, controllerDecorator.args, nestName);
+      const controller: Read<Controller> | null =
+        controllerDecorator !== undefined
+          ? readController(tree, controllerDecorator.args, nestName)
+          : own.some((d) => d.name === SHADOWED)
+            ? { ok: false, detail: SHADOWED_DETAIL }
+            : null;
 
       for (const member of node.members) {
         // Nest finds handlers on the controller's prototype, so a static method is never one.
@@ -469,6 +517,11 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
         if (ts.getModifiers(member)?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword)) continue;
         const decorators = decoratorsOf(member);
         const methodVersion = decorators.find((d) => d.name === "Version");
+        const shadowed = decorators.find((d) => d.name === SHADOWED);
+        if (shadowed !== undefined) {
+          gap(shadowed.node, SHADOWED_DETAIL);
+          continue;
+        }
         const mappings = decorators.filter((d) => HTTP_DECORATORS.has(d.name) || d.name === REQUEST_MAPPING);
         // Each of these sets the one path and method Nest keeps for a handler,
         // so with several, all but one are overwritten. Which survives isn't
@@ -562,9 +615,12 @@ function versionsOf(
   nestName: NestName,
 ): Read<{ versions: Version[] | null; prefix: string }> {
   if (app.uri === null) return { ok: true, value: { versions: null, prefix: "" } };
+  // Nest takes the handler's version or else the controller's, so an empty
+  // string on the handler leaves the controller's in place.
+  const [first] = methodVersion?.args ?? [];
+  const ownVersion = methodVersion !== undefined && !(first !== undefined && literalString(first) === "");
   let versions: Version[] | null;
-  if (methodVersion !== undefined) {
-    const [first] = methodVersion.args;
+  if (ownVersion) {
     versions = first === undefined ? null : readVersions(first, nestName);
     if (versions === null) return { ok: false, detail: "@Version isn't literal, and under URI versioning it comes in front of the route" };
   } else if (controllerVersion !== null) {

@@ -118,11 +118,15 @@ function isTypeOnly(node: ts.Node): boolean {
   );
 }
 
-/** Whether the node assigns to `require`: `require = f`, `[require] = list`, `require++`. */
+/** Whether the node assigns to `require`: `require = f`, `[require] = list`, `require++`, `for (require of list)`. */
 function writesRequire(node: ts.Node): boolean {
   if (ts.isBinaryExpression(node)) {
     const kind = node.operatorToken.kind;
     return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment && targetsRequire(node.left);
+  }
+  // for (require of plugins): each turn assigns to it.
+  if ((ts.isForOfStatement(node) || ts.isForInStatement(node)) && !ts.isVariableDeclarationList(node.initializer)) {
+    return targetsRequire(node.initializer);
   }
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
     const op = node.operator;

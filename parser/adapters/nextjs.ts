@@ -3,7 +3,7 @@ import { ts } from "ts-morph";
 import type { Route, RouteGap, SkippedFile } from "../contract";
 import type { Adapter } from "./index";
 import { reactRole } from "./react";
-import { bare, lineOf, literalString, literalStrings, moduleDirectives, parseSyntax, rootDependsOn } from "./syntax";
+import { bare, boundNames, lineOf, literalString, literalStrings, moduleDirectives, parseSyntax, rootDependsOn } from "./syntax";
 import type { Role } from "./taxonomy";
 
 // Next.js conventions, as its own documentation lists them. Where a file sits
@@ -106,7 +106,17 @@ export const nextjs: Adapter = {
     const roles = new Map<string, Role>();
     const routes: Route[] = [];
     const gaps: RouteGap[] = [];
-    if (!extensions.ok) gaps.push(extensions.gap);
+    if (!extensions.ok) {
+      // A gap is about a file in the map. A config the walk couldn't read
+      // isn't one, so the gap goes on each file that may be a page instead.
+      const { gap } = extensions;
+      if (sources.some((s) => s.path === gap.file)) gaps.push(gap);
+      else {
+        for (const s of sources) {
+          if (s.path.startsWith(`${appDir}/`) || s.path.startsWith(`${pagesDir}/`)) gaps.push({ file: s.path, line: null, detail: gap.detail });
+        }
+      }
+    }
 
     for (const source of sources) {
       const { path } = source;
@@ -291,8 +301,9 @@ function appPath(folders: readonly string[]): PathResult {
       };
     }
     if (ROUTE_GROUP.test(segment) || segment.startsWith("@")) continue;
-    // %5F is how a URL segment starting with an underscore is written, since a folder starting with one is private.
-    kept.push(segment.replace(/^%5F/i, "_"));
+    // %5F is how an underscore is written in a folder's name, since a folder
+    // starting with one is private. Next turns every one back.
+    kept.push(segment.replace(/%5F/gi, "_"));
   }
   return { ok: true, pattern: `/${kept.join("/")}` };
 }
@@ -347,11 +358,6 @@ function exportedNames(file: ts.SourceFile): { names: ExportedName[]; wildcards:
   return { names, wildcards };
 }
 
-/** The identifiers a declaration binds, through any destructuring: `export const { GET, POST } = handlers`. */
-function boundNames(name: ts.BindingName): ts.Identifier[] {
-  if (ts.isIdentifier(name)) return [name];
-  return name.elements.flatMap((element) => (ts.isBindingElement(element) ? boundNames(element.name) : []));
-}
 
 // next.config ------------------------------------------------------------------
 
@@ -533,14 +539,22 @@ function configReader(tree: ts.SourceFile, found: Map<Key, Site[]>) {
     if (known !== undefined) found.get(known)?.push({ value, line: lineOf(tree, at) });
   };
 
-  const read = (node: ts.Expression, following: ReadonlySet<string>): Unfollowed | null => {
+  const initializers = topLevelInitializers(tree);
+  const topLevelInitializer = (name: string) => initializers.get(name) ?? null;
+
+  /**
+   * invoked: whether Next calls this value if it's a function. Only the
+   * export is called; a function spread into an object or handed to a plugin
+   * isn't, so what it returns isn't the config.
+   */
+  const read = (node: ts.Expression, following: ReadonlySet<string>, invoked: boolean): Unfollowed | null => {
     const expression = bare(node);
     const line = lineOf(tree, expression);
 
     if (ts.isObjectLiteralExpression(expression)) {
       for (const property of expression.properties) {
         if (ts.isSpreadAssignment(property)) {
-          const inner = read(property.expression, following);
+          const inner = read(property.expression, following, false);
           if (inner !== null) return inner;
           continue;
         }
@@ -551,7 +565,7 @@ function configReader(tree: ts.SourceFile, found: Map<Key, Site[]>) {
           // { basePath }: the value of a name declared at the top of the file.
           consumed.add(property.name);
           followed.add(name);
-          site(name, topLevelInitializer(tree, name), property);
+          site(name, topLevelInitializer(name), property);
         }
         // A method or accessor: its value comes from running it.
         else site(name, null, property);
@@ -565,21 +579,22 @@ function configReader(tree: ts.SourceFile, found: Map<Key, Site[]>) {
       if (following.has(name)) return { line, detail: `refers to ${name} from inside itself, which isn't followed` };
       if (followed.has(name)) return null;
       followed.add(name);
-      const initializer = topLevelInitializer(tree, name);
+      const initializer = topLevelInitializer(name);
       if (initializer === null) return { line, detail: `takes its config from ${name}, which isn't declared with a value at the top of the file` };
-      return read(initializer, new Set([...following, name]));
+      return read(initializer, new Set([...following, name]), invoked);
     }
 
     if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) {
+      if (!invoked) return { line, detail: "spreads or passes on a function, which Next doesn't call, so what it holds isn't followed" };
       const returned = soleReturn(expression.body);
       if (returned === null) return { line, detail: "builds its config in a function, which isn't followed" };
-      return read(returned, following);
+      return read(returned, following, false);
     }
 
     if (ts.isCallExpression(expression)) {
       const [config] = expression.arguments;
       if (config === undefined) return { line, detail: `takes its config from ${expression.expression.getText(tree)}(), which isn't followed` };
-      return read(config, following);
+      return read(config, following, false);
     }
 
     return { line, detail: `exports ${expression.getText(tree)}, which isn't followed` };
@@ -600,7 +615,7 @@ function configReader(tree: ts.SourceFile, found: Map<Key, Site[]>) {
     return use;
   };
 
-  return { read: (node: ts.Expression) => read(node, new Set()) ?? otherUse() };
+  return { read: (node: ts.Expression) => read(node, new Set(), true) ?? otherUse() };
 }
 
 /**
@@ -662,16 +677,20 @@ function declaredInside(node: ts.Identifier): boolean {
   return false;
 }
 
-/** The value a name is declared with at the top of the file, if it's declared there exactly once with one. */
-function topLevelInitializer(tree: ts.SourceFile, name: string): ts.Expression | null {
-  const values: (ts.Expression | undefined)[] = [];
+/**
+ * The value each name is declared with at the top of the file, built once.
+ * Null for a name declared there more than once, or without a value.
+ */
+function topLevelInitializers(tree: ts.SourceFile): Map<string, ts.Expression | null> {
+  const index = new Map<string, ts.Expression | null>();
   for (const statement of tree.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const d of statement.declarationList.declarations) {
-      if (ts.isIdentifier(d.name) && d.name.text === name) values.push(d.initializer);
+      if (!ts.isIdentifier(d.name)) continue;
+      index.set(d.name.text, index.has(d.name.text) ? null : (d.initializer ?? null));
     }
   }
-  return values.length === 1 ? (values[0] ?? null) : null;
+  return index;
 }
 
 /** A literal basePath Next would accept: empty, or a path starting with a slash and not ending in one. */
