@@ -137,7 +137,16 @@ function writesRequire(node: ts.Node): boolean {
 
 /** Whether an assignment target is, or destructures into, `require`. */
 function targetsRequire(target: ts.Node): boolean {
-  if (ts.isParenthesizedExpression(target)) return targetsRequire(target.expression);
+  // (require as Loader) = f writes the same binding: assertions are erased.
+  if (
+    ts.isParenthesizedExpression(target) ||
+    ts.isAsExpression(target) ||
+    ts.isSatisfiesExpression(target) ||
+    ts.isNonNullExpression(target) ||
+    ts.isTypeAssertionExpression(target)
+  ) {
+    return targetsRequire(target.expression);
+  }
   if (ts.isIdentifier(target)) return target.text === "require";
   if (ts.isArrayLiteralExpression(target)) return target.elements.some(targetsRequire);
   if (ts.isSpreadElement(target) || ts.isSpreadAssignment(target)) return targetsRequire(target.expression);

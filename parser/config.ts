@@ -140,8 +140,9 @@ function makeConfig(
 ): ResolutionConfig {
   const options = { ...own, ...RESOLUTION_OVERRIDES };
   // Node's require() matches "require", "node" and "default" in a package's
-  // exports; bundler resolution leaves "node" out unless it's named.
-  const runtime = { ...options, noDtsResolution: true, customConditions: [...(options.customConditions ?? []), "node"] };
+  // exports, and nothing a tsconfig adds: customConditions are the
+  // compiler's, not Node's.
+  const runtime = { ...options, noDtsResolution: true, customConditions: ["node"] };
   return {
     path: rel,
     directory,

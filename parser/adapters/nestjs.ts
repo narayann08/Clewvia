@@ -177,7 +177,7 @@ function readApplication(sources: readonly { path: string; text: string }[], ski
   for (const { path, text } of sources) {
     if (!isAppCode(path)) continue;
     if (![...APP_SETTINGS, "RouterModule", "NestFactory"].some((word) => text.includes(word))) continue;
-    const tree = parseSyntax(path, text);
+    const tree = parseSyntax(path, text, { parents: true });
     const nestName = commonNames(tree);
     const tracer = applicationTracer(tree);
     const at = (node: ts.Node) => `${path}:${lineOf(tree, node)}`;
@@ -194,6 +194,10 @@ function readApplication(sources: readonly { path: string; text: string }[], ski
     // settings then, so one set after it, in the order the file is written,
     // isn't settled.
     let registered: string | null = null;
+    // A setting is only known to run if it's a statement of its own in the
+    // same block the application is created in: one under an if, a loop or a
+    // callback may not.
+    const createdIn = tracer.creates.length === 1 ? blockOf(tracer.creates[0]) : null;
 
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
@@ -210,6 +214,8 @@ function readApplication(sources: readonly { path: string; text: string }[], ski
               detail: `${callee.name} is called on ${callee.receiver.getText(tree)}, which isn't traced to an application NestFactory.create makes`,
               at: at(node),
             });
+          } else if (createdIn === null || ownStatementIn(node) !== createdIn) {
+            unsure.push({ detail: `${callee.name} isn't called as a statement in the block the application is created in, so whether it runs isn't settled`, at: at(node) });
           } else if (callee.name === "setGlobalPrefix") {
             application.prefixes.push({ value: readGlobalPrefix(tree, node.arguments), at: at(node) });
           } else {
@@ -272,6 +278,23 @@ type Given = "application" | "other";
  * isn't traced, so scope doesn't need following. An application handed to
  * another function isn't followed either.
  */
+/** The block or file whose statement holds this node. */
+function blockOf(node: ts.Node): ts.Node | null {
+  for (let at: ts.Node = node; at.parent !== undefined; at = at.parent) {
+    if (ts.isBlock(at.parent) || ts.isSourceFile(at.parent)) return at.parent;
+  }
+  return null;
+}
+
+/** The block a call is a whole statement of, through await, yield and parentheses; null if it's part of anything larger. */
+function ownStatementIn(call: ts.Node): ts.Node | null {
+  let at: ts.Node = call;
+  while (ts.isAwaitExpression(at.parent) || ts.isYieldExpression(at.parent) || ts.isParenthesizedExpression(at.parent)) at = at.parent;
+  if (!ts.isExpressionStatement(at.parent)) return null;
+  const block = at.parent.parent;
+  return ts.isBlock(block) || ts.isSourceFile(block) ? block : null;
+}
+
 function applicationTracer(tree: ts.SourceFile): { creates: ts.Node[]; isApplication: (receiver: ts.Expression) => boolean } {
   const core = moduleBindings(tree, CORE);
   const isCreate = (node: ts.Expression): boolean => {
@@ -582,6 +605,11 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
         const unrooted = [...patterns].filter((p) => !p.startsWith("/"));
         if (unrooted.length > 0) {
           gap(d.node, `${unrooted.join(", ")} starts with an optional segment, which a route here, written from the root, can't show`);
+          continue;
+        }
+        // Postgres can't store U+0000, and no request path holds one.
+        if ([...patterns].some((p) => p.includes("\u0000"))) {
+          gap(d.node, "the path holds a NUL character, which no request path can");
           continue;
         }
         // The same route twice on one line, as a path listed twice or code
