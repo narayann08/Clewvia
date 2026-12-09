@@ -121,17 +121,20 @@ export function createResolver(root: string, walk: Walk) {
 
   // A require() is looked up the way Node does it: the same resolver, but a
   // package's "exports" are read under the "require" condition rather than
-  // "import". Nothing else about resolution depends on the kind.
-  const viaTypeScript = (specifier: string, fromAbs: string, config: ResolutionConfig, kind: EdgeKind) =>
-    ts.resolveModuleName(
+  // "import", and only to code, never to a declaration file. Nothing else
+  // about resolution depends on the kind.
+  const viaTypeScript = (specifier: string, fromAbs: string, config: ResolutionConfig, kind: EdgeKind) => {
+    const { options, cache } = kind === "require" ? config.runtime : config;
+    return ts.resolveModuleName(
       specifier,
       fromAbs,
-      config.options,
+      options,
       host,
-      config.cache,
+      cache,
       undefined,
       kind === "require" ? ts.ModuleKind.CommonJS : undefined,
     ).resolvedModule?.resolvedFileName;
+  };
 
   const resolve = (fromRel: string, specifier: string | null, kind: EdgeKind): Outcome => {
     if (specifier === null) {

@@ -11,6 +11,13 @@ export interface ResolutionConfig {
   directory: string;
   options: ts.CompilerOptions;
   cache: ts.ModuleResolutionCache;
+  /**
+   * The same, for what runs rather than what type-checks: a require() loads
+   * code, so a package's "types" condition and declaration files are no
+   * answer to it. noDtsResolution is the resolver's own switch for that, the
+   * one the TypeScript server uses to go to a source definition.
+   */
+  runtime: { options: ts.CompilerOptions; cache: ts.ModuleResolutionCache };
 }
 
 export interface AliasMatch {
@@ -132,11 +139,13 @@ function makeConfig(
   own: ts.CompilerOptions,
 ): ResolutionConfig {
   const options = { ...own, ...RESOLUTION_OVERRIDES };
+  const runtime = { ...options, noDtsResolution: true };
   return {
     path: rel,
     directory,
     options,
     cache: ts.createModuleResolutionCache(root, (file) => file, options),
+    runtime: { options: runtime, cache: ts.createModuleResolutionCache(root, (file) => file, runtime) },
   };
 }
 

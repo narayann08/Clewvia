@@ -68,6 +68,9 @@ export function importsIn(path: string, text: string): FoundImport[] {
       }
     } else if (!ambient && !isDeclare(node) && !isTypeOnly(node) && bindsRequire(node)) {
       declaresRequire = true;
+    } else if (writesRequire(node)) {
+      // require = loadPlugin: the name is no longer Node's loader either.
+      declaresRequire = true;
     }
     const inside = ambient || isDeclare(node) || isTypeOnly(node);
     ts.forEachChild(node, (child) => visit(child, inside));
@@ -113,6 +116,32 @@ function isTypeOnly(node: ts.Node): boolean {
     ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node)) &&
       node.body === undefined)
   );
+}
+
+/** Whether the node assigns to `require`: `require = f`, `[require] = list`, `require++`. */
+function writesRequire(node: ts.Node): boolean {
+  if (ts.isBinaryExpression(node)) {
+    const kind = node.operatorToken.kind;
+    return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment && targetsRequire(node.left);
+  }
+  if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
+    const op = node.operator;
+    return (op === ts.SyntaxKind.PlusPlusToken || op === ts.SyntaxKind.MinusMinusToken) && targetsRequire(node.operand);
+  }
+  return false;
+}
+
+/** Whether an assignment target is, or destructures into, `require`. */
+function targetsRequire(target: ts.Node): boolean {
+  if (ts.isParenthesizedExpression(target)) return targetsRequire(target.expression);
+  if (ts.isIdentifier(target)) return target.text === "require";
+  if (ts.isArrayLiteralExpression(target)) return target.elements.some(targetsRequire);
+  if (ts.isSpreadElement(target) || ts.isSpreadAssignment(target)) return targetsRequire(target.expression);
+  if (ts.isObjectLiteralExpression(target)) return target.properties.some(targetsRequire);
+  if (ts.isShorthandPropertyAssignment(target)) return target.name.text === "require";
+  if (ts.isPropertyAssignment(target)) return targetsRequire(target.initializer);
+  if (ts.isBinaryExpression(target) && target.operatorToken.kind === ts.SyntaxKind.EqualsToken) return targetsRequire(target.left);
+  return false;
 }
 
 /** Whether the node declares a value called `require`. */

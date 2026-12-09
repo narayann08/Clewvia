@@ -81,7 +81,7 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
         ? {
             outcome: "unresolved",
             reason: "shadowed-require",
-            detail: "the file declares its own `require`, so a call to it isn't provably Node's module loader",
+            detail: "the file declares or assigns its own `require`, so a call to it isn't provably Node's module loader",
           }
         : resolver.resolve(source.path, entry.specifier, entry.kind);
 
@@ -115,7 +115,7 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
   const fans = fanCounts(paths, edges);
   // The adapter reads roles and routes from files' paths and text; the parser
   // only carries what it says.
-  const conventions = readConventions(adapter, root, walk.sources, walk.packageJsons);
+  const conventions = readConventions(adapter, root, walk.sources, walk.skipped, walk.packageJsons);
 
   const result: ParseResult = {
     formatVersion: FORMAT_VERSION,

@@ -1,5 +1,5 @@
 import { ts } from "ts-morph";
-import type { Route, RouteGap } from "../contract";
+import type { Route, RouteGap, SkippedFile } from "../contract";
 import type { Adapter } from "./index";
 import { bare, lineOf, literalString, literalStrings, parseSyntax, rootDependsOn } from "./syntax";
 import type { Role } from "./taxonomy";
@@ -72,7 +72,7 @@ export const nestjs: Adapter = {
 
   detects: (root) => rootDependsOn(root, ["@nestjs/core", COMMON]),
 
-  read(_root, sources) {
+  read(_root, sources, skipped) {
     const entries = new Set<string>();
     const roles = new Map<string, Role>();
     for (const { path } of sources) {
@@ -89,7 +89,7 @@ export const nestjs: Adapter = {
       }
     }
 
-    const app = readApplication(sources);
+    const app = readApplication(sources, skipped);
     const routes: Route[] = [];
     const gaps: RouteGap[] = [];
     for (const source of sources) {
@@ -129,29 +129,56 @@ interface Application {
 /** The calls that change every route's path, by method name. */
 const APP_SETTINGS = ["setGlobalPrefix", "enableVersioning"] as const;
 
+/** One application, where it's created, and each setting called on it. */
+interface ApplicationSetup {
+  at: string;
+  prefixes: { value: Read<string>; at: string }[];
+  versionings: { value: Read<Application["uri"]>; at: string }[];
+}
+
 /**
- * The global prefix and versioning, read from wherever the application sets
- * them. Each has to be literal, called on the application NestFactory.create
- * made, and the same wherever it's set, or every route is left out: either
- * one changes every path. Any other mention of either name (a call on
- * something not traced to the application, a computed name, a destructured
- * method) leaves every route out too, since it may be the application's.
- * RouterModule puts module paths in front of controllers, and which
- * controllers each reaches isn't followed, so any reference to it leaves
- * every route out. A test sets up its own application, so tests aren't read.
+ * The global prefix and versioning, read from the files that create the
+ * application with NestFactory.create. Each setting has to be literal and
+ * called on the application that file creates. Any other mention of either
+ * name (a call on something not traced to an application, a computed name, a
+ * destructured method) leaves every route out, since it may be an
+ * application's. Each file that creates one is taken as setting up the
+ * application, so they have to agree: a repository that commits its build
+ * creates it twice, once in src and once in dist, the same way. Two that
+ * differ are two applications, and which controllers each serves isn't
+ * followed. RouterModule puts module paths in front of controllers, and which
+ * it reaches isn't followed either, so any reference to it leaves every route
+ * out. A test sets up its own application, so tests aren't read. A source
+ * file the walk couldn't read could set anything, so it leaves every route
+ * out too.
  */
-function readApplication(sources: readonly { path: string; text: string }[]): Read<Application> {
-  const prefixes: { value: Read<string>; at: string }[] = [];
-  const versionings: { value: Read<Application["uri"]>; at: string }[] = [];
+function readApplication(sources: readonly { path: string; text: string }[], skipped: readonly SkippedFile[]): Read<Application> {
+  const isAppCode = (path: string) => !isTestFile(path) && !stemOf(path).endsWith(E2E_TEST);
+  const unread = skipped.find((s) => SOURCE_EXTENSION.test(s.path) && isAppCode(s.path));
+  if (unread !== undefined) {
+    return { ok: false, detail: `${unread.path} wasn't read (${unread.detail}), and it could set what comes in front of every route` };
+  }
+
+  /** Settings that couldn't be tied to one application, wherever they are. */
+  const unsure: { detail: string; at: string }[] = [];
+  /** Per file that creates an application: the settings called on it. */
+  const applications: ApplicationSetup[] = [];
   let routerModule: string | null = null;
 
   for (const { path, text } of sources) {
-    if (isTestFile(path) || stemOf(path).endsWith(E2E_TEST)) continue;
-    if (![...APP_SETTINGS, "RouterModule"].some((word) => text.includes(word))) continue;
+    if (!isAppCode(path)) continue;
+    if (![...APP_SETTINGS, "RouterModule", "NestFactory"].some((word) => text.includes(word))) continue;
     const tree = parseSyntax(path, text);
     const nestName = commonNames(tree);
-    const isApplication = applicationTracer(tree);
+    const tracer = applicationTracer(tree);
     const at = (node: ts.Node) => `${path}:${lineOf(tree, node)}`;
+    if (tracer.creates.length > 1) {
+      unsure.push({ detail: `${path} creates ${tracer.creates.length} applications, and which controllers each serves isn't followed`, at: at(tracer.creates[1]) });
+      continue;
+    }
+    const application: ApplicationSetup | null =
+      tracer.creates.length === 1 ? { at: at(tracer.creates[0]), prefixes: [], versionings: [] } : null;
+    if (application !== null) applications.push(application);
     // The name nodes of calls read below, so any other mention can be told apart.
     const read = new Set<ts.Node>();
 
@@ -160,24 +187,21 @@ function readApplication(sources: readonly { path: string; text: string }[]): Re
         const callee = calledMember(node.expression);
         if (callee !== null && (APP_SETTINGS as readonly string[]).includes(callee.name)) {
           read.add(callee.nameNode);
-          const site = at(node);
-          if (!isApplication(callee.receiver)) {
-            const unsure = {
-              ok: false as const,
-              detail: `${callee.name} is called on ${callee.receiver.getText(tree)}, which isn't traced to the application NestFactory.create makes`,
-            };
-            (callee.name === "setGlobalPrefix" ? prefixes : versionings).push({ value: unsure, at: site });
+          if (application === null || !tracer.isApplication(callee.receiver)) {
+            unsure.push({
+              detail: `${callee.name} is called on ${callee.receiver.getText(tree)}, which isn't traced to an application NestFactory.create makes`,
+              at: at(node),
+            });
           } else if (callee.name === "setGlobalPrefix") {
-            prefixes.push({ value: readGlobalPrefix(tree, node.arguments), at: site });
+            application.prefixes.push({ value: readGlobalPrefix(tree, node.arguments), at: at(node) });
           } else {
-            versionings.push({ value: readVersioning(node.arguments[0], nestName), at: site });
+            application.versionings.push({ value: readVersioning(node.arguments[0], nestName), at: at(node) });
           }
         }
       } else if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && !read.has(node)) {
         if (node.text === "RouterModule") routerModule ??= at(node);
         else if ((APP_SETTINGS as readonly string[]).includes(node.text)) {
-          const unsure = { ok: false as const, detail: `${node.text} is referred to in a way that isn't a call read here` };
-          (node.text === "setGlobalPrefix" ? prefixes : versionings).push({ value: unsure, at: at(node) });
+          unsure.push({ detail: `${node.text} is referred to in a way that isn't a call read here`, at: at(node) });
         }
       }
       ts.forEachChild(node, visit);
@@ -191,11 +215,24 @@ function readApplication(sources: readonly { path: string; text: string }[]): Re
       detail: `RouterModule, referred to at ${routerModule}, puts module paths in front of controllers' routes, and which controllers it reaches isn't followed`,
     };
   }
-  const globalPrefix = agreed(prefixes, "a global prefix", "");
-  if (!globalPrefix.ok) return globalPrefix;
-  const uri = agreed(versionings, "versioning", null);
-  if (!uri.ok) return uri;
-  return { ok: true, value: { globalPrefix: globalPrefix.value, uri: uri.value } };
+  const [firstUnsure] = unsure;
+  if (firstUnsure !== undefined) return { ok: false, detail: `${firstUnsure.detail}, at ${firstUnsure.at}` };
+
+  const settled: { at: string; value: Application }[] = [];
+  for (const app of applications) {
+    const globalPrefix = agreed(app.prefixes, "a global prefix", "");
+    if (!globalPrefix.ok) return globalPrefix;
+    const uri = agreed(app.versionings, "versioning", null);
+    if (!uri.ok) return uri;
+    settled.push({ at: app.at, value: { globalPrefix: globalPrefix.value, uri: uri.value } });
+  }
+  if (new Set(settled.map((s) => JSON.stringify(s.value))).size > 1) {
+    return {
+      ok: false,
+      detail: `applications are created in ${settled.length} places (${settled.map((s) => s.at).join(", ")}) and set up differently, and which controllers each serves isn't followed`,
+    };
+  }
+  return { ok: true, value: settled[0]?.value ?? { globalPrefix: "", uri: null } };
 }
 
 /** `a.b` or `a["b"]`: what's called, on what, and the node naming it. Null for anything else. */
@@ -207,95 +244,104 @@ function calledMember(callee: ts.Expression): { receiver: ts.Expression; name: s
   return null;
 }
 
+/** What a name is given anywhere in a file: only an application, or something else at least once. */
+type Given = "application" | "other";
+
 /**
- * Whether an expression is the application NestFactory.create made in this
- * file: the call itself, or a name that's only ever given that call. A name
- * declared more than once in the file, or assigned again, isn't traced, so
- * scope doesn't need following. An application handed to another function
- * isn't followed either.
+ * Every NestFactory.create call in a file, and whether an expression is the
+ * application one made: the call itself, or a name that's only ever given
+ * that call. A name declared more than once in the file, or assigned again,
+ * isn't traced, so scope doesn't need following. An application handed to
+ * another function isn't followed either.
  */
-function applicationTracer(tree: ts.SourceFile): (receiver: ts.Expression) => boolean {
-  const factory = new Set<string>();
-  const coreNamespaces = new Set<string>();
-  for (const statement of tree.statements) {
-    if (!ts.isImportDeclaration(statement) || literalString(statement.moduleSpecifier) !== CORE) continue;
-    const bindings = statement.importClause?.namedBindings;
-    if (bindings === undefined) continue;
-    if (ts.isNamespaceImport(bindings)) coreNamespaces.add(bindings.name.text);
-    else for (const e of bindings.elements) if ((e.propertyName ?? e.name).text === "NestFactory") factory.add(e.name.text);
-  }
-  // Compiled output, as a repository that commits its build has it:
-  // `const core_1 = require("@nestjs/core")`, and `yield` where the source awaited.
-  const visitRequires = (node: ts.Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      node.initializer !== undefined &&
-      ts.isCallExpression(node.initializer) &&
-      ts.isIdentifier(node.initializer.expression) &&
-      node.initializer.expression.text === "require" &&
-      node.initializer.arguments.length === 1 &&
-      literalString(node.initializer.arguments[0]) === CORE
-    ) {
-      if (ts.isIdentifier(node.name)) coreNamespaces.add(node.name.text);
-      else if (ts.isObjectBindingPattern(node.name)) {
-        for (const e of node.name.elements) {
-          const imported = e.propertyName ?? e.name;
-          if (ts.isIdentifier(imported) && imported.text === "NestFactory" && ts.isIdentifier(e.name)) factory.add(e.name.text);
-        }
-      }
-    }
-    ts.forEachChild(node, visitRequires);
-  };
-  visitRequires(tree);
+function applicationTracer(tree: ts.SourceFile): { creates: ts.Node[]; isApplication: (receiver: ts.Expression) => boolean } {
+  const core = moduleBindings(tree, CORE);
   const isCreate = (node: ts.Expression): boolean => {
     let call = bare(node);
+    // Compiled output yields where the source awaited.
     while (ts.isYieldExpression(call) && call.expression !== undefined) call = bare(call.expression);
     if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) return false;
     if (call.expression.name.text !== "create") return false;
-    const owner = call.expression.expression;
-    if (ts.isIdentifier(owner)) return factory.has(owner.text);
-    return (
-      ts.isPropertyAccessExpression(owner) &&
-      owner.name.text === "NestFactory" &&
-      ts.isIdentifier(owner.expression) &&
-      coreNamespaces.has(owner.expression.text)
-    );
+    return core(call.expression.expression) === "NestFactory";
   };
 
-  // Every value each name is given anywhere in the file, and which are made by NestFactory.create.
-  const givens = new Map<string, boolean[]>();
-  const give = (name: string, fromCreate: boolean) => givens.set(name, [...(givens.get(name) ?? []), fromCreate]);
+  const creates: ts.Node[] = [];
+  const givens = new Map<string, Given>();
+  // A second value for a name, of any kind, makes it permanently untraceable.
+  const give = (name: string, fromCreate: boolean) =>
+    givens.set(name, givens.has(name) || !fromCreate ? "other" : "application");
   const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && isCreate(node)) creates.push(node);
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       give(node.name.text, node.initializer !== undefined && isCreate(node.initializer));
     } else if ((ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name)) {
       give(node.name.text, false);
-    } else if (
-      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
-      node.name !== undefined
-    ) {
+    } else if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name !== undefined) {
       give(node.name.text, false);
     } else if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
-      ts.isIdentifier(bare(node.left))
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
     ) {
       const left = bare(node.left);
-      if (ts.isIdentifier(left)) {
-        give(left.text, node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isCreate(node.right));
-      }
+      if (ts.isIdentifier(left)) give(left.text, node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isCreate(node.right));
     }
     ts.forEachChild(node, visit);
   };
   visit(tree);
 
-  return (receiver) => {
-    const target = bare(receiver);
-    if (isCreate(target)) return true;
-    if (!ts.isIdentifier(target)) return false;
-    const values = givens.get(target.text) ?? [];
-    return values.length === 1 && values[0];
+  return {
+    creates,
+    isApplication: (receiver) => {
+      const target = bare(receiver);
+      if (isCreate(target)) return true;
+      return ts.isIdentifier(target) && givens.get(target.text) === "application";
+    },
+  };
+}
+
+/**
+ * How a file refers to a package's exports: by a named import, renamed or
+ * not, a namespace import, or the CommonJS forms of both, `const { Get } =
+ * require(...)` and `const common_1 = require(...)`, as compiled output has
+ * them. Returns the export's name for an expression that is one, else null.
+ * Anything else called Controller or Get isn't the package's.
+ */
+function moduleBindings(tree: ts.SourceFile, from: string): (node: ts.Expression) => string | null {
+  const named = new Map<string, string>();
+  const namespaces = new Set<string>();
+  const isRequireOf = (node: ts.Expression | undefined) =>
+    node !== undefined &&
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === "require" &&
+    node.arguments.length === 1 &&
+    literalString(node.arguments[0]) === from;
+  for (const statement of tree.statements) {
+    if (ts.isImportDeclaration(statement) && literalString(statement.moduleSpecifier) === from) {
+      const bindings = statement.importClause?.namedBindings;
+      if (bindings === undefined) continue;
+      if (ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text);
+      else for (const element of bindings.elements) named.set(element.name.text, (element.propertyName ?? element.name).text);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const d of statement.declarationList.declarations) {
+        if (!isRequireOf(d.initializer)) continue;
+        if (ts.isIdentifier(d.name)) namespaces.add(d.name.text);
+        else if (ts.isObjectBindingPattern(d.name)) {
+          for (const e of d.name.elements) {
+            const imported = e.propertyName ?? e.name;
+            if (ts.isIdentifier(e.name) && (ts.isIdentifier(imported) || ts.isStringLiteral(imported))) named.set(e.name.text, imported.text);
+          }
+        }
+      }
+    }
+  }
+  return (node) => {
+    if (ts.isIdentifier(node)) return named.get(node.text) ?? null;
+    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && namespaces.has(node.expression.text)) {
+      return node.name.text;
+    }
+    return null;
   };
 }
 
@@ -418,7 +464,9 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
         controllerDecorator === undefined ? null : readController(tree, controllerDecorator.args, nestName);
 
       for (const member of node.members) {
+        // Nest finds handlers on the controller's prototype, so a static method is never one.
         if (!ts.isMethodDeclaration(member)) continue;
+        if (ts.getModifiers(member)?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword)) continue;
         const decorators = decoratorsOf(member);
         const methodVersion = decorators.find((d) => d.name === "Version");
         const mappings = decorators.filter((d) => HTTP_DECORATORS.has(d.name) || d.name === REQUEST_MAPPING);
@@ -463,13 +511,15 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
         // Every version, controller path and handler path multiply. A real
         // controller stays far below this; past it the declaration is left
         // out rather than letting one file exhaust the server's memory.
-        const count = versions.value.length * controller.value.paths.length * handlers.length;
+        const { versions: listed, prefix } = versions.value;
+        const count = (listed?.length ?? 1) * controller.value.paths.length * handlers.length;
         if (count > MAX_ROUTES_PER_DECLARATION) {
           gap(d.node, `declares ${count} routes, more than the ${MAX_ROUTES_PER_DECLARATION} read from one declaration`);
           continue;
         }
         const patterns = new Set<string>();
-        for (const version of versions.value) {
+        const segments = listed === null ? [null] : listed.map((v) => (v === null ? null : `${prefix}${v}`));
+        for (const version of segments) {
           for (const c of controller.value.paths) {
             for (const h of handlers) patterns.add(joinRoute(app.value.globalPrefix, version, c, h));
           }
@@ -499,8 +549,9 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
 }
 
 /**
- * The version segments a handler's path is served under, each with its
- * prefix, or null for none. As Nest has it: the handler's @Version, else the
+ * The versions a handler's path is served under, null for none, and what
+ * comes before each in the path. Left unformatted, so the count of routes
+ * can be checked first. As Nest has it: the handler's @Version, else the
  * controller's, else the application's default, and only under URI
  * versioning; otherwise a version leaves the path as it is.
  */
@@ -509,8 +560,8 @@ function versionsOf(
   methodVersion: { args: readonly ts.Expression[] } | undefined,
   controllerVersion: Read<Version[]> | null,
   nestName: NestName,
-): Read<(string | null)[]> {
-  if (app.uri === null) return { ok: true, value: [null] };
+): Read<{ versions: Version[] | null; prefix: string }> {
+  if (app.uri === null) return { ok: true, value: { versions: null, prefix: "" } };
   let versions: Version[] | null;
   if (methodVersion !== undefined) {
     const [first] = methodVersion.args;
@@ -522,34 +573,14 @@ function versionsOf(
   } else {
     versions = app.uri.defaultVersion;
   }
-  const { prefix } = app.uri;
-  return { ok: true, value: versions === null ? [null] : versions.map((v) => (v === null ? null : `${prefix}${v}`)) };
+  return { ok: true, value: { versions, prefix: app.uri.prefix } };
 }
 
-/**
- * How this file refers to @nestjs/common's exports: by a named import,
- * renamed or not, or through a namespace import. Anything else called
- * Controller or Get isn't Nest's.
- */
+/** How a file refers to @nestjs/common's exports. */
 type NestName = (node: ts.Expression) => string | null;
 
 function commonNames(tree: ts.SourceFile): NestName {
-  const named = new Map<string, string>();
-  const namespaces = new Set<string>();
-  for (const statement of tree.statements) {
-    if (!ts.isImportDeclaration(statement) || literalString(statement.moduleSpecifier) !== COMMON) continue;
-    const bindings = statement.importClause?.namedBindings;
-    if (bindings === undefined) continue;
-    if (ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text);
-    else for (const element of bindings.elements) named.set(element.name.text, (element.propertyName ?? element.name).text);
-  }
-  return (callee) => {
-    if (ts.isIdentifier(callee)) return named.get(callee.text) ?? null;
-    if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && namespaces.has(callee.expression.text)) {
-      return callee.name.text;
-    }
-    return null;
-  };
+  return moduleBindings(tree, COMMON);
 }
 
 interface Controller {

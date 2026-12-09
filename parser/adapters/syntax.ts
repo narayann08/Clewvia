@@ -4,12 +4,17 @@ import { readRepositoryFile } from "../read";
 // What adapters share for reading code and manifests. Syntax only, with no
 // type checking: a fact an adapter takes from here is written in the file.
 
-/** The file's syntax tree. The script kind (TS, TSX, JS, JSX) comes from the name. */
-export function parseSyntax(path: string, text: string): ts.SourceFile {
-  return ts.createSourceFile(path, text, {
-    languageVersion: ts.ScriptTarget.Latest,
-    jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
-  });
+/**
+ * The file's syntax tree. The script kind (TS, TSX, JS, JSX) comes from the
+ * name. Parent pointers cost time and are only set when asked for.
+ */
+export function parseSyntax(path: string, text: string, { parents = false } = {}): ts.SourceFile {
+  return ts.createSourceFile(
+    path,
+    text,
+    { languageVersion: ts.ScriptTarget.Latest, jsDocParsingMode: ts.JSDocParsingMode.ParseNone },
+    parents,
+  );
 }
 
 export function lineOf(file: ts.SourceFile, node: ts.Node): number {

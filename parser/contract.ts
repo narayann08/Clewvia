@@ -125,7 +125,7 @@ export const UNRESOLVED_REASONS = [
   "workspace-package",
   "subpath-import",
   "unknown-specifier",
-  // A require() in a file that declares its own `require`.
+  // A require() in a file that declares or assigns its own `require`.
   "shadowed-require",
 ] as const;
 export type UnresolvedReason = (typeof UNRESOLVED_REASONS)[number];

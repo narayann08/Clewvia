@@ -1,4 +1,4 @@
-import type { Route, RouteGap } from "../contract";
+import type { Route, RouteGap, SkippedFile } from "../contract";
 import { compareStrings } from "../paths";
 import type { SourceText } from "../walk";
 import { express } from "./express";
@@ -16,8 +16,12 @@ export interface Adapter {
   readonly name: Framework;
   /** Whether the repository at this absolute path uses the adapter's framework. */
   detects(root: string): boolean;
-  /** Every source file, with its text. An adapter parses only what it needs. */
-  read(root: string, sources: readonly SourceText[]): Conventions;
+  /**
+   * Every source file, with its text, and every file the walk found but
+   * couldn't read. An adapter parses only what it needs, and treats a skipped
+   * file as one that could say anything.
+   */
+  read(root: string, sources: readonly SourceText[], skipped: readonly SkippedFile[]): Conventions;
 }
 
 export interface Conventions {
@@ -59,9 +63,10 @@ export function readConventions(
   adapter: Adapter,
   root: string,
   sources: readonly SourceText[],
+  skipped: readonly SkippedFile[],
   packageJsons: readonly string[],
 ): Conventions {
-  const { entries, roles, routes, routesNotExtracted } = adapter.read(root, sources);
+  const { entries, roles, routes, routesNotExtracted } = adapter.read(root, sources, skipped);
   const packageRoots = new Set(packageJsons.map((p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".")));
   for (const { path } of sources) {
     const role = toolRole(path, packageRoots);

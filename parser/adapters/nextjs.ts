@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 import { ts } from "ts-morph";
-import type { Route, RouteGap } from "../contract";
+import type { Route, RouteGap, SkippedFile } from "../contract";
 import type { Adapter } from "./index";
 import { reactRole } from "./react";
 import { bare, lineOf, literalString, literalStrings, moduleDirectives, parseSyntax, rootDependsOn } from "./syntax";
@@ -88,8 +88,8 @@ export const nextjs: Adapter = {
 
   detects: (root) => rootDependsOn(root, ["next"]),
 
-  read(root, sources) {
-    const config = readNextConfig(sources);
+  read(root, sources, skipped) {
+    const config = readNextConfig(sources, skipped);
     const extensions = config.pageExtensions;
     // Next ignores src/app and src/pages when either app or pages is at the
     // root, so it's one place or the other for both. The root files, such as
@@ -194,7 +194,8 @@ function pagesPlace(path: string, pagesDir: string, extensions: readonly string[
 
   const special = segments.length === 1 ? PAGES_ROOT_FILES.get(name) : undefined;
   if (special !== undefined) return { role: special };
-  if (rest.startsWith("api/")) return { role: "endpoint", route: { router: "pages", kind: "endpoint", segments: named } };
+  // pages/api.ts and everything under pages/api/ are API routes.
+  if (named[0] === "api") return { role: "endpoint", route: { router: "pages", kind: "endpoint", segments: named } };
   // Only _app, _document and _error are documented. What Next makes of any
   // other name starting with an underscore isn't settled here, so it gets no
   // role and no route.
@@ -386,9 +387,10 @@ interface Site {
  * every wrapped config would leave most Next repositories with no pages at
  * all. That's the one way this can be wrong.
  */
-function readNextConfig(sources: readonly { path: string; text: string }[]): NextConfig {
+function readNextConfig(sources: readonly { path: string; text: string }[], skipped: readonly SkippedFile[]): NextConfig {
   const configs = sources.filter((s) => !s.path.includes("/") && CONFIG_NAME.test(s.path));
-  if (configs.length === 0) {
+  const unreadConfig = skipped.find((s) => !s.path.includes("/") && CONFIG_NAME.test(s.path));
+  if (configs.length === 0 && unreadConfig === undefined) {
     return { basePath: { ok: true, value: "" }, pageExtensions: { ok: true, value: DEFAULT_PAGE_EXTENSIONS }, i18n: { ok: true, value: null } };
   }
   const unreadAll = (file: string, line: number | null, why: string): NextConfig => {
@@ -399,17 +401,19 @@ function readNextConfig(sources: readonly { path: string; text: string }[]): Nex
       i18n: { ok: false, gap: gap("i18n") },
     };
   };
+  if (unreadConfig !== undefined) return unreadAll(unreadConfig.path, null, `${unreadConfig.path} wasn't read (${unreadConfig.detail})`);
   if (configs.length > 1) {
     return unreadAll(configs[0].path, null, `there are ${configs.length} next.config files (${configs.map((c) => c.path).join(", ")})`);
   }
 
   const [config] = configs;
-  const tree = parseSyntax(config.path, config.text);
+  // With parents: whether a name is a function's own is read from what encloses it.
+  const tree = parseSyntax(config.path, config.text, { parents: true });
   const exported = exportedConfig(tree);
   if (!exported.ok) return unreadAll(config.path, exported.line, `${config.path} ${exported.detail}`);
 
   const found = new Map<Key, Site[]>(KEYS.map((key) => [key, []]));
-  const unfollowed = readConfigObject(tree, exported.value, found, new Set());
+  const unfollowed = configReader(tree, found).read(exported.value);
   if (unfollowed !== null) return unreadAll(config.path, unfollowed.line, `${config.path}:${unfollowed.line} ${unfollowed.detail}`);
 
   const setting = <T>(key: Key, read: (value: ts.Expression) => T | null, fallback: T, consequence: string): Setting<T> => {
@@ -505,59 +509,157 @@ function propertyName(name: ts.PropertyName): string | null {
 }
 
 /**
- * Every place the exported config gives one of the settings a value,
- * following names declared at the top of the file, spreads, plain-return
- * functions and the config a plugin is given. Null when all of it was
- * followed; otherwise where and why it wasn't.
+ * Reads the exported config for every place it gives one of the settings a
+ * value, following names declared at the top of the file, spreads,
+ * plain-return functions and the config a plugin is given.
+ *
+ * A name followed here is read as it's declared, so anything else done to it
+ * in the file (a property set or deleted, an alias, a call it's passed to)
+ * could change what's exported, and leaves the config unfollowed. Uses of
+ * the same name that a function or block declares for itself, such as
+ * webpack's own `config` parameter, aren't uses of it.
+ *
+ * Each name is read once, however many times it's spread, so the work stays
+ * in proportion to the file.
  */
-function readConfigObject(tree: ts.SourceFile, node: ts.Expression, found: Map<Key, Site[]>, following: Set<string>): Unfollowed | null {
-  const expression = bare(node);
-  const line = lineOf(tree, expression);
+function configReader(tree: ts.SourceFile, found: Map<Key, Site[]>) {
+  /** Identifiers read as references to a followed name. */
+  const consumed = new Set<ts.Node>();
+  /** Top-level names followed, each read once. */
+  const followed = new Set<string>();
+
   const site = (key: string, value: ts.Expression | null, at: ts.Node) => {
     const known = KEYS.find((k) => k === key);
     if (known !== undefined) found.get(known)?.push({ value, line: lineOf(tree, at) });
   };
 
-  if (ts.isObjectLiteralExpression(expression)) {
-    for (const property of expression.properties) {
-      if (ts.isSpreadAssignment(property)) {
-        const inner = readConfigObject(tree, property.expression, found, following);
-        if (inner !== null) return inner;
-        continue;
+  const read = (node: ts.Expression, following: ReadonlySet<string>): Unfollowed | null => {
+    const expression = bare(node);
+    const line = lineOf(tree, expression);
+
+    if (ts.isObjectLiteralExpression(expression)) {
+      for (const property of expression.properties) {
+        if (ts.isSpreadAssignment(property)) {
+          const inner = read(property.expression, following);
+          if (inner !== null) return inner;
+          continue;
+        }
+        const name = propertyName(property.name);
+        if (name === null) return { line: lineOf(tree, property), detail: "names a setting with a computed key, which isn't followed" };
+        if (ts.isPropertyAssignment(property)) site(name, property.initializer, property);
+        else if (ts.isShorthandPropertyAssignment(property)) {
+          // { basePath }: the value of a name declared at the top of the file.
+          consumed.add(property.name);
+          followed.add(name);
+          site(name, topLevelInitializer(tree, name), property);
+        }
+        // A method or accessor: its value comes from running it.
+        else site(name, null, property);
       }
-      const name = propertyName(property.name);
-      if (name === null) return { line: lineOf(tree, property), detail: "names a setting with a computed key, which isn't followed" };
-      if (ts.isPropertyAssignment(property)) site(name, property.initializer, property);
-      else if (ts.isShorthandPropertyAssignment(property)) site(name, topLevelInitializer(tree, name), property);
-      // A method or accessor: its value comes from running it.
-      else site(name, null, property);
+      return null;
     }
-    return null;
-  }
 
-  if (ts.isIdentifier(expression)) {
-    const name = expression.text;
-    if (following.has(name)) return { line, detail: `refers to ${name} in a loop, which isn't followed` };
-    const initializer = topLevelInitializer(tree, name);
-    if (initializer === null) return { line, detail: `takes its config from ${name}, which isn't declared with a value at the top of the file` };
-    const changed = changesTo(tree, name, site);
-    if (changed !== null) return changed;
-    return readConfigObject(tree, initializer, found, new Set([...following, name]));
-  }
+    if (ts.isIdentifier(expression)) {
+      consumed.add(expression);
+      const name = expression.text;
+      if (following.has(name)) return { line, detail: `refers to ${name} from inside itself, which isn't followed` };
+      if (followed.has(name)) return null;
+      followed.add(name);
+      const initializer = topLevelInitializer(tree, name);
+      if (initializer === null) return { line, detail: `takes its config from ${name}, which isn't declared with a value at the top of the file` };
+      return read(initializer, new Set([...following, name]));
+    }
 
-  if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) {
-    const returned = soleReturn(expression.body);
-    if (returned === null) return { line, detail: "builds its config in a function, which isn't followed" };
-    return readConfigObject(tree, returned, found, following);
-  }
+    if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) {
+      const returned = soleReturn(expression.body);
+      if (returned === null) return { line, detail: "builds its config in a function, which isn't followed" };
+      return read(returned, following);
+    }
 
-  if (ts.isCallExpression(expression)) {
-    const [config] = expression.arguments;
-    if (config === undefined) return { line, detail: `takes its config from ${expression.expression.getText(tree)}(), which isn't followed` };
-    return readConfigObject(tree, config, found, following);
-  }
+    if (ts.isCallExpression(expression)) {
+      const [config] = expression.arguments;
+      if (config === undefined) return { line, detail: `takes its config from ${expression.expression.getText(tree)}(), which isn't followed` };
+      return read(config, following);
+    }
 
-  return { line, detail: `exports ${expression.getText(tree)}, which isn't followed` };
+    return { line, detail: `exports ${expression.getText(tree)}, which isn't followed` };
+  };
+
+  /** Any use of a followed name that wasn't the reading itself. */
+  const otherUse = (): Unfollowed | null => {
+    let use: Unfollowed | null = null;
+    const visit = (node: ts.Node): void => {
+      if (use !== null) return;
+      if (ts.isIdentifier(node) && followed.has(node.text) && !consumed.has(node) && isReference(node) && !declaredInside(node)) {
+        use = { line: lineOf(tree, node), detail: `uses ${node.text} other than as the config it exports, and what that does to it isn't followed` };
+        return;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(tree);
+    return use;
+  };
+
+  return { read: (node: ts.Expression) => read(node, new Set()) ?? otherUse() };
+}
+
+/**
+ * Whether an identifier refers to a value rather than naming something: not
+ * a property's name, a label, or the name a declaration gives.
+ */
+function isReference(node: ts.Identifier): boolean {
+  const { parent } = node;
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === node;
+  if (ts.isQualifiedName(parent)) return parent.left === node;
+  if (ts.isLabeledStatement(parent) || ts.isBreakStatement(parent) || ts.isContinueStatement(parent)) return false;
+  if (ts.isBindingElement(parent)) return parent.name !== node && parent.propertyName !== node;
+  if (
+    ts.isPropertyAssignment(parent) ||
+    ts.isMethodDeclaration(parent) ||
+    ts.isPropertyDeclaration(parent) ||
+    ts.isGetAccessorDeclaration(parent) ||
+    ts.isSetAccessorDeclaration(parent) ||
+    ts.isPropertySignature(parent) ||
+    ts.isMethodSignature(parent) ||
+    ts.isVariableDeclaration(parent) ||
+    ts.isParameter(parent) ||
+    ts.isFunctionDeclaration(parent) ||
+    ts.isFunctionExpression(parent) ||
+    ts.isClassDeclaration(parent) ||
+    ts.isClassExpression(parent) ||
+    ts.isImportSpecifier(parent) ||
+    ts.isImportClause(parent) ||
+    ts.isNamespaceImport(parent) ||
+    ts.isTypeAliasDeclaration(parent) ||
+    ts.isInterfaceDeclaration(parent)
+  ) {
+    return parent.name !== node;
+  }
+  return true;
+}
+
+/** Whether a function, block or loop between the identifier and the top of the file declares the same name. */
+function declaredInside(node: ts.Identifier): boolean {
+  const name = node.text;
+  const binds = (n: ts.BindingName | undefined) => n !== undefined && boundNames(n).some((id) => id.text === name);
+  for (let scope = node.parent; !ts.isSourceFile(scope); scope = scope.parent) {
+    if (ts.isFunctionLike(scope)) {
+      if (scope.parameters.some((p) => binds(p.name))) return true;
+      if (ts.isFunctionExpression(scope) && scope.name?.text === name) return true;
+    }
+    if (ts.isClassExpression(scope) && scope.name?.text === name) return true;
+    if (ts.isCatchClause(scope) && binds(scope.variableDeclaration?.name)) return true;
+    if ((ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) && scope.initializer !== undefined && ts.isVariableDeclarationList(scope.initializer)) {
+      if (scope.initializer.declarations.some((d) => binds(d.name))) return true;
+    }
+    if (ts.isBlock(scope) || ts.isCaseClause(scope) || ts.isDefaultClause(scope) || ts.isModuleBlock(scope)) {
+      for (const statement of scope.statements) {
+        if (ts.isVariableStatement(statement) && statement.declarationList.declarations.some((d) => binds(d.name))) return true;
+        if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name?.text === name) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** The value a name is declared with at the top of the file, if it's declared there exactly once with one. */
@@ -570,45 +672,6 @@ function topLevelInitializer(tree: ts.SourceFile, name: string): ts.Expression |
     }
   }
   return values.length === 1 ? (values[0] ?? null) : null;
-}
-
-/**
- * Anything done to the named config after it's declared: `config.basePath =
- * x` is one more place a setting is given, and anything else that could
- * change it (assigning it again, a computed key, Object.assign) isn't followed.
- */
-function changesTo(
-  tree: ts.SourceFile,
-  name: string,
-  site: (key: string, value: ts.Expression | null, at: ts.Node) => void,
-): Unfollowed | null {
-  let problem: Unfollowed | null = null;
-  const isName = (node: ts.Expression) => {
-    const b = bare(node);
-    return ts.isIdentifier(b) && b.text === name;
-  };
-  const visit = (node: ts.Node): void => {
-    if (problem !== null) return;
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
-      const left = node.left;
-      if (isName(left)) problem = { line: lineOf(tree, node), detail: `assigns ${name} again, which isn't followed` };
-      else if ((ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)) && isName(left.expression)) {
-        const key = ts.isPropertyAccessExpression(left) ? left.name.text : literalString(left.argumentExpression);
-        if (key === null) problem = { line: lineOf(tree, node), detail: `sets a computed key on ${name}, which isn't followed` };
-        else site(key, node.operatorToken.kind === ts.SyntaxKind.EqualsToken ? node.right : null, node);
-      }
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.getText(tree) === "Object.assign" &&
-      node.arguments[0] !== undefined &&
-      isName(node.arguments[0])
-    ) {
-      problem = { line: lineOf(tree, node), detail: `changes ${name} with Object.assign, which isn't followed` };
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(tree);
-  return problem;
 }
 
 /** A literal basePath Next would accept: empty, or a path starting with a slash and not ending in one. */
