@@ -21,6 +21,25 @@ export function literalString(node: ts.Node): string | null {
   return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : null;
 }
 
+/** Parentheses, `await`, `as`, `!` and `satisfies` around an expression, taken off. */
+export function bare(node: ts.Expression): ts.Expression {
+  let current = node;
+  for (;;) {
+    if (
+      ts.isParenthesizedExpression(current) ||
+      ts.isAwaitExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isTypeAssertionExpression(current)
+    ) {
+      current = current.expression;
+    } else {
+      return current;
+    }
+  }
+}
+
 /** Every element a literal string, or null. */
 export function literalStrings(node: ts.Node): string[] | null {
   if (!ts.isArrayLiteralExpression(node)) return null;

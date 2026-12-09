@@ -1,7 +1,7 @@
 import { ts } from "ts-morph";
 import type { Route, RouteGap } from "../contract";
 import type { Adapter } from "./index";
-import { lineOf, literalString, literalStrings, parseSyntax, rootDependsOn } from "./syntax";
+import { bare, lineOf, literalString, literalStrings, parseSyntax, rootDependsOn } from "./syntax";
 import type { Role } from "./taxonomy";
 import { isTestFile } from "./tooling";
 
@@ -63,6 +63,8 @@ const DEFAULT_VERSION_PREFIX = "v";
 const COMMON = "@nestjs/common";
 
 const MAX_ROUTES_PER_DECLARATION = 1000;
+/** Nest's general route decorator, taking its path and method as options. */
+const REQUEST_MAPPING = "RequestMapping";
 const CORE = "@nestjs/core";
 
 export const nestjs: Adapter = {
@@ -124,13 +126,19 @@ interface Application {
   uri: { prefix: string; defaultVersion: Version[] | null } | null;
 }
 
+/** The calls that change every route's path, by method name. */
+const APP_SETTINGS = ["setGlobalPrefix", "enableVersioning"] as const;
+
 /**
  * The global prefix and versioning, read from wherever the application sets
- * them. Each has to be literal, and the same wherever it's set, or every
- * route is left out: either one changes every path. RouterModule puts module paths in front of
- * controllers, and which controllers each reaches isn't followed, so it
- * leaves every route out too. A test sets up its own application, so tests
- * aren't read.
+ * them. Each has to be literal, called on the application NestFactory.create
+ * made, and the same wherever it's set, or every route is left out: either
+ * one changes every path. Any other mention of either name (a call on
+ * something not traced to the application, a computed name, a destructured
+ * method) leaves every route out too, since it may be the application's.
+ * RouterModule puts module paths in front of controllers, and which
+ * controllers each reaches isn't followed, so any reference to it leaves
+ * every route out. A test sets up its own application, so tests aren't read.
  */
 function readApplication(sources: readonly { path: string; text: string }[]): Read<Application> {
   const prefixes: { value: Read<string>; at: string }[] = [];
@@ -139,23 +147,37 @@ function readApplication(sources: readonly { path: string; text: string }[]): Re
 
   for (const { path, text } of sources) {
     if (isTestFile(path) || stemOf(path).endsWith(E2E_TEST)) continue;
-    if (!["setGlobalPrefix", "enableVersioning", "RouterModule"].some((word) => text.includes(word))) continue;
+    if (![...APP_SETTINGS, "RouterModule"].some((word) => text.includes(word))) continue;
     const tree = parseSyntax(path, text);
     const nestName = commonNames(tree);
+    const isApplication = applicationTracer(tree);
     const at = (node: ts.Node) => `${path}:${lineOf(tree, node)}`;
+    // The name nodes of calls read below, so any other mention can be told apart.
+    const read = new Set<ts.Node>();
+
     const visit = (node: ts.Node): void => {
-      if (ts.isImportDeclaration(node) && literalString(node.moduleSpecifier) === CORE) {
-        const named = node.importClause?.namedBindings;
-        if (named && ts.isNamedImports(named)) {
-          for (const element of named.elements) {
-            if ((element.propertyName ?? element.name).text === "RouterModule") routerModule ??= at(node);
+      if (ts.isCallExpression(node)) {
+        const callee = calledMember(node.expression);
+        if (callee !== null && (APP_SETTINGS as readonly string[]).includes(callee.name)) {
+          read.add(callee.nameNode);
+          const site = at(node);
+          if (!isApplication(callee.receiver)) {
+            const unsure = {
+              ok: false as const,
+              detail: `${callee.name} is called on ${callee.receiver.getText(tree)}, which isn't traced to the application NestFactory.create makes`,
+            };
+            (callee.name === "setGlobalPrefix" ? prefixes : versionings).push({ value: unsure, at: site });
+          } else if (callee.name === "setGlobalPrefix") {
+            prefixes.push({ value: readGlobalPrefix(tree, node.arguments), at: site });
+          } else {
+            versionings.push({ value: readVersioning(node.arguments[0], nestName), at: site });
           }
         }
-      } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-        const method = node.expression.name.text;
-        if (method === "setGlobalPrefix") prefixes.push({ value: readGlobalPrefix(tree, node.arguments), at: at(node) });
-        else if (method === "enableVersioning") {
-          versionings.push({ value: readVersioning(node.arguments[0], nestName), at: at(node) });
+      } else if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && !read.has(node)) {
+        if (node.text === "RouterModule") routerModule ??= at(node);
+        else if ((APP_SETTINGS as readonly string[]).includes(node.text)) {
+          const unsure = { ok: false as const, detail: `${node.text} is referred to in a way that isn't a call read here` };
+          (node.text === "setGlobalPrefix" ? prefixes : versionings).push({ value: unsure, at: at(node) });
         }
       }
       ts.forEachChild(node, visit);
@@ -166,7 +188,7 @@ function readApplication(sources: readonly { path: string; text: string }[]): Re
   if (routerModule !== null) {
     return {
       ok: false,
-      detail: `RouterModule, imported at ${routerModule}, puts module paths in front of controllers' routes, and which controllers it reaches isn't followed`,
+      detail: `RouterModule, referred to at ${routerModule}, puts module paths in front of controllers' routes, and which controllers it reaches isn't followed`,
     };
   }
   const globalPrefix = agreed(prefixes, "a global prefix", "");
@@ -174,6 +196,107 @@ function readApplication(sources: readonly { path: string; text: string }[]): Re
   const uri = agreed(versionings, "versioning", null);
   if (!uri.ok) return uri;
   return { ok: true, value: { globalPrefix: globalPrefix.value, uri: uri.value } };
+}
+
+/** `a.b` or `a["b"]`: what's called, on what, and the node naming it. Null for anything else. */
+function calledMember(callee: ts.Expression): { receiver: ts.Expression; name: string; nameNode: ts.Node } | null {
+  if (ts.isPropertyAccessExpression(callee)) return { receiver: callee.expression, name: callee.name.text, nameNode: callee.name };
+  if (ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)) {
+    return { receiver: callee.expression, name: callee.argumentExpression.text, nameNode: callee.argumentExpression };
+  }
+  return null;
+}
+
+/**
+ * Whether an expression is the application NestFactory.create made in this
+ * file: the call itself, or a name that's only ever given that call. A name
+ * declared more than once in the file, or assigned again, isn't traced, so
+ * scope doesn't need following. An application handed to another function
+ * isn't followed either.
+ */
+function applicationTracer(tree: ts.SourceFile): (receiver: ts.Expression) => boolean {
+  const factory = new Set<string>();
+  const coreNamespaces = new Set<string>();
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement) || literalString(statement.moduleSpecifier) !== CORE) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings === undefined) continue;
+    if (ts.isNamespaceImport(bindings)) coreNamespaces.add(bindings.name.text);
+    else for (const e of bindings.elements) if ((e.propertyName ?? e.name).text === "NestFactory") factory.add(e.name.text);
+  }
+  // Compiled output, as a repository that commits its build has it:
+  // `const core_1 = require("@nestjs/core")`, and `yield` where the source awaited.
+  const visitRequires = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer !== undefined &&
+      ts.isCallExpression(node.initializer) &&
+      ts.isIdentifier(node.initializer.expression) &&
+      node.initializer.expression.text === "require" &&
+      node.initializer.arguments.length === 1 &&
+      literalString(node.initializer.arguments[0]) === CORE
+    ) {
+      if (ts.isIdentifier(node.name)) coreNamespaces.add(node.name.text);
+      else if (ts.isObjectBindingPattern(node.name)) {
+        for (const e of node.name.elements) {
+          const imported = e.propertyName ?? e.name;
+          if (ts.isIdentifier(imported) && imported.text === "NestFactory" && ts.isIdentifier(e.name)) factory.add(e.name.text);
+        }
+      }
+    }
+    ts.forEachChild(node, visitRequires);
+  };
+  visitRequires(tree);
+  const isCreate = (node: ts.Expression): boolean => {
+    let call = bare(node);
+    while (ts.isYieldExpression(call) && call.expression !== undefined) call = bare(call.expression);
+    if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) return false;
+    if (call.expression.name.text !== "create") return false;
+    const owner = call.expression.expression;
+    if (ts.isIdentifier(owner)) return factory.has(owner.text);
+    return (
+      ts.isPropertyAccessExpression(owner) &&
+      owner.name.text === "NestFactory" &&
+      ts.isIdentifier(owner.expression) &&
+      coreNamespaces.has(owner.expression.text)
+    );
+  };
+
+  // Every value each name is given anywhere in the file, and which are made by NestFactory.create.
+  const givens = new Map<string, boolean[]>();
+  const give = (name: string, fromCreate: boolean) => givens.set(name, [...(givens.get(name) ?? []), fromCreate]);
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      give(node.name.text, node.initializer !== undefined && isCreate(node.initializer));
+    } else if ((ts.isParameter(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name)) {
+      give(node.name.text, false);
+    } else if (
+      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+      node.name !== undefined
+    ) {
+      give(node.name.text, false);
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
+      ts.isIdentifier(bare(node.left))
+    ) {
+      const left = bare(node.left);
+      if (ts.isIdentifier(left)) {
+        give(left.text, node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isCreate(node.right));
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+
+  return (receiver) => {
+    const target = bare(receiver);
+    if (isCreate(target)) return true;
+    if (!ts.isIdentifier(target)) return false;
+    const values = givens.get(target.text) ?? [];
+    return values.length === 1 && values[0];
+  };
 }
 
 /**
@@ -269,6 +392,7 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
   const gaps: RouteGap[] = [];
   const nestName = commonNames(tree);
   const gap = (node: ts.Node, detail: string) => gaps.push({ file: path, line: lineOf(tree, node), detail });
+  const seen = new Set<string>();
 
   /** A decorator called as one from @nestjs/common: its exported name and its arguments. */
   const decorator = (d: ts.Decorator): { name: string; args: readonly ts.Expression[] } | null => {
@@ -297,53 +421,74 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
         if (!ts.isMethodDeclaration(member)) continue;
         const decorators = decoratorsOf(member);
         const methodVersion = decorators.find((d) => d.name === "Version");
-        for (const d of decorators) {
-          const method = HTTP_DECORATORS.get(d.name);
-          if (method === undefined) continue;
-          if (controller === null) {
-            gap(d.node, "a handler in a class with no @Controller: its routes exist only in controllers that extend it, which aren't followed");
-            continue;
+        const mappings = decorators.filter((d) => HTTP_DECORATORS.has(d.name) || d.name === REQUEST_MAPPING);
+        // Each of these sets the one path and method Nest keeps for a handler,
+        // so with several, all but one are overwritten. Which survives isn't
+        // decided here.
+        if (mappings.length > 1) {
+          gap(mappings[0].node, `${mappings.map((d) => `@${d.name}`).join(" and ")} on one handler: Nest keeps only one of them`);
+          continue;
+        }
+        const [d] = mappings;
+        if (d === undefined) continue;
+        const method = HTTP_DECORATORS.get(d.name);
+        if (method === undefined) {
+          gap(d.node, "@RequestMapping's path and method aren't read");
+          continue;
+        }
+        if (controller === null) {
+          gap(d.node, "a handler in a class with no @Controller: its routes exist only in controllers that extend it, which aren't followed");
+          continue;
+        }
+        if (!app.ok) {
+          gap(d.node, app.detail);
+          continue;
+        }
+        if (!controller.ok) {
+          gap(d.node, controller.detail);
+          continue;
+        }
+        const handlerPaths = readPaths(tree, d.args, `@${d.name}`);
+        if (!handlerPaths.ok) {
+          gap(d.node, handlerPaths.detail);
+          continue;
+        }
+        const versions = versionsOf(app.value, methodVersion, controller.value.version, nestName);
+        if (!versions.ok) {
+          gap(d.node, versions.detail);
+          continue;
+        }
+        // A handler given an empty list answers at the controller's own path, as Nest has it.
+        const handlers = handlerPaths.value.length === 0 ? ["/"] : handlerPaths.value;
+        // Every version, controller path and handler path multiply. A real
+        // controller stays far below this; past it the declaration is left
+        // out rather than letting one file exhaust the server's memory.
+        const count = versions.value.length * controller.value.paths.length * handlers.length;
+        if (count > MAX_ROUTES_PER_DECLARATION) {
+          gap(d.node, `declares ${count} routes, more than the ${MAX_ROUTES_PER_DECLARATION} read from one declaration`);
+          continue;
+        }
+        const patterns = new Set<string>();
+        for (const version of versions.value) {
+          for (const c of controller.value.paths) {
+            for (const h of handlers) patterns.add(joinRoute(app.value.globalPrefix, version, c, h));
           }
-          if (!app.ok) {
-            gap(d.node, app.detail);
-            continue;
-          }
-          if (!controller.ok) {
-            gap(d.node, controller.detail);
-            continue;
-          }
-          const handlerPaths = readPaths(tree, d.args, `@${d.name}`);
-          if (!handlerPaths.ok) {
-            gap(d.node, handlerPaths.detail);
-            continue;
-          }
-          const versions = versionsOf(app.value, methodVersion, controller.value.version, nestName);
-          if (!versions.ok) {
-            gap(d.node, versions.detail);
-            continue;
-          }
-          // A handler given an empty list answers at the controller's own path, as Nest has it.
-          const handlers = handlerPaths.value.length === 0 ? ["/"] : handlerPaths.value;
-          // Every version, controller path and handler path multiply. A real
-          // controller stays far below this; past it the declaration is left
-          // out rather than letting one file exhaust the server's memory.
-          const count = versions.value.length * controller.value.paths.length * handlers.length;
-          if (count > MAX_ROUTES_PER_DECLARATION) {
-            gap(d.node, `declares ${count} routes, more than the ${MAX_ROUTES_PER_DECLARATION} read from one declaration`);
-            continue;
-          }
-          for (const version of versions.value) {
-            for (const c of controller.value.paths) {
-              for (const h of handlers) {
-                routes.push({
-                  file: path,
-                  line: lineOf(tree, d.node),
-                  method,
-                  pattern: joinRoute(app.value.globalPrefix, version, c, h),
-                });
-              }
-            }
-          }
+        }
+        // A path whose first segment is optional, as in {/:id}, is served at
+        // more than one path, and a route here is one pattern from the root.
+        const unrooted = [...patterns].filter((p) => !p.startsWith("/"));
+        if (unrooted.length > 0) {
+          gap(d.node, `${unrooted.join(", ")} starts with an optional segment, which a route here, written from the root, can't show`);
+          continue;
+        }
+        // The same route twice on one line, as a path listed twice or code
+        // minified onto one line, is one route.
+        const line = lineOf(tree, d.node);
+        for (const pattern of patterns) {
+          const key = JSON.stringify([line, method, pattern]);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          routes.push({ file: path, line, method, pattern });
         }
       }
     }

@@ -3,7 +3,7 @@
 
 import type { Framework, Role } from "./adapters/taxonomy";
 
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 export const EDGE_KINDS = ["import", "re_export", "dynamic_import", "require"] as const;
 export type EdgeKind = (typeof EDGE_KINDS)[number];

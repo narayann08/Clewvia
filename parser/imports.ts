@@ -66,10 +66,10 @@ export function importsIn(path: string, text: string): FoundImport[] {
         // and TypeScript's `import x = require()` are other things, left alone.
         add("require", node.arguments[0]);
       }
-    } else if (!ambient && !isDeclare(node) && bindsRequire(node)) {
+    } else if (!ambient && !isDeclare(node) && !isTypeOnly(node) && bindsRequire(node)) {
       declaresRequire = true;
     }
-    const inside = ambient || isDeclare(node);
+    const inside = ambient || isDeclare(node) || isTypeOnly(node);
     ts.forEachChild(node, (child) => visit(child, inside));
   };
   visit(file, false);
@@ -94,6 +94,27 @@ function isDeclare(node: ts.Node): boolean {
   return ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword) ?? false);
 }
 
+/**
+ * Whether the node only describes a shape, so nothing named in it exists when
+ * the code runs: `type F = (require: unknown) => void`, an interface's method,
+ * or an overload signature with no body. Checked by kind rather than with
+ * ts.isTypeNode, which reads parent pointers this tree doesn't have.
+ */
+function isTypeOnly(node: ts.Node): boolean {
+  return (
+    ts.isFunctionTypeNode(node) ||
+    ts.isConstructorTypeNode(node) ||
+    ts.isMethodSignature(node) ||
+    ts.isCallSignatureDeclaration(node) ||
+    ts.isConstructSignatureDeclaration(node) ||
+    ts.isIndexSignatureDeclaration(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node) ||
+    ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node)) &&
+      node.body === undefined)
+  );
+}
+
 /** Whether the node declares a value called `require`. */
 function bindsRequire(node: ts.Node): boolean {
   if (
@@ -105,6 +126,8 @@ function bindsRequire(node: ts.Node): boolean {
       ts.isFunctionExpression(node) ||
       ts.isClassDeclaration(node) ||
       ts.isClassExpression(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isModuleDeclaration(node) ||
       ts.isImportClause(node) ||
       ts.isImportSpecifier(node) ||
       ts.isNamespaceImport(node) ||

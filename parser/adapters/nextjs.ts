@@ -3,7 +3,7 @@ import { ts } from "ts-morph";
 import type { Route, RouteGap } from "../contract";
 import type { Adapter } from "./index";
 import { reactRole } from "./react";
-import { lineOf, literalString, literalStrings, moduleDirectives, parseSyntax, rootDependsOn } from "./syntax";
+import { bare, lineOf, literalString, literalStrings, moduleDirectives, parseSyntax, rootDependsOn } from "./syntax";
 import type { Role } from "./taxonomy";
 
 // Next.js conventions, as its own documentation lists them. Where a file sits
@@ -66,6 +66,9 @@ const ROOT_FILES = new Map<string, NextRole | null>([
   ["mdx-components", null],
 ]);
 
+/** The root files Next looks for by the configured page extensions rather than its defaults. */
+const PAGE_EXTENSION_ROOT_FILES = new Set(["proxy", "middleware", "instrumentation"]);
+
 /** Next's default pageExtensions, used unless next.config sets its own. */
 const DEFAULT_PAGE_EXTENSIONS: readonly string[] = ["tsx", "ts", "jsx", "js"];
 const DECLARATION = /\.d\.[cm]?ts$/;
@@ -112,7 +115,7 @@ export const nextjs: Adapter = {
       const place = extensions.ok
         ? (appPlace(path, appDir, extensions.value) ?? pagesPlace(path, pagesDir, extensions.value))
         : null;
-      const rootRole = rootFile(path, base);
+      const rootRole = rootFile(path, base, extensions);
 
       if (place !== null) {
         entries.add(path);
@@ -201,13 +204,19 @@ function pagesPlace(path: string, pagesDir: string, extensions: readonly string[
   return { role: "page", route: { router: "pages", kind: "page", segments: named } };
 }
 
-/** undefined when the path isn't one of the root files. */
-function rootFile(path: string, base: string): NextRole | null | undefined {
+/**
+ * undefined when the path isn't one of the root files. Next finds proxy,
+ * middleware and instrumentation by the configured page extensions, so with
+ * those unknown, none of the three is named.
+ */
+function rootFile(path: string, base: string, extensions: Setting<readonly string[]>): NextRole | null | undefined {
   if (!path.startsWith(base)) return undefined;
   const relative = path.slice(base.length);
   if (relative.includes("/")) return undefined;
+  const configured = extensions.ok ? stem(relative, extensions.value) : null;
+  if (configured !== null && PAGE_EXTENSION_ROOT_FILES.has(configured)) return ROOT_FILES.get(configured);
   const name = stem(relative, DEFAULT_PAGE_EXTENSIONS);
-  return name === null ? undefined : ROOT_FILES.get(name);
+  return name === null || PAGE_EXTENSION_ROOT_FILES.has(name) ? undefined : ROOT_FILES.get(name);
 }
 
 /** The name without whichever page extension it ends in, longest first, or null for one it doesn't. */
@@ -236,9 +245,16 @@ function routesOf(
     gap(null, path.detail);
     return { routes, gaps };
   }
-  if (from.router === "pages" && config.i18n !== null) {
-    gap(null, `i18n, set in ${config.i18n.file}:${config.i18n.line}, puts a locale in front of Pages Router routes`);
-    return { routes, gaps };
+  if (from.router === "pages") {
+    const { i18n } = config;
+    if (!i18n.ok) {
+      gap(null, i18n.gap.detail);
+      return { routes, gaps };
+    }
+    if (i18n.value !== null) {
+      gap(null, `i18n, set in ${i18n.value.file}:${i18n.value.line}, puts a locale in front of Pages Router routes`);
+      return { routes, gaps };
+    }
   }
 
   // A page is served on GET. A route handler answers the methods it exports by name.
@@ -344,69 +360,59 @@ interface NextConfig {
   basePath: Setting<string>;
   pageExtensions: Setting<readonly string[]>;
   /** Where i18n is set, if anywhere. */
-  i18n: { file: string; line: number } | null;
+  i18n: Setting<{ file: string; line: number } | null>;
 }
 
 const KEYS = ["basePath", "pageExtensions", "i18n"] as const;
 type Key = (typeof KEYS)[number];
 
+/** Where a key is given a value: the value's expression, or null when it isn't one that can be read. */
+interface Site {
+  value: ts.Expression | null;
+  line: number;
+}
+
 /**
  * The three settings that change which files are routes or what their URLs
- * are, read from the syntax of the config at the root. Each is a literal or
- * it's unreadable: a value computed at runtime, or set by a plugin, can't be
- * known here. A setting arriving through a spread object (...shared) isn't
- * seen at all; that's the one way this can be wrong, and it's left as it is
- * rather than refusing every config with a spread in it.
+ * are, read from the syntax of the config the root's next.config exports:
+ * nothing else in the file counts. Each is a literal or it's unreadable. A
+ * config this can't follow (imported, built by a function that isn't one
+ * plain return, or spread from something unfollowed) leaves every setting
+ * unread, since any of them could be in it.
+ *
+ * A config passed through a plugin, as in withMDX({ ... }), is read from what
+ * the repository passes in. A plugin can change the config on its way to
+ * Next, but changing these three isn't what the common ones do, and refusing
+ * every wrapped config would leave most Next repositories with no pages at
+ * all. That's the one way this can be wrong.
  */
 function readNextConfig(sources: readonly { path: string; text: string }[]): NextConfig {
-  const defaults: NextConfig = {
-    basePath: { ok: true, value: "" },
-    pageExtensions: { ok: true, value: DEFAULT_PAGE_EXTENSIONS },
-    i18n: null,
-  };
   const configs = sources.filter((s) => !s.path.includes("/") && CONFIG_NAME.test(s.path));
-  if (configs.length === 0) return defaults;
-  if (configs.length > 1) {
-    const gap = (setting: string): RouteGap => ({
-      file: configs[0].path,
-      line: null,
-      detail: `there are ${configs.length} next.config files (${configs.map((c) => c.path).join(", ")}), so which ${setting} applies isn't settled here`,
-    });
+  if (configs.length === 0) {
+    return { basePath: { ok: true, value: "" }, pageExtensions: { ok: true, value: DEFAULT_PAGE_EXTENSIONS }, i18n: { ok: true, value: null } };
+  }
+  const unreadAll = (file: string, line: number | null, why: string): NextConfig => {
+    const gap = (setting: string): RouteGap => ({ file, line, detail: `${why}, so which ${setting} applies isn't settled here` });
     return {
       basePath: { ok: false, gap: gap("basePath") },
       pageExtensions: { ok: false, gap: gap("pageExtensions") },
-      i18n: null,
+      i18n: { ok: false, gap: gap("i18n") },
     };
+  };
+  if (configs.length > 1) {
+    return unreadAll(configs[0].path, null, `there are ${configs.length} next.config files (${configs.map((c) => c.path).join(", ")})`);
   }
 
   const [config] = configs;
-  if (!KEYS.some((key) => config.text.includes(key))) return defaults;
   const tree = parseSyntax(config.path, config.text);
-  const found = new Map<Key, { value: ts.Expression | null; line: number }[]>(KEYS.map((key) => [key, []]));
-  const record = (name: ts.Node, value: ts.Expression | null, at: ts.Node) => {
-    const key = KEYS.find((k) => (ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === k);
-    if (key !== undefined) found.get(key)?.push({ value, line: lineOf(tree, at) });
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isPropertyAssignment(node)) record(node.name, node.initializer, node);
-    else if (ts.isShorthandPropertyAssignment(node)) record(node.name, null, node);
-    else if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isPropertyAccessExpression(node.left)
-    ) {
-      record(node.left.name, node.right, node);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(tree);
+  const exported = exportedConfig(tree);
+  if (!exported.ok) return unreadAll(config.path, exported.line, `${config.path} ${exported.detail}`);
 
-  const setting = <T>(
-    key: Key,
-    read: (value: ts.Expression) => T | null,
-    fallback: T,
-    consequence: string,
-  ): Setting<T> => {
+  const found = new Map<Key, Site[]>(KEYS.map((key) => [key, []]));
+  const unfollowed = readConfigObject(tree, exported.value, found, new Set());
+  if (unfollowed !== null) return unreadAll(config.path, unfollowed.line, `${config.path}:${unfollowed.line} ${unfollowed.detail}`);
+
+  const setting = <T>(key: Key, read: (value: ts.Expression) => T | null, fallback: T, consequence: string): Setting<T> => {
     const sites = found.get(key) ?? [];
     if (sites.length === 0) return { ok: true, value: fallback };
     const values = sites.map((s) => (s.value === null ? null : read(s.value)));
@@ -434,8 +440,175 @@ function readNextConfig(sources: readonly { path: string; text: string }[]): Nex
       DEFAULT_PAGE_EXTENSIONS,
       "decides which files are pages and route handlers, so none are named",
     ),
-    i18n: i18n === undefined ? null : { file: config.path, line: i18n.line },
+    i18n: { ok: true, value: i18n === undefined ? null : { file: config.path, line: i18n.line } },
   };
+}
+
+type Unfollowed = { line: number | null; detail: string };
+type Followed = { ok: true; value: ts.Expression } | ({ ok: false } & Unfollowed);
+
+/** What the config file exports: `export default x`, `export = x` or `module.exports = x`, exactly once. */
+function exportedConfig(tree: ts.SourceFile): Followed {
+  const found: Followed[] = [];
+  const unfollowed = (node: ts.Node, detail: string) => found.push({ ok: false, line: lineOf(tree, node), detail });
+  const visit = (node: ts.Node): void => {
+    if (ts.isExportAssignment(node)) {
+      found.push({ ok: true, value: node.expression });
+    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      if (isModuleExports(node.left)) found.push({ ok: true, value: node.right });
+      else if (ts.isPropertyAccessExpression(node.left) || ts.isElementAccessExpression(node.left)) {
+        const target = node.left.expression;
+        if (isModuleExports(target) || (ts.isIdentifier(target) && target.text === "exports")) {
+          unfollowed(node, "sets part of its export on its own, which isn't followed");
+        }
+      }
+    } else if (ts.isExportDeclaration(node) && node.exportClause !== undefined && ts.isNamedExports(node.exportClause)) {
+      if (node.exportClause.elements.some((e) => e.name.text === "default")) unfollowed(node, "exports its config by name, which isn't followed");
+    } else if (ts.isFunctionDeclaration(node) && hasModifier(node, ts.SyntaxKind.DefaultKeyword)) {
+      const returned = node.body === undefined ? null : soleReturn(node.body);
+      if (returned === null) unfollowed(node, "exports a function that builds its config, which isn't followed");
+      else found.push({ ok: true, value: returned });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  if (found.length === 0) return { ok: false, line: null, detail: "exports no config that's found here" };
+  if (found.length > 1) return { ok: false, line: null, detail: `exports its config ${found.length} times` };
+  return found[0];
+}
+
+function isModuleExports(node: ts.Expression): boolean {
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === "module" &&
+    node.name.text === "exports"
+  );
+}
+
+function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
+  return ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some((m) => m.kind === kind) ?? false);
+}
+
+/** A function body that's one `return x`: x. Null for anything else. */
+function soleReturn(body: ts.ConciseBody): ts.Expression | null {
+  if (!ts.isBlock(body)) return body;
+  const [only] = body.statements;
+  return body.statements.length === 1 && ts.isReturnStatement(only) && only.expression !== undefined ? only.expression : null;
+}
+
+/** A property's name as written, or null for a computed one. */
+function propertyName(name: ts.PropertyName): string | null {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text;
+  if (ts.isComputedPropertyName(name)) return literalString(name.expression);
+  return null;
+}
+
+/**
+ * Every place the exported config gives one of the settings a value,
+ * following names declared at the top of the file, spreads, plain-return
+ * functions and the config a plugin is given. Null when all of it was
+ * followed; otherwise where and why it wasn't.
+ */
+function readConfigObject(tree: ts.SourceFile, node: ts.Expression, found: Map<Key, Site[]>, following: Set<string>): Unfollowed | null {
+  const expression = bare(node);
+  const line = lineOf(tree, expression);
+  const site = (key: string, value: ts.Expression | null, at: ts.Node) => {
+    const known = KEYS.find((k) => k === key);
+    if (known !== undefined) found.get(known)?.push({ value, line: lineOf(tree, at) });
+  };
+
+  if (ts.isObjectLiteralExpression(expression)) {
+    for (const property of expression.properties) {
+      if (ts.isSpreadAssignment(property)) {
+        const inner = readConfigObject(tree, property.expression, found, following);
+        if (inner !== null) return inner;
+        continue;
+      }
+      const name = propertyName(property.name);
+      if (name === null) return { line: lineOf(tree, property), detail: "names a setting with a computed key, which isn't followed" };
+      if (ts.isPropertyAssignment(property)) site(name, property.initializer, property);
+      else if (ts.isShorthandPropertyAssignment(property)) site(name, topLevelInitializer(tree, name), property);
+      // A method or accessor: its value comes from running it.
+      else site(name, null, property);
+    }
+    return null;
+  }
+
+  if (ts.isIdentifier(expression)) {
+    const name = expression.text;
+    if (following.has(name)) return { line, detail: `refers to ${name} in a loop, which isn't followed` };
+    const initializer = topLevelInitializer(tree, name);
+    if (initializer === null) return { line, detail: `takes its config from ${name}, which isn't declared with a value at the top of the file` };
+    const changed = changesTo(tree, name, site);
+    if (changed !== null) return changed;
+    return readConfigObject(tree, initializer, found, new Set([...following, name]));
+  }
+
+  if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) {
+    const returned = soleReturn(expression.body);
+    if (returned === null) return { line, detail: "builds its config in a function, which isn't followed" };
+    return readConfigObject(tree, returned, found, following);
+  }
+
+  if (ts.isCallExpression(expression)) {
+    const [config] = expression.arguments;
+    if (config === undefined) return { line, detail: `takes its config from ${expression.expression.getText(tree)}(), which isn't followed` };
+    return readConfigObject(tree, config, found, following);
+  }
+
+  return { line, detail: `exports ${expression.getText(tree)}, which isn't followed` };
+}
+
+/** The value a name is declared with at the top of the file, if it's declared there exactly once with one. */
+function topLevelInitializer(tree: ts.SourceFile, name: string): ts.Expression | null {
+  const values: (ts.Expression | undefined)[] = [];
+  for (const statement of tree.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const d of statement.declarationList.declarations) {
+      if (ts.isIdentifier(d.name) && d.name.text === name) values.push(d.initializer);
+    }
+  }
+  return values.length === 1 ? (values[0] ?? null) : null;
+}
+
+/**
+ * Anything done to the named config after it's declared: `config.basePath =
+ * x` is one more place a setting is given, and anything else that could
+ * change it (assigning it again, a computed key, Object.assign) isn't followed.
+ */
+function changesTo(
+  tree: ts.SourceFile,
+  name: string,
+  site: (key: string, value: ts.Expression | null, at: ts.Node) => void,
+): Unfollowed | null {
+  let problem: Unfollowed | null = null;
+  const isName = (node: ts.Expression) => {
+    const b = bare(node);
+    return ts.isIdentifier(b) && b.text === name;
+  };
+  const visit = (node: ts.Node): void => {
+    if (problem !== null) return;
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+      const left = node.left;
+      if (isName(left)) problem = { line: lineOf(tree, node), detail: `assigns ${name} again, which isn't followed` };
+      else if ((ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left)) && isName(left.expression)) {
+        const key = ts.isPropertyAccessExpression(left) ? left.name.text : literalString(left.argumentExpression);
+        if (key === null) problem = { line: lineOf(tree, node), detail: `sets a computed key on ${name}, which isn't followed` };
+        else site(key, node.operatorToken.kind === ts.SyntaxKind.EqualsToken ? node.right : null, node);
+      }
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.getText(tree) === "Object.assign" &&
+      node.arguments[0] !== undefined &&
+      isName(node.arguments[0])
+    ) {
+      problem = { line: lineOf(tree, node), detail: `changes ${name} with Object.assign, which isn't followed` };
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return problem;
 }
 
 /** A literal basePath Next would accept: empty, or a path starting with a slash and not ending in one. */
