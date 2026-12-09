@@ -66,7 +66,7 @@ export function importsIn(path: string, text: string): FoundImport[] {
         // and TypeScript's `import x = require()` are other things, left alone.
         add("require", node.arguments[0]);
       }
-    } else if (!ambient && bindsRequire(node)) {
+    } else if (!ambient && !isDeclare(node) && bindsRequire(node)) {
       declaresRequire = true;
     }
     const inside = ambient || isDeclare(node);

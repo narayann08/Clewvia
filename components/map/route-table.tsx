@@ -105,7 +105,7 @@ function emptyText(adapter: Framework, leftOut: boolean): string {
   if (!EXTRACTS_ROUTES[adapter]) return "A React app puts its routes together at runtime, so none were extracted.";
   return leftOut
     ? "None of the routes this repository declares could be read exactly. What was left out, and why, is below."
-    : "This repository declares no routes.";
+    : "No routes were extracted.";
 }
 
 /** A file, its folder dimmed and cut first, and the line when there is one. */
@@ -130,6 +130,10 @@ function at(file: string, line: number | null): string {
 /** Gaps under the reason for each, in the order the reasons first appear. */
 function byReason(gaps: readonly RouteGap[]): [string, RouteGap[]][] {
   const groups = new Map<string, RouteGap[]>();
-  for (const gap of gaps) groups.set(gap.detail, [...(groups.get(gap.detail) ?? []), gap]);
+  for (const gap of gaps) {
+    const group = groups.get(gap.detail);
+    if (group) group.push(gap);
+    else groups.set(gap.detail, [gap]);
+  }
   return [...groups];
 }

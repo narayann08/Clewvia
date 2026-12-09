@@ -587,7 +587,11 @@ function FileHeading({ path }: { path: string }) {
 
 function byFile<T extends { file: string }>(items: readonly T[]): Map<string, T[]> {
   const index = new Map<string, T[]>();
-  for (const item of items) index.set(item.file, [...(index.get(item.file) ?? []), item]);
+  for (const item of items) {
+    const bucket = index.get(item.file);
+    if (bucket) bucket.push(item);
+    else index.set(item.file, [item]);
+  }
   return index;
 }
 

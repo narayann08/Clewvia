@@ -61,6 +61,8 @@ const HTTP_DECORATORS = new Map<string, string>([
 const DEFAULT_VERSION_PREFIX = "v";
 
 const COMMON = "@nestjs/common";
+
+const MAX_ROUTES_PER_DECLARATION = 1000;
 const CORE = "@nestjs/core";
 
 export const nestjs: Adapter = {
@@ -92,8 +94,9 @@ export const nestjs: Adapter = {
       // A file that never names @nestjs/common can't import its decorators.
       if (!source.text.includes(COMMON)) continue;
       const found = controllerRoutes(source.path, parseSyntax(source.path, source.text), app);
-      routes.push(...found.routes);
-      gaps.push(...found.gaps);
+      // Loops, not spreads: a spread of a very long list overflows the call stack.
+      for (const route of found.routes) routes.push(route);
+      for (const gap of found.gaps) gaps.push(gap);
     }
     return { entries, roles, routes, routesNotExtracted: gaps };
   },
@@ -321,6 +324,14 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
           }
           // A handler given an empty list answers at the controller's own path, as Nest has it.
           const handlers = handlerPaths.value.length === 0 ? ["/"] : handlerPaths.value;
+          // Every version, controller path and handler path multiply. A real
+          // controller stays far below this; past it the declaration is left
+          // out rather than letting one file exhaust the server's memory.
+          const count = versions.value.length * controller.value.paths.length * handlers.length;
+          if (count > MAX_ROUTES_PER_DECLARATION) {
+            gap(d.node, `declares ${count} routes, more than the ${MAX_ROUTES_PER_DECLARATION} read from one declaration`);
+            continue;
+          }
           for (const version of versions.value) {
             for (const c of controller.value.paths) {
               for (const h of handlers) {

@@ -120,8 +120,9 @@ export const nextjs: Adapter = {
         if (place.unsettled !== undefined) gaps.push({ file: path, line: null, detail: place.unsettled });
         if (place.route !== undefined) {
           const found = routesOf(source, place.route, config);
-          routes.push(...found.routes);
-          gaps.push(...found.gaps);
+          // Loops, not spreads: a spread of a very long list overflows the call stack.
+          for (const route of found.routes) routes.push(route);
+          for (const gap of found.gaps) gaps.push(gap);
         }
       } else if (rootRole !== undefined) {
         entries.add(path);
