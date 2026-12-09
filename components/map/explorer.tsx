@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Coverage, Edge, ParsedFile } from "@/parser/contract";
-import { categoryOf, countCategories, type CategoryId } from "@/lib/map/categories";
+import { EXTRACTS_ROUTES, type Framework } from "@/parser/adapters/taxonomy";
+import type { Coverage, Edge, ParsedFile, Route } from "@/parser/contract";
+import { categoryOf, countCategories, swatchClass, type CategoryId } from "@/lib/map/categories";
 import { findGaps } from "@/lib/map/coverage";
 import { foldFolders } from "@/lib/map/fold";
 import {
@@ -21,14 +22,19 @@ import { DependencyMap } from "./dependency-map";
 import { DetailPane } from "./detail-pane";
 import type { MapActions } from "./nodes";
 import { Rail } from "./rail";
+import { RouteTable } from "./route-table";
+
+/** What the centre column shows. */
+type Centre = "map" | "routes";
 
 export interface ExplorerProps {
   /** owner/name. */
   repository: string;
-  /** The parser's adapter name, "none" when no framework was recognised. */
-  adapter: string;
+  /** Whose conventions named the files and read the routes; "none" when no framework was recognised. */
+  adapter: Framework;
   files: ParsedFile[];
   edges: Edge[];
+  routes: Route[];
   coverage: Coverage;
   /** Entries of the repository's archive that never reached the parser. */
   notExtracted: NotExtracted[];
@@ -37,7 +43,7 @@ export interface ExplorerProps {
 // The rail, the map and the detail pane, which share a selection, a pointer
 // and a lens, so one component holds all three. Renders the shell's three
 // cells.
-export function Explorer({ repository, adapter, files, edges, coverage, notExtracted }: ExplorerProps) {
+export function Explorer({ repository, adapter, files, edges, routes, coverage, notExtracted }: ExplorerProps) {
   const gaps = useMemo(() => findGaps(coverage, notExtracted), [coverage, notExtracted]);
   const folding = useMemo(() => foldFolders(files), [files]);
   const fans = useMemo(() => groupFans(folding, edges), [folding, edges]);
@@ -60,12 +66,14 @@ export function Explorer({ repository, adapter, files, edges, coverage, notExtra
 
   const view = useMemo(() => buildView(files, edges, folding, fans, open), [files, edges, folding, fans, open]);
 
-  const categories = useMemo(() => countCategories(files.map((f) => f.path)), [files]);
+  const categories = useMemo(() => countCategories(adapter, files.map((f) => f.role), true), [adapter, files]);
+  const roleOf = useMemo(() => new Map(files.map((f) => [f.path, f.role])), [files]);
+  const [centre, setCentre] = useState<Centre>("map");
   const [lens, setLens] = useState<CategoryId | null>(null);
   // The lens's files, and how many of each group's files it holds: every
   // file is in one group, so those counts add up to the rail's.
   const lensFiles = useMemo(
-    () => (lens === null ? null : new Set(files.filter((f) => categoryOf(f.path) === lens).map((f) => f.path))),
+    () => (lens === null ? null : new Set(files.filter((f) => categoryOf(f.role) === lens).map((f) => f.path))),
     [files, lens],
   );
   const matched = useMemo(
@@ -123,25 +131,50 @@ export function Explorer({ repository, adapter, files, edges, coverage, notExtra
   return (
     <>
       <Rail
+        framework={adapter}
         files={files.length}
         categories={categories}
         lens={lens}
         pick={(id) => setLens((current) => (current === id ? null : id))}
       />
-      {/* The banner takes its own row, so it never covers part of the map. */}
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
-        <CoverageBanner gaps={gaps} />
-        {/* The second row whether or not there's a banner in the first. */}
-        <div className="row-start-2 min-h-0 min-w-0">
-          <DependencyMap
-            view={view}
-            selection={selection}
-            groupOf={groupOf}
-            lens={lensFiles}
-            matched={matched}
-            actions={actions}
-            linked={linkedEndpoint(hover, view)}
-          />
+        <CentreTabs
+          centre={centre}
+          show={setCentre}
+          routes={EXTRACTS_ROUTES[adapter] ? routes.length : null}
+        />
+        <div className="relative min-h-0 min-w-0">
+          {/* The map stays mounted under the table, so going back to it finds
+              it where it was left. Inert while covered. */}
+          <div inert={centre !== "map"} className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
+            {/* The banner takes its own row, so it never covers part of the map. */}
+            <CoverageBanner gaps={gaps} />
+            {/* The second row whether or not there's a banner in the first. */}
+            <div className="row-start-2 min-h-0 min-w-0">
+              <DependencyMap
+                framework={adapter}
+                view={view}
+                selection={selection}
+                groupOf={groupOf}
+                lens={lensFiles}
+                matched={matched}
+                actions={actions}
+                linked={linkedEndpoint(hover, view)}
+              />
+            </div>
+          </div>
+          {centre === "routes" && (
+            <div className="absolute inset-0 overflow-y-auto bg-canvas">
+              <RouteTable
+                adapter={adapter}
+                routes={routes}
+                gaps={coverage.routesNotExtracted}
+                selected={selection?.kind === "file" ? selection.path : null}
+                select={actions.selectFile}
+                swatch={(path) => swatchClass(adapter, categoryOf(roleOf.get(path) ?? null))}
+              />
+            </div>
+          )}
         </div>
       </div>
       <DetailPane
@@ -149,6 +182,8 @@ export function Explorer({ repository, adapter, files, edges, coverage, notExtra
         adapter={adapter}
         files={files}
         edges={edges}
+        routes={routes}
+        routesNotExtracted={coverage.routesNotExtracted}
         folding={folding}
         selection={selection}
         hovered={(path) => hovers(hover, path, view, groupOf)}
@@ -156,5 +191,32 @@ export function Explorer({ repository, adapter, files, edges, coverage, notExtra
         hover={(path) => setHover(path === null ? null : { kind: "file", path })}
       />
     </>
+  );
+}
+
+/** Map or Routes. The routes tab gives its count, or none where routes aren't read. */
+function CentreTabs({ centre, show, routes }: { centre: Centre; show(centre: Centre): void; routes: number | null }) {
+  const tabs = [
+    { id: "map", name: "Map", count: null },
+    { id: "routes", name: "Routes", count: routes },
+  ] as const satisfies readonly { id: Centre; name: string; count: number | null }[];
+  return (
+    <div role="tablist" aria-label="Centre view" className="flex h-7 items-end gap-3 border-b border-line bg-panel px-3">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          aria-selected={centre === t.id}
+          onClick={() => show(t.id)}
+          className={`-mb-px flex h-7 items-center gap-1.5 border-b text-xs ${
+            centre === t.id ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"
+          }`}
+        >
+          {t.name}
+          {t.count !== null && <span className="text-ink-muted tabular-nums">{t.count}</span>}
+        </button>
+      ))}
+    </div>
   );
 }

@@ -100,15 +100,25 @@ async function store(writer: RunWriter, run: Run, result: ParseResult, notExtrac
   const { data, error } = await writer.rpc("store_analysis", {
     p_analysis_id: run.analysisId,
     p_run_id: run.runId,
+    // Stored with the graph, so a graph an older parser wrote is known for one.
+    p_format_version: result.formatVersion,
     p_adapter: result.adapter,
     p_coverage: toJson(result.coverage),
     p_not_extracted: toJson(notExtracted),
     // Fan counts aren't stored: they're counted again from the edges on the
     // way back out, so they can never disagree with them.
     p_files: toJson(
-      result.files.map((f) => ({ path: f.path, folder: f.folder, lines: f.lines, hash: f.hash, entry: f.entry })),
+      result.files.map((f) => ({
+        path: f.path,
+        folder: f.folder,
+        lines: f.lines,
+        hash: f.hash,
+        entry: f.entry,
+        role: f.role,
+      })),
     ),
     p_edges: toJson(result.edges),
+    p_routes: toJson(result.routes),
     p_message: `Mapped ${count.format(result.files.length)} files and ${count.format(result.edges.length)} edges`,
   });
   if (error) throw new Error(`Saving the graph failed: ${error.message}`);

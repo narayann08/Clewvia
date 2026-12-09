@@ -7,8 +7,8 @@ import { compareStrings } from "./fold";
 
 export interface RepositorySummary {
   files: number;
-  /** Files a framework or tool loads by convention. */
-  entries: number;
+  /** Files no convention gave a role. */
+  unclassified: number;
   /** Distinct file-to-file imports: the parser's lines before folding merges any. */
   imports: number;
   /** Every file something imports, most importers first. */
@@ -24,7 +24,7 @@ export function summarise(files: readonly ParsedFile[]): RepositorySummary {
   const byPath = (a: ParsedFile, b: ParsedFile) => compareStrings(a.path, b.path);
   return {
     files: files.length,
-    entries: files.filter((f) => f.entry).length,
+    unclassified: files.filter((f) => f.role === null).length,
     imports: files.reduce((sum, f) => sum + f.fanOut, 0),
     imported: files.filter((f) => f.fanIn > 0).sort((a, b) => b.fanIn - a.fanIn || byPath(a, b)),
     unimported: files.filter((f) => f.fanIn === 0).sort((a, b) => b.fanOut - a.fanOut || byPath(a, b)),

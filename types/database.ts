@@ -26,6 +26,7 @@ export type Database = {
           created_at: string
           error: string | null
           finished_at: string | null
+          format_version: number | null
           id: string
           message: string | null
           not_extracted: Json | null
@@ -44,6 +45,7 @@ export type Database = {
           created_at?: string
           error?: string | null
           finished_at?: string | null
+          format_version?: number | null
           id?: string
           message?: string | null
           not_extracted?: Json | null
@@ -61,6 +63,7 @@ export type Database = {
           created_at?: string
           error?: string | null
           finished_at?: string | null
+          format_version?: number | null
           id?: string
           message?: string | null
           not_extracted?: Json | null
@@ -354,6 +357,7 @@ export type Database = {
           analysis_id: string
           file_path: string
           id: number
+          line: number | null
           method: string
           org_id: string
           pattern: string
@@ -363,6 +367,7 @@ export type Database = {
           analysis_id: string
           file_path: string
           id?: never
+          line?: number | null
           method: string
           org_id: string
           pattern: string
@@ -371,6 +376,7 @@ export type Database = {
           analysis_id?: string
           file_path?: string
           id?: never
+          line?: number | null
           method?: string
           org_id?: string
           pattern?: string
@@ -405,8 +411,10 @@ export type Database = {
           p_coverage: Json
           p_edges: Json
           p_files: Json
+          p_format_version: number
           p_message: string
           p_not_extracted: Json
+          p_routes: Json
           p_run_id: string
         }
         Returns: boolean
@@ -415,7 +423,7 @@ export type Database = {
     Enums: {
       analysis_stage: "fetch" | "select" | "parse" | "store"
       analysis_status: "running" | "complete" | "failed"
-      edge_kind: "import" | "re_export" | "dynamic_import"
+      edge_kind: "import" | "re_export" | "dynamic_import" | "require"
       insight_kind: "unimported" | "cycle" | "heavily_imported" | "oversized"
       role_source: "convention" | "model"
     }
@@ -547,7 +555,7 @@ export const Constants = {
     Enums: {
       analysis_stage: ["fetch", "select", "parse", "store"],
       analysis_status: ["running", "complete", "failed"],
-      edge_kind: ["import", "re_export", "dynamic_import"],
+      edge_kind: ["import", "re_export", "dynamic_import", "require"],
       insight_kind: ["unimported", "cycle", "heavily_imported", "oversized"],
       role_source: ["convention", "model"],
     },

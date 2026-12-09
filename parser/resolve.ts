@@ -4,6 +4,7 @@ import path from "node:path";
 import { ts } from "ts-morph";
 import type {
   ConfigReport,
+  EdgeKind,
   ExcludedReason,
   ExternalReason,
   NotEnteredReason,
@@ -118,11 +119,24 @@ export function createResolver(root: string, walk: Walk) {
     return outcome;
   };
 
-  const viaTypeScript = (specifier: string, fromAbs: string, config: ResolutionConfig) =>
-    ts.resolveModuleName(specifier, fromAbs, config.options, host, config.cache).resolvedModule
-      ?.resolvedFileName;
+  // A require() is looked up the way Node does it: the same resolver, but a
+  // package's "exports" are read under the "require" condition rather than
+  // "import", and only to code, never to a declaration file. Nothing else
+  // about resolution depends on the kind.
+  const viaTypeScript = (specifier: string, fromAbs: string, config: ResolutionConfig, kind: EdgeKind) => {
+    const { options, cache } = kind === "require" ? config.runtime : config;
+    return ts.resolveModuleName(
+      specifier,
+      fromAbs,
+      options,
+      host,
+      cache,
+      undefined,
+      kind === "require" ? ts.ModuleKind.CommonJS : undefined,
+    ).resolvedModule?.resolvedFileName;
+  };
 
-  const resolve = (fromRel: string, specifier: string | null): Outcome => {
+  const resolve = (fromRel: string, specifier: string | null, kind: EdgeKind): Outcome => {
     if (specifier === null) {
       return unresolved("non-literal", "the module specifier isn't a literal string");
     }
@@ -135,7 +149,7 @@ export function createResolver(root: string, walk: Walk) {
       const target = resolvePath(fromDirectory, specifier);
       if (!isInside(root, target)) return external(specifier, "outside-repository");
 
-      const resolvedFile = viaTypeScript(specifier, fromAbs, config);
+      const resolvedFile = viaTypeScript(specifier, fromAbs, config, kind);
       if (resolvedFile) return classifyResolvedFile(resolvedFile, specifier);
 
       // TypeScript only resolves code. A stylesheet, image or JSON file is
@@ -172,7 +186,7 @@ export function createResolver(root: string, walk: Walk) {
     }
 
     // Path aliases, baseUrl, package exports, #imports, and anything installed.
-    const resolvedFile = viaTypeScript(specifier, fromAbs, config);
+    const resolvedFile = viaTypeScript(specifier, fromAbs, config, kind);
     if (resolvedFile) return classifyResolvedFile(resolvedFile, specifier);
 
     const alias = matchPathAlias(specifier, config);

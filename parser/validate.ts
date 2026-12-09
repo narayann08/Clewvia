@@ -1,3 +1,4 @@
+import { FRAMEWORKS, RAIL, type Role } from "./adapters/taxonomy";
 import {
   EDGE_KINDS,
   EXCLUDED_REASONS,
@@ -13,6 +14,8 @@ import {
   type ImportSite,
   type ParsedFile,
   type ParseResult,
+  type Route,
+  type RouteGap,
 } from "./contract";
 import { dedupeEdges, fanCounts } from "./graph";
 import { folderOf } from "./paths";
@@ -30,14 +33,15 @@ export function readParseResult(json: string): ParseResult {
 
 /**
  * A parse result kept somewhere that stores only what can't be derived: the
- * adapter, the coverage, the files without their fan counts, and the edges.
+ * adapter, the coverage, the files without their fan counts, the edges and the
+ * routes.
  * Fan counts are counted again from the edges, the format version is the
  * current one, and the whole is held to the same contract and invariants as a
  * result the parser has just written.
  */
 export function assembleParseResult(value: unknown): ParseResult {
   const at = "$";
-  const o = object(value, at, ["adapter", "coverage", "files", "edges"]);
+  const o = object(value, at, ["adapter", "coverage", "files", "edges", "routes"]);
   const files = array(field(o, "files", at), `${at}.files`, keptFile);
   const edges = array(field(o, "edges", at), `${at}.edges`, edge);
   const fans = fanCounts(
@@ -46,13 +50,14 @@ export function assembleParseResult(value: unknown): ParseResult {
   );
   const result: ParseResult = {
     formatVersion: FORMAT_VERSION,
-    adapter: string(field(o, "adapter", at), `${at}.adapter`),
+    adapter: oneOf(field(o, "adapter", at), FRAMEWORKS, `${at}.adapter`),
     files: files.map((f) => ({
       ...f,
       fanIn: fans.get(f.path)?.fanIn ?? 0,
       fanOut: fans.get(f.path)?.fanOut ?? 0,
     })),
     edges,
+    routes: array(field(o, "routes", at), `${at}.routes`, route),
     coverage: coverage(field(o, "coverage", at), `${at}.coverage`),
   };
   checkInvariants(result);
@@ -60,13 +65,14 @@ export function assembleParseResult(value: unknown): ParseResult {
 }
 
 function keptFile(value: unknown, at: string): Omit<ParsedFile, "fanIn" | "fanOut"> {
-  const o = object(value, at, ["path", "folder", "lines", "hash", "entry"]);
+  const o = object(value, at, ["path", "folder", "lines", "hash", "entry", "role"]);
   return {
     path: string(field(o, "path", at), `${at}.path`),
     folder: string(field(o, "folder", at), `${at}.folder`),
     lines: count(field(o, "lines", at), `${at}.lines`),
     hash: string(field(o, "hash", at), `${at}.hash`),
     entry: boolean(field(o, "entry", at), `${at}.entry`),
+    role: role(field(o, "role", at), `${at}.role`),
   };
 }
 
@@ -128,6 +134,26 @@ export function checkInvariants(result: ParseResult): void {
   }
   if (coverage.excluded.length !== excluded) fail("excluded count doesn't match its list");
   if (coverage.unresolved.length !== unresolved) fail("unresolved count doesn't match its list");
+
+  // A role belongs to the framework whose conventions gave it.
+  const allowed = new Set<Role>(RAIL[result.adapter]);
+  for (const file of files) {
+    if (file.role !== null && !allowed.has(file.role)) fail(`${file.path} has role ${file.role}, which ${result.adapter} doesn't have`);
+  }
+
+  // Like an edge, a route is declared by a real file, and so is a gap.
+  const declared = new Set<string>();
+  for (const r of result.routes) {
+    if (!paths.has(r.file)) fail(`a route is declared in ${r.file}, which isn't a file`);
+    if (!/^[A-Z]+$/.test(r.method)) fail(`${r.file} declares a route with method ${r.method}`);
+    if (!r.pattern.startsWith("/")) fail(`${r.file} declares a route with pattern ${r.pattern}`);
+    const key = JSON.stringify([r.file, r.line, r.method, r.pattern]);
+    if (declared.has(key)) fail(`${r.file} declares ${r.method} ${r.pattern} twice on one line`);
+    declared.add(key);
+  }
+  for (const gap of coverage.routesNotExtracted) {
+    if (!paths.has(gap.file)) fail(`a route gap is in ${gap.file}, which isn't a file`);
+  }
 }
 
 class ContractError extends Error {
@@ -161,6 +187,22 @@ function boolean(value: unknown, at: string): boolean {
   return value;
 }
 
+/** A line number, from 1, or null where there's no line to point at. */
+function line(value: unknown, at: string): number | null {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new ContractError(at, "a line number from 1, or null");
+  }
+  return value;
+}
+
+// Every role is in some framework's rail.
+const ROLES: readonly Role[] = [...new Set(Object.values(RAIL).flat())];
+
+function role(value: unknown, at: string): Role | null {
+  return value === null ? null : oneOf(value, ROLES, at);
+}
+
 function count(value: unknown, at: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     throw new ContractError(at, "a whole number, zero or more");
@@ -180,21 +222,22 @@ function array<T>(value: unknown, at: string, item: (v: unknown, at: string) => 
 }
 
 function parseResult(value: unknown, at: string): ParseResult {
-  const o = object(value, at, ["formatVersion", "adapter", "files", "edges", "coverage"]);
+  const o = object(value, at, ["formatVersion", "adapter", "files", "edges", "routes", "coverage"]);
   if (field(o, "formatVersion", at) !== FORMAT_VERSION) {
     throw new ContractError(`${at}.formatVersion`, String(FORMAT_VERSION));
   }
   return {
     formatVersion: FORMAT_VERSION,
-    adapter: string(field(o, "adapter", at), `${at}.adapter`),
+    adapter: oneOf(field(o, "adapter", at), FRAMEWORKS, `${at}.adapter`),
     files: array(field(o, "files", at), `${at}.files`, parsedFile),
     edges: array(field(o, "edges", at), `${at}.edges`, edge),
+    routes: array(field(o, "routes", at), `${at}.routes`, route),
     coverage: coverage(field(o, "coverage", at), `${at}.coverage`),
   };
 }
 
 function parsedFile(value: unknown, at: string): ParsedFile {
-  const o = object(value, at, ["path", "folder", "lines", "hash", "fanIn", "fanOut", "entry"]);
+  const o = object(value, at, ["path", "folder", "lines", "hash", "fanIn", "fanOut", "entry", "role"]);
   return {
     path: string(field(o, "path", at), `${at}.path`),
     folder: string(field(o, "folder", at), `${at}.folder`),
@@ -203,6 +246,26 @@ function parsedFile(value: unknown, at: string): ParsedFile {
     fanIn: count(field(o, "fanIn", at), `${at}.fanIn`),
     fanOut: count(field(o, "fanOut", at), `${at}.fanOut`),
     entry: boolean(field(o, "entry", at), `${at}.entry`),
+    role: role(field(o, "role", at), `${at}.role`),
+  };
+}
+
+function route(value: unknown, at: string): Route {
+  const o = object(value, at, ["file", "line", "method", "pattern"]);
+  return {
+    file: string(field(o, "file", at), `${at}.file`),
+    line: line(field(o, "line", at), `${at}.line`),
+    method: string(field(o, "method", at), `${at}.method`),
+    pattern: string(field(o, "pattern", at), `${at}.pattern`),
+  };
+}
+
+function routeGap(value: unknown, at: string): RouteGap {
+  const o = object(value, at, ["file", "line", "detail"]);
+  return {
+    file: string(field(o, "file", at), `${at}.file`),
+    line: line(field(o, "line", at), `${at}.line`),
+    detail: string(field(o, "detail", at), `${at}.detail`),
   };
 }
 
@@ -247,6 +310,7 @@ function coverage(value: unknown, at: string): Coverage {
     "excluded",
     "unresolved",
     "configs",
+    "routesNotExtracted",
   ]);
 
   const filesAt = `${at}.files`;
@@ -285,6 +349,7 @@ function coverage(value: unknown, at: string): Coverage {
       import: byKind("import"),
       re_export: byKind("re_export"),
       dynamic_import: byKind("dynamic_import"),
+      require: byKind("require"),
     },
     external: array(field(o, "external", at), `${at}.external`, (v, a) => {
       const e = object(v, a, ["name", "reason", "count"]);
@@ -318,5 +383,6 @@ function coverage(value: unknown, at: string): Coverage {
         problems: array(field(c, "problems", a), `${a}.problems`, string),
       };
     }),
+    routesNotExtracted: array(field(o, "routesNotExtracted", at), `${at}.routesNotExtracted`, routeGap),
   };
 }

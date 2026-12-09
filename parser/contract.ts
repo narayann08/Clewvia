@@ -1,9 +1,11 @@
 // The shape the parser writes. Everything built after the parser reads this,
 // so changing it changes every consumer: bump FORMAT_VERSION with any change.
 
-export const FORMAT_VERSION = 2;
+import type { Framework, Role } from "./adapters/taxonomy";
 
-export const EDGE_KINDS = ["import", "re_export", "dynamic_import"] as const;
+export const FORMAT_VERSION = 5;
+
+export const EDGE_KINDS = ["import", "re_export", "dynamic_import", "require"] as const;
 export type EdgeKind = (typeof EDGE_KINDS)[number];
 
 export interface ParsedFile {
@@ -24,6 +26,34 @@ export interface ParsedFile {
    * a test. Nothing importing it says nothing about whether it's used.
    */
   entry: boolean;
+  /**
+   * What kind of file it is by its framework's or a tool's conventions. Null
+   * when no convention names it: unclassified, never guessed.
+   */
+  role: Role | null;
+}
+
+/**
+ * A route the code settles exactly: both the method and the full pattern come
+ * from the syntax and the framework's rules, with nothing inferred. A route
+ * missing either isn't one of these; it's a RouteGap.
+ */
+export interface Route {
+  /** The file that declares it. */
+  file: string;
+  /** The declaration's line, or null when where the file sits is the declaration. */
+  line: number | null;
+  /** Upper case, as declared: GET, POST, ALL. */
+  method: string;
+  /** From the root, leading slash, in the framework's own pattern syntax. */
+  pattern: string;
+}
+
+/** Something that declares a route whose method or full pattern the code doesn't settle. */
+export interface RouteGap {
+  file: string;
+  line: number | null;
+  detail: string;
 }
 
 /** One per source, target and kind. Both ends are always files in the list. */
@@ -95,6 +125,8 @@ export const UNRESOLVED_REASONS = [
   "workspace-package",
   "subpath-import",
   "unknown-specifier",
+  // A require() in a file that declares or assigns its own `require`.
+  "shadowed-require",
 ] as const;
 export type UnresolvedReason = (typeof UNRESOLVED_REASONS)[number];
 
@@ -129,13 +161,17 @@ export interface Coverage {
   excluded: ExcludedImport[];
   unresolved: UnresolvedImport[];
   configs: ConfigReport[];
+  /** Route declarations left out of the routes, and why. */
+  routesNotExtracted: RouteGap[];
 }
 
 export interface ParseResult {
   formatVersion: typeof FORMAT_VERSION;
   /** Whose framework conventions were applied. "none" for the fallback. */
-  adapter: string;
+  adapter: Framework;
   files: ParsedFile[];
   edges: Edge[];
+  /** Ordered by pattern, method, file, then line. Empty for an adapter that doesn't read routes. */
+  routes: Route[];
   coverage: Coverage;
 }

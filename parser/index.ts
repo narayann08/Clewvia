@@ -1,6 +1,6 @@
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { entryPoints, pickAdapter, type Adapter } from "./adapters";
+import { pickAdapter, readConventions, type Adapter } from "./adapters";
 import {
   FORMAT_VERSION,
   type Edge,
@@ -14,7 +14,7 @@ import {
 import { dedupeEdges, fanCounts } from "./graph";
 import { importsIn } from "./imports";
 import { compareStrings, toPosix } from "./paths";
-import { createResolver } from "./resolve";
+import { createResolver, type Outcome } from "./resolve";
 import { checkInvariants } from "./validate";
 import { walkRepository, type Walk } from "./walk";
 
@@ -58,6 +58,7 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
     import: empty(),
     re_export: empty(),
     dynamic_import: empty(),
+    require: empty(),
   };
   const rawEdges: Edge[] = [];
   const external = new Map<string, ExternalTarget>();
@@ -76,7 +77,13 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
         kind: entry.kind,
         specifier: entry.specifier ?? entry.text,
       };
-      const outcome = resolver.resolve(source.path, entry.specifier);
+      const outcome: Outcome = entry.shadowed
+        ? {
+            outcome: "unresolved",
+            reason: "shadowed-require",
+            detail: "the file declares or assigns its own `require`, so a call to it isn't provably Node's module loader",
+          }
+        : resolver.resolve(source.path, entry.specifier, entry.kind);
 
       switch (outcome.outcome) {
         case "resolved":
@@ -106,7 +113,9 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
   const edges = dedupeEdges(rawEdges);
   const paths = walk.sources.map((source) => source.path);
   const fans = fanCounts(paths, edges);
-  const entries = entryPoints(adapter, root, paths, walk.packageJsons);
+  // The adapter reads roles and routes from files' paths and text; the parser
+  // only carries what it says.
+  const conventions = readConventions(adapter, root, walk.sources, walk.skipped, walk.packageJsons);
 
   const result: ParseResult = {
     formatVersion: FORMAT_VERSION,
@@ -118,9 +127,11 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
       hash: source.hash,
       fanIn: fans.get(source.path)?.fanIn ?? 0,
       fanOut: fans.get(source.path)?.fanOut ?? 0,
-      entry: entries.has(source.path),
+      entry: conventions.entries.has(source.path),
+      role: conventions.roles.get(source.path) ?? null,
     })),
     edges,
+    routes: conventions.routes,
     coverage: {
       files: {
         found: walk.found,
@@ -136,6 +147,7 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
       excluded,
       unresolved,
       configs: resolver.configReports(),
+      routesNotExtracted: conventions.routesNotExtracted,
     },
   };
 
