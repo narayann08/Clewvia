@@ -3,6 +3,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { RAIL, ROLE_NAME } from "./adapters/taxonomy";
 import { EDGE_KINDS, type ParseResult } from "./contract";
 import { parseRepository } from "./index";
 import { readParseResult } from "./validate";
@@ -118,6 +119,27 @@ function print(result: ParseResult): void {
   for (const [reason, group] of groupBy(coverage.unresolved, (u) => u.reason)) {
     sub(`${reason} ${group.length}`, "");
     for (const u of group.slice(0, EXAMPLES)) example(`${u.from}:${u.line}  ${u.specifier}  — ${u.detail}`);
+    if (group.length > EXAMPLES) example(`… ${group.length - EXAMPLES} more`);
+  }
+
+  console.log();
+  const roles = groupBy(files, (file) => file.role ?? "");
+  const named = RAIL[result.adapter].filter((role) => roles.has(role));
+  line(
+    "roles",
+    [...named.map((role) => `${ROLE_NAME[role]} ${roles.get(role)?.length}`), `unclassified ${roles.get("")?.length ?? 0}`].join(
+      ", ",
+    ),
+  );
+
+  const at = (file: string, n: number | null) => (n === null ? file : `${file}:${n}`);
+  line("routes", String(result.routes.length));
+  for (const r of result.routes.slice(0, EXAMPLES * 4)) example(`${r.method.padEnd(8)}${r.pattern}  ${at(r.file, r.line)}`);
+  if (result.routes.length > EXAMPLES * 4) example(`… ${result.routes.length - EXAMPLES * 4} more`);
+  line("not extracted", String(coverage.routesNotExtracted.length));
+  for (const [detail, group] of groupBy(coverage.routesNotExtracted, (g) => g.detail)) {
+    sub(String(group.length), detail);
+    for (const g of group.slice(0, EXAMPLES)) example(at(g.file, g.line));
     if (group.length > EXAMPLES) example(`… ${group.length - EXAMPLES} more`);
   }
 

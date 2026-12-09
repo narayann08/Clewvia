@@ -11,10 +11,12 @@ import {
 } from "@xyflow/react";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { layoutView, type MapLayout } from "@/lib/map/layout";
+import type { Framework } from "@/parser/adapters/taxonomy";
 import { handleId, lightUp, MORE_ROW, type MapView, type Selection, type Tone } from "@/lib/map/view";
 import { LoopEdge, WireEdge, type LoopFlowEdge, type WireFlowEdge } from "./edges";
 import {
   FolderNodeView,
+  FrameworkContext,
   LinkedEndpointContext,
   MapActionsContext,
   PanelNodeView,
@@ -32,6 +34,7 @@ const MAX_ZOOM = 2;
 const FIT_PADDING = 24;
 
 export interface DependencyMapProps {
+  framework: Framework;
   view: MapView;
   selection: Selection;
   groupOf: ReadonlyMap<string, string>;
@@ -54,7 +57,7 @@ export function DependencyMap(props: DependencyMapProps) {
   );
 }
 
-function Canvas({ view, selection, groupOf, lens, matched, actions, linked }: DependencyMapProps) {
+function Canvas({ framework, view, selection, groupOf, lens, matched, actions, linked }: DependencyMapProps) {
   // The layout reads the view alone, so picking a lens or a selection only
   // changes how strongly things are drawn, never where.
   const layout = useMemo(() => layoutView(view), [view]);
@@ -137,27 +140,29 @@ function Canvas({ view, selection, groupOf, lens, matched, actions, linked }: De
   return (
     <div ref={wrapper} className="h-full min-w-0">
       <MapActionsContext value={actions}>
-        <LinkedEndpointContext value={linked}>
-          <ReactFlow
-            nodes={nodes}
-            edges={flowEdges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onInit={() => fit(layout.bounds, 1)}
-            onPaneClick={actions.deselect}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            nodesFocusable={false}
-            edgesFocusable={false}
-            elementsSelectable={false}
-            zoomOnDoubleClick={false}
-            deleteKeyCode={null}
-            selectionKeyCode={null}
-            multiSelectionKeyCode={null}
-            minZoom={MIN_ZOOM}
-            maxZoom={MAX_ZOOM}
-          />
-        </LinkedEndpointContext>
+        <FrameworkContext value={framework}>
+          <LinkedEndpointContext value={linked}>
+            <ReactFlow
+              nodes={nodes}
+              edges={flowEdges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onInit={() => fit(layout.bounds, 1)}
+              onPaneClick={actions.deselect}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              nodesFocusable={false}
+              edgesFocusable={false}
+              elementsSelectable={false}
+              zoomOnDoubleClick={false}
+              deleteKeyCode={null}
+              selectionKeyCode={null}
+              multiSelectionKeyCode={null}
+              minZoom={MIN_ZOOM}
+              maxZoom={MAX_ZOOM}
+            />
+          </LinkedEndpointContext>
+        </FrameworkContext>
       </MapActionsContext>
     </div>
   );

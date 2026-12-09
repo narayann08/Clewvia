@@ -1,5 +1,5 @@
 import { io } from "next/cache";
-import type { ParseResult } from "@/parser/contract";
+import { FORMAT_VERSION, type ParseResult } from "@/parser/contract";
 import { assembleParseResult } from "@/parser/validate";
 import { createDatabaseClient } from "./database";
 import { readNotExtracted, type NotExtracted } from "./pipeline/archive";
@@ -42,7 +42,7 @@ export async function readAnalysis(id: string) {
   const { data: analysis, error } = await db
     .from("analyses")
     .select(
-      "id, run_id, status, stage, message, error, commit_sha, started_at, finished_at, not_extracted, project:projects(owner, name)",
+      "id, run_id, status, stage, message, error, commit_sha, started_at, finished_at, format_version, not_extracted, project:projects(owner, name)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -50,9 +50,12 @@ export async function readAnalysis(id: string) {
   if (analysis === null) return null;
 
   let graph: { result: ParseResult; notExtracted: NotExtracted[] } | null = null;
-  if (analysis.status === "complete") {
-    // Null for an analysis completed before analyses were stored (the seeded
-    // demo rows), which has nothing to draw.
+  // A graph an older parser stored is missing what this one reads, such as
+  // roles and routes. Drawn anyway, it would show every file unclassified and
+  // no routes, which is wrong rather than missing, so it's treated as no graph
+  // and the run is offered again. That includes the seeded demo rows, which
+  // were never stored at all.
+  if (analysis.status === "complete" && analysis.format_version === FORMAT_VERSION) {
     const { data, error: graphError } = await db.rpc("analysis_graph", { p_analysis_id: id });
     if (graphError) throw new Error(`Reading the graph failed: ${graphError.message}`);
     // Checked against the parser's contract on the way out, the same check its

@@ -87,6 +87,7 @@ export async function restartAnalysis(analysisId: string): Promise<Run | null> {
       adapter: null,
       coverage: null,
       not_extracted: null,
+      format_version: null,
     })
     .eq("id", analysisId)
     .select("id, run_id, project:projects(owner, name)")

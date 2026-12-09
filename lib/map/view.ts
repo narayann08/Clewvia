@@ -155,6 +155,7 @@ export function buildView(
   open: ReadonlyMap<string, number>,
 ): MapView {
   const endpointOf = new Map<string, Endpoint>();
+  const roleOf = new Map(files.map((f) => [f.path, f.role]));
   const rowsOf = new Map<string, { all: readonly string[]; shown: string[]; page: number; pages: number }>();
 
   for (const group of folding.groups) {
@@ -213,7 +214,7 @@ export function buildView(
         row: fileRow(path),
         path,
         label: rowLabels.get(path) ?? path,
-        category: categoryOf(path),
+        category: categoryOf(roleOf.get(path) ?? null),
       })),
       hidden: rows.all.length - rows.shown.length,
       page: rows.page,

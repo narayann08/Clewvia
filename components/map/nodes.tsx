@@ -2,7 +2,8 @@
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, useContext } from "react";
-import { CATEGORY_SWATCH } from "@/lib/map/categories";
+import { swatchClass } from "@/lib/map/categories";
+import type { Framework } from "@/parser/adapters/taxonomy";
 import { folderStats, METRICS, moreLabel } from "@/lib/map/layout";
 import { FanCount } from "./fan-count";
 import {
@@ -29,6 +30,15 @@ export interface MapActions {
 }
 
 export const MapActionsContext = createContext<MapActions | null>(null);
+
+/** Whose conventions named the files, which decides each category's colour. */
+export const FrameworkContext = createContext<Framework | null>(null);
+
+function useFramework(): Framework {
+  const framework = useContext(FrameworkContext);
+  if (framework === null) throw new Error("Map nodes render inside FrameworkContext");
+  return framework;
+}
 
 /**
  * The endpoint showing whatever the pointer is on in the detail pane. Its own
@@ -181,6 +191,7 @@ function FileRowView({
   onSelect(): void;
 }) {
   const { hover } = useMapActions();
+  const framework = useFramework();
   const endpoint = { node: node.id, row: row.row };
   const linked = useLinked(endpoint);
   return (
@@ -198,7 +209,7 @@ function FileRowView({
           linked ? "bg-linked" : tone === "selected" ? "bg-accent/15" : "hover:bg-raised"
         }`}
       >
-        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[row.category]}`} />
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${swatchClass(framework, row.category)}`} />
         <span className="truncate font-mono">{row.label}</span>
       </button>
     </li>

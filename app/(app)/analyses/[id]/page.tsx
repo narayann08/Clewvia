@@ -26,6 +26,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
         adapter={graph.result.adapter}
         files={graph.result.files}
         edges={graph.result.edges}
+        routes={graph.result.routes}
         coverage={graph.result.coverage}
         notExtracted={graph.notExtracted}
       />
@@ -37,8 +38,8 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
       <div className="max-w-2xl px-3 py-3">
         <h1 className="font-mono text-sm font-semibold">{repository}</h1>
         <p className="mt-2 text-ink-muted">
-          This analysis completed before analyses were stored, so it has no map. Run it again to read the repository
-          now.
+          This analysis was stored before roles and routes were read, so it has no map this version can show. Run it
+          again to read the repository now.
         </p>
         <div className="mt-2">
           <RerunButton analysisId={analysis.id} />

@@ -20,6 +20,7 @@ const UNRESOLVED: Record<UnresolvedReason, string> = {
   "workspace-package": "a package from this repository's workspace",
   "subpath-import": "a subpath import (#…)",
   "unknown-specifier": "a form of path the parser doesn't recognise",
+  "shadowed-require": "a require() in a file that declares its own require",
 };
 
 const NOT_EXTRACTED: Record<NotExtractedReason, string> = {

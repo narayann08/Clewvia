@@ -8,12 +8,18 @@ export interface FoundImport {
   /** Source text of the specifier expression, for reporting a non-literal one. */
   text: string;
   line: number;
+  /**
+   * A require() in a file that declares its own `require`. The name no longer
+   * provably means Node's module loader, so the call isn't followed. Always
+   * false for any other kind.
+   */
+  shadowed: boolean;
 }
 
-// Three things become edges: a plain import, a re-export, and a dynamic
-// import of a literal string. Type-only imports count: the file really does
-// depend on the other one. require() is a later phase. Every node is visited,
-// not just top-level statements, so imports inside `declare module` count.
+// Four things become edges: a plain import, a re-export, a dynamic import and
+// a require() call. Type-only imports count: the file really does depend on
+// the other one. Every node is visited, not just top-level statements, so
+// imports inside `declare module` and a require() inside a function both count.
 //
 // This walks the compiler's own syntax tree, from the TypeScript that ts-morph
 // bundles, rather than ts-morph's wrapped nodes: wrapping every node made
@@ -25,6 +31,7 @@ export function importsIn(path: string, text: string): FoundImport[] {
     jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
   });
   const found: FoundImport[] = [];
+  let declaresRequire = false;
 
   const add = (kind: EdgeKind, specifier: ts.Node) => {
     // A template literal with no substitutions is as literal as a quoted string.
@@ -38,21 +45,73 @@ export function importsIn(path: string, text: string): FoundImport[] {
       specifier: literal,
       text: specifier.getText(file),
       line: file.getLineAndCharacterOfPosition(start).line + 1,
+      shadowed: false,
     });
   };
 
   // forEachChild visits in source order, so the list comes out in file order.
-  const visit = (node: ts.Node): void => {
+  // `ambient` is whether an enclosing `declare` makes everything below it a
+  // description of something that exists elsewhere, not a declaration here.
+  const visit = (node: ts.Node, ambient: boolean): void => {
     if (ts.isImportDeclaration(node)) {
       add("import", node.moduleSpecifier);
     } else if (ts.isExportDeclaration(node)) {
       // `export { a }` with no `from` re-exports nothing from another file.
       if (node.moduleSpecifier) add("re_export", node.moduleSpecifier);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      add("dynamic_import", node.arguments[0] ?? node);
+    } else if (ts.isCallExpression(node)) {
+      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+        add("dynamic_import", node.arguments[0] ?? node);
+      } else if (ts.isIdentifier(node.expression) && node.expression.text === "require" && node.arguments.length > 0) {
+        // Only a direct call to a bare `require`. require.resolve(), module.require()
+        // and TypeScript's `import x = require()` are other things, left alone.
+        add("require", node.arguments[0]);
+      }
+    } else if (!ambient && bindsRequire(node)) {
+      declaresRequire = true;
     }
-    ts.forEachChild(node, visit);
+    const inside = ambient || isDeclare(node);
+    ts.forEachChild(node, (child) => visit(child, inside));
   };
-  visit(file);
+  visit(file, false);
+
+  // Whether `require` is Node's is a fact about the whole file, so it's known
+  // only after the walk. Scope isn't tracked: one declaration anywhere in the
+  // file, even in a function, makes every require() in it unprovable. Absent
+  // beats approximate.
+  if (declaresRequire) {
+    for (const entry of found) if (entry.kind === "require") entry.shadowed = true;
+  }
   return found;
+}
+
+/**
+ * A `declare const require` in a file says what the global is. It doesn't
+ * make a new one. Parents aren't set on this tree, so the modifier is read
+ * from the node itself, which for `declare const` is the statement above the
+ * declaration.
+ */
+function isDeclare(node: ts.Node): boolean {
+  return ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword) ?? false);
+}
+
+/** Whether the node declares a value called `require`. */
+function bindsRequire(node: ts.Node): boolean {
+  if (
+    !(
+      ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isClassExpression(node) ||
+      ts.isImportClause(node) ||
+      ts.isImportSpecifier(node) ||
+      ts.isNamespaceImport(node) ||
+      ts.isImportEqualsDeclaration(node)
+    )
+  ) {
+    return false;
+  }
+  return node.name !== undefined && ts.isIdentifier(node.name) && node.name.text === "require";
 }

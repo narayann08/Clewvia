@@ -1,8 +1,9 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import type { Edge, ParsedFile } from "@/parser/contract";
-import { CATEGORY_SWATCH, categoryName, categoryOf, countCategories } from "@/lib/map/categories";
+import { EXTRACTS_ROUTES, FRAMEWORK_NAME, type Framework } from "@/parser/adapters/taxonomy";
+import type { Edge, ParsedFile, Route, RouteGap } from "@/parser/contract";
+import { categoryName, categoryOf, countCategories, swatchClass } from "@/lib/map/categories";
 import { neighbourIndex, summarise, type Neighbours } from "@/lib/map/details";
 import type { Folding } from "@/lib/map/fold";
 import { findInsights, INSIGHT_SENTENCE, OVERSIZED_LINES, type ImportCycle, type Insights } from "@/lib/map/insights";
@@ -50,9 +51,14 @@ interface PathLinks {
   hover(path: string | null): void;
 }
 
-const PathLinksContext = createContext<PathLinks | null>(null);
+interface PaneLinks extends PathLinks {
+  /** The swatch class for a file's category. */
+  swatch(path: string): string;
+}
 
-function usePathLinks(): PathLinks {
+const PathLinksContext = createContext<PaneLinks | null>(null);
+
+function usePathLinks(): PaneLinks {
   const links = useContext(PathLinksContext);
   if (links === null) throw new Error("Paths render inside the detail pane");
   return links;
@@ -61,9 +67,12 @@ function usePathLinks(): PathLinks {
 export interface DetailPaneProps extends PathLinks {
   /** owner/name. */
   repository: string;
-  adapter: string;
+  adapter: Framework;
   files: ParsedFile[];
   edges: Edge[];
+  /** In the parser's order: by pattern, then method. */
+  routes: Route[];
+  routesNotExtracted: RouteGap[];
   folding: Folding;
   selection: Selection;
 }
@@ -73,6 +82,8 @@ export function DetailPane({
   adapter,
   files,
   edges,
+  routes,
+  routesNotExtracted,
   folding,
   selection,
   hovered,
@@ -93,6 +104,14 @@ export function DetailPane({
   const insights = useMemo(() => findInsights(files, edges), [files, edges]);
   const neighbours = useMemo(() => neighbourIndex(files, edges), [files, edges]);
   const fileAt = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
+  const routesOf = useMemo(() => byFile(routes), [routes]);
+  const gapsOf = useMemo(() => byFile(routesNotExtracted), [routesNotExtracted]);
+  const roleOf = (path: string) => {
+    const file = fileAt.get(path);
+    if (file === undefined) throw new Error(`${path} isn't in the file list`);
+    return file.role;
+  };
+  const extractsRoutes = EXTRACTS_ROUTES[adapter];
 
   let body: ReactNode;
   if (selection === null) {
@@ -105,30 +124,36 @@ export function DetailPane({
             {repository.slice(repository.indexOf("/") + 1)}
           </h2>
           <p className="text-xs leading-5 text-ink-muted">
-            Framework <span className="text-ink">{adapter === "none" ? "none recognised" : adapter}</span>
+            Framework <span className="text-ink">{FRAMEWORK_NAME[adapter]}</span>
           </p>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-          {/* No adapter extracts routes yet, so no route is known, which
-              isn't the same as there being none. */}
           <div className="grid grid-cols-3 border-y border-line">
             <Tile label="Files" value={count.format(summary.files)} />
             {/* Links between files, so no "not followed" here: what wasn't
                 followed is counted in import statements, which the coverage
                 banner gives, and the two side by side read as a contradiction. */}
             <Tile label="Imports" value={count.format(summary.imports)} />
-            <Tile label="Routes" value="—" note="not extracted" />
+            {/* A dash where routes weren't looked for: no route known isn't
+                the same as there being none. */}
+            {extractsRoutes ? (
+              <Tile
+                label="Routes"
+                value={count.format(routes.length)}
+                note={routesNotExtracted.length > 0 ? `${count.format(routesNotExtracted.length)} not extracted` : undefined}
+              />
+            ) : (
+              <Tile label="Routes" value="—" note="not extracted" />
+            )}
           </div>
-          {/* The only files identified by convention so far are the ones a
-              framework or tool loads. */}
-          <Facts rows={[["Not identified by convention", count.format(summary.files - summary.entries)]]} />
+          <Facts rows={[["Unclassified", count.format(summary.unclassified)]]} />
           {adapter === "none" && (
             <p className="px-3 pb-2 text-[11px] leading-4 text-ink-muted">
-              No adapter recognised this repository&apos;s framework, so no routes were extracted, and only tool
-              conventions (config, tests, type declarations) identified files.
+              No adapter recognised this repository&apos;s framework, so only tool conventions (config, tests, type
+              declarations) identified files.
             </p>
           )}
-          <Section title="Most imported" total={summary.imported.length} unit="imported by">
+          <Section title="Most depended on" total={summary.imported.length} unit="imported by">
             <PathList
               paths={imported.map((f) => [f.path, f.fanIn])}
               way="in"
@@ -137,7 +162,7 @@ export function DetailPane({
               onMore={() => setAllImported(true)}
             />
           </Section>
-          <Section title="Nothing imports these" total={summary.unimported.length} unit="imports">
+          <Section title="Imported by nothing" total={summary.unimported.length} unit="imports">
             <Note>Where reading starts. The ones importing most reach furthest.</Note>
             <PathList
               paths={unimported.map((f) => [f.path, f.fanOut])}
@@ -170,7 +195,8 @@ export function DetailPane({
     const file = fileAt.get(selection.path);
     const n = neighbours.get(selection.path);
     if (file === undefined || n === undefined) throw new Error(`${selection.path} isn't in the file list`);
-    const kind = categoryOf(file.path);
+    const fileRoutes = routesOf.get(file.path) ?? [];
+    const fileGaps = gapsOf.get(file.path) ?? [];
     body = (
       <Selected
         heading={<FileHeading path={file.path} />}
@@ -181,10 +207,20 @@ export function DetailPane({
           <>
             <Facts
               rows={[
-                ["Kind", categoryName(kind)],
+                ["Kind", categoryName(categoryOf(file.role))],
                 ["Lines", count.format(file.lines)],
               ]}
             />
+            {(fileRoutes.length > 0 || fileGaps.length > 0) && (
+              <Section title="Routes" total={fileRoutes.length} unit="line">
+                <RouteList routes={fileRoutes} lines empty="None in the route table." />
+                {fileGaps.map((g, i) => (
+                  <Note key={i}>
+                    Not extracted{g.line === null ? "" : `, line ${g.line}`}: {g.detail}
+                  </Note>
+                ))}
+              </Section>
+            )}
             <WalkButtons walk={walk} onWalk={setWalk} />
             {walk !== null && <Walk start={file.path} direction={walk} neighbours={neighbours} />}
             <Section title="Imports" total={n.imports.length} way="out">
@@ -215,9 +251,9 @@ export function DetailPane({
             <Facts rows={[["Files", count.format(group.files.length)]]} />
             <Section title="Kinds of file">
               <ul className="text-xs">
-                {countCategories(group.files).map((c) => (
+                {countCategories(adapter, group.files.map(roleOf)).map((c) => (
                   <li key={c.id} className="flex h-5 items-center gap-2 px-3">
-                    <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[c.id]}`} />
+                    <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${swatchClass(adapter, c.id)}`} />
                     {c.name}
                     <span className="ml-auto text-ink-muted tabular-nums">{count.format(c.count)}</span>
                   </li>
@@ -232,7 +268,11 @@ export function DetailPane({
 
   return (
     <aside aria-label="Details" className="flex min-h-0 flex-col overflow-hidden border-l border-line bg-panel">
-      <PathLinksContext value={{ hovered, select, hover }}>{body}</PathLinksContext>
+      <PathLinksContext
+        value={{ hovered, select, hover, swatch: (path) => swatchClass(adapter, categoryOf(roleOf(path))) }}
+      >
+        {body}
+      </PathLinksContext>
     </aside>
   );
 }
@@ -325,7 +365,7 @@ function Walk({
 }
 
 /** The four insights, in a fixed order, each described by its one fixed sentence. */
-function InsightList({ insights, adapter }: { insights: Insights; adapter: string }) {
+function InsightList({ insights, adapter }: { insights: Insights; adapter: Framework }) {
   const { unimported, loadedByConvention, heavilyImported, cycles, oversized } = insights;
   return (
     <>
@@ -472,24 +512,29 @@ function PathList({
       {paths.map(([path, n]) => (
         <PathRow key={path} path={path} n={n} way={way} />
       ))}
-      {more > 0 && (
-        <li>
-          <button
-            type="button"
-            onClick={onMore}
-            // Lines up with the paths above, past where a swatch would be.
-            className="flex h-5 w-full items-center pr-3 pl-[26px] text-left text-ink-muted tabular-nums hover:bg-raised hover:text-ink"
-          >
-            {count.format(more)} more
-          </button>
-        </li>
-      )}
+      {/* Lines up with the paths above, past where a swatch would be. */}
+      {more > 0 && <MoreRow more={more} onMore={onMore} indent="pl-[26px]" />}
     </ul>
   );
 }
 
+/** The last row of a cut-off list: how many aren't listed, and a way to list them. */
+function MoreRow({ more, onMore, indent }: { more: number; onMore?(): void; indent: string }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onMore}
+        className={`flex h-5 w-full items-center pr-3 text-left text-ink-muted tabular-nums hover:bg-raised hover:text-ink ${indent}`}
+      >
+        {count.format(more)} more
+      </button>
+    </li>
+  );
+}
+
 function PathRow({ path, n, way }: { path: string; n?: number; way?: "in" | "out" }) {
-  const { hovered, select, hover } = usePathLinks();
+  const { hovered, select, hover, swatch } = usePathLinks();
   const slash = path.lastIndexOf("/");
   return (
     <li>
@@ -501,7 +546,7 @@ function PathRow({ path, n, way }: { path: string; n?: number; way?: "in" | "out
         onPointerLeave={() => hover(null)}
         className={`flex h-5 w-full items-center gap-2 px-3 text-left ${hovered(path) ? "bg-raised" : "hover:bg-raised"}`}
       >
-        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${CATEGORY_SWATCH[categoryOf(path)]}`} />
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${swatch(path)}`} />
         {/* The folder gives way before the file name does. */}
         <span className="flex min-w-0 font-mono">
           <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
@@ -523,7 +568,7 @@ function PathRow({ path, n, way }: { path: string; n?: number; way?: "in" | "out
 
 /** The selected file's own path. Clickable like any other: it brings the file's row back if its page was turned. */
 function FileHeading({ path }: { path: string }) {
-  const { hovered, select, hover } = usePathLinks();
+  const { hovered, select, hover, swatch } = usePathLinks();
   return (
     <button
       type="button"
@@ -534,8 +579,63 @@ function FileHeading({ path }: { path: string }) {
         hovered(path) ? "bg-raised" : "hover:bg-raised"
       }`}
     >
-      <span aria-hidden className={`mt-[5px] size-2 shrink-0 rounded-[2px] ${CATEGORY_SWATCH[categoryOf(path)]}`} />
+      <span aria-hidden className={`mt-[5px] size-2 shrink-0 rounded-[2px] ${swatch(path)}`} />
       <span className="font-mono text-xs leading-[18px] font-semibold break-all">{path}</span>
     </button>
   );
 }
+
+function byFile<T extends { file: string }>(items: readonly T[]): Map<string, T[]> {
+  const index = new Map<string, T[]>();
+  for (const item of items) index.set(item.file, [...(index.get(item.file) ?? []), item]);
+  return index;
+}
+
+/** One file's routes, the method then the full pattern. Each row is a link to the file declaring it. */
+function RouteList({
+  routes,
+  lines = false,
+  empty,
+}: {
+  routes: readonly Route[];
+  /** Show the line each is declared on, for routes all in one file. */
+  lines?: boolean;
+  empty: string;
+}) {
+  if (routes.length === 0) return <p className="px-3 pb-1.5 text-xs text-ink-muted">{empty}</p>;
+  return (
+    <ul className="text-xs">
+      {routes.map((r) => (
+        <RouteRow key={`${r.file}:${r.line}:${r.method}:${r.pattern}`} route={r} line={lines} />
+      ))}
+    </ul>
+  );
+}
+
+function RouteRow({ route, line }: { route: Route; line: boolean }) {
+  const { hovered, select, hover } = usePathLinks();
+  const at = route.line === null ? route.file : `${route.file}:${route.line}`;
+  return (
+    <li>
+      <button
+        type="button"
+        title={`${route.method} ${route.pattern}
+${at}`}
+        onClick={() => select(route.file)}
+        onPointerEnter={() => hover(route.file)}
+        onPointerLeave={() => hover(null)}
+        className={`flex h-5 w-full items-center gap-2 px-3 text-left font-mono ${
+          hovered(route.file) ? "bg-raised" : "hover:bg-raised"
+        }`}
+      >
+        {/* Wide enough for OPTIONS, so the patterns line up. */}
+        <span className="min-w-[7ch] shrink-0 text-ink-muted">{route.method}</span>
+        <span className="min-w-0 truncate">{route.pattern}</span>
+        {line && route.line !== null && (
+          <span className="ml-auto shrink-0 pl-2 text-ink-muted tabular-nums">{route.line}</span>
+        )}
+      </button>
+    </li>
+  );
+}
+

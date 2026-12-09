@@ -1,49 +1,106 @@
+import type { Route, RouteGap } from "../contract";
+import { compareStrings } from "../paths";
+import type { SourceText } from "../walk";
+import { express } from "./express";
+import { nestjs } from "./nestjs";
 import { nextjs } from "./nextjs";
-import { loadedByTool } from "./tooling";
+import { react } from "./react";
+import type { Framework, Role } from "./taxonomy";
+import { toolRole } from "./tooling";
 
 // Framework knowledge lives behind this interface, so the parser never asks
-// which framework it's looking at. An adapter only gets the methods a phase
-// has needed so far: being recognised, and naming the files its framework
-// loads without anything importing them.
+// which framework it's looking at. An adapter is recognised or not, and then
+// reads the repository's files for what its framework's conventions say.
 export interface Adapter {
   /** Written into the output, so anything reading it knows whose conventions applied. */
-  readonly name: string;
+  readonly name: Framework;
   /** Whether the repository at this absolute path uses the adapter's framework. */
   detects(root: string): boolean;
-  /**
-   * Which of these files the framework loads itself, because of where they
-   * sit or what they're called. Paths are relative to the root.
-   */
-  entries(root: string, paths: readonly string[]): Set<string>;
+  /** Every source file, with its text. An adapter parses only what it needs. */
+  read(root: string, sources: readonly SourceText[]): Conventions;
+}
+
+export interface Conventions {
+  /** Files the framework loads itself, because of where they sit or what they're called. */
+  entries: Set<string>;
+  /** Files a convention names. One with no role is left out, never given a guessed one. */
+  roles: Map<string, Role>;
+  routes: Route[];
+  routesNotExtracted: RouteGap[];
 }
 
 /** What's left when no framework is recognised: no framework conventions at all. */
 export const noFramework: Adapter = {
   name: "none",
   detects: () => true,
-  entries: () => new Set(),
+  read: () => ({ entries: new Set(), roles: new Map(), routes: [], routesNotExtracted: [] }),
 };
 
-/** Framework adapters, tried in order; the first that recognises the repository wins. */
-const adapters: readonly Adapter[] = [nextjs];
+/**
+ * Framework adapters, tried in this order; the first that recognises the
+ * repository wins. Next.js and NestJS before Express, since a Next.js custom
+ * server or a Nest app often lists express as well. Express before React: a
+ * repository listing both has a server, and a React-only one has no reason to
+ * list express. Next.js before React, since every Next.js app depends on React
+ * too.
+ */
+const adapters: readonly Adapter[] = [nextjs, nestjs, express, react];
 
 export function pickAdapter(root: string): Adapter {
   return adapters.find((adapter) => adapter.detects(root)) ?? noFramework;
 }
 
 /**
- * Files something loads by convention rather than by an import: the
- * framework's own, plus config, tests and type declarations, which tools load
- * whatever the framework.
+ * The adapter's conventions, plus the ones every repository has: config,
+ * tests and type declarations, which tools load whatever the framework. A
+ * tool's role outranks the framework's, so a controller's test is a test.
  */
-export function entryPoints(
+export function readConventions(
   adapter: Adapter,
   root: string,
-  paths: readonly string[],
+  sources: readonly SourceText[],
   packageJsons: readonly string[],
-): Set<string> {
-  const entries = adapter.entries(root, paths);
+): Conventions {
+  const { entries, roles, routes, routesNotExtracted } = adapter.read(root, sources);
   const packageRoots = new Set(packageJsons.map((p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".")));
-  for (const path of paths) if (loadedByTool(path, packageRoots)) entries.add(path);
-  return entries;
+  for (const { path } of sources) {
+    const role = toolRole(path, packageRoots);
+    if (role === null) continue;
+    entries.add(path);
+    roles.set(path, role);
+  }
+
+  // A route a test declares belongs to the application the test builds, not
+  // this one.
+  const kept: Route[] = [];
+  const seen = new Set<string>();
+  for (const route of routes) {
+    if (roles.get(route.file) === "test") {
+      routesNotExtracted.push({ file: route.file, line: route.line, detail: "declared in a test" });
+      continue;
+    }
+    const key = JSON.stringify([route.file, route.line, route.method, route.pattern]);
+    if (!seen.has(key)) kept.push(route);
+    seen.add(key);
+  }
+
+  // One declaration with two paths, in a test, is two routes but one gap.
+  const gapSeen = new Set<string>();
+  const gaps = routesNotExtracted.filter((gap) => {
+    const key = JSON.stringify([gap.file, gap.line, gap.detail]);
+    if (gapSeen.has(key)) return false;
+    gapSeen.add(key);
+    return true;
+  });
+
+  const byLine = (a: number | null, b: number | null) => (a ?? 0) - (b ?? 0);
+  kept.sort(
+    (a, b) =>
+      compareStrings(a.pattern, b.pattern) ||
+      compareStrings(a.method, b.method) ||
+      compareStrings(a.file, b.file) ||
+      byLine(a.line, b.line),
+  );
+  gaps.sort((a, b) => compareStrings(a.file, b.file) || byLine(a.line, b.line) || compareStrings(a.detail, b.detail));
+  return { entries, roles, routes: kept, routesNotExtracted: gaps };
 }
