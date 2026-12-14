@@ -118,7 +118,9 @@ run(async () => {
   console.log(`${items.length} files, each explained by ${model} under both prompts, then judged by ${JUDGE}.`);
   for (const item of items) {
     for (const version of VERSIONS) {
-      const { body, cached } = await answer(item, version, model);
+      const { body, cached, notStored } = await answer(item, version, model);
+      // The experiment would have to ask again, and could reach the daily limit half way.
+      if (notStored !== null) throw new Error(`The answer about ${item.question.subject} couldn't be kept: ${notStored}`);
       const { score } = await judge(item.question.subject, item.shown, body);
       console.log(`  ${version.padEnd(8)} ${item.question.subject}: ${percent(score)}${cached ? " (already written)" : ""}`);
     }
@@ -156,8 +158,13 @@ run(async () => {
         ],
       },
     );
-    if (judged.size !== items.length) {
-      throw new Error(`The ${version} experiment scored ${judged.size} of ${items.length} files, so the two can't be compared.`);
+    // LangSmith's runner logs a score it couldn't record and carries on, so
+    // what it did record is counted.
+    for (const key of [JUDGED_KEY, PATHS_KEY]) {
+      const recorded = results.results.filter((r) => r.evaluationResults.results.some((e) => e.key === key)).length;
+      if (recorded !== items.length) {
+        throw new Error(`The ${version} experiment has ${key} for ${recorded} of ${items.length} files, so the two can't be compared.`);
+      }
     }
     scores.set(version, judged);
     invented.set(version, failed);

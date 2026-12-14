@@ -11,7 +11,8 @@ import type { ExplanationCache, LabelCache } from "@/lib/ai/cache";
 const DIRECTORY = path.resolve("temp", "evals");
 
 function fileOf(key: string, model: string): string {
-  return path.join(DIRECTORY, `${model}-${key}.txt`);
+  // A name can hold a slash, models/gemini-3.5-flash, and that would be a folder.
+  return path.join(DIRECTORY, `${encodeURIComponent(model)}-${key}.txt`);
 }
 
 export const explanations: ExplanationCache = {

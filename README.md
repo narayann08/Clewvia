@@ -53,6 +53,7 @@ pnpm eval:prompts    # the current explanation prompt against the retired one
   new explanation as it's written, as `no_invented_paths` on its trace.
 - `eval:prompts` compares with a model as the judge, so its score is an opinion.
   It asks the app's model 18 questions, and the free tier allows 20 a day.
+  A full run leaves Explain almost nothing until the limit resets.
   `--model <name>` uses another.
 - The evals' own calls are traced to the `clewvia-evals` project. Their answers
   are kept in `temp/evals`; delete it to ask again.

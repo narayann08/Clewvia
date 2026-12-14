@@ -24,6 +24,14 @@ const FILE =
 const NOT_A_FILE =
   /^(?:(?:next|nextauth|node|react|vue|nuxt|express|nest|three|d3|chart|passport|discord|moment|day|alpine|ember|backbone)\.js|(?:res|response|req|request|reply|ctx|context|c|express|bodyParser|NextResponse)\.(?:json|html|txt))$/i;
 
+/**
+ * An asterisk that's part of a glob, src/*.ts or src/**\/a.ts, rather than
+ * emphasis around a path. Formatting takes asterisks out, and would leave a
+ * path nobody wrote, so these are swapped for a mark it keeps.
+ */
+const GLOB = /(?<=[\w/.\-\])])\*(?=\w|\.\w|\/)|(?<=\/)\*\*(?=\/)/g;
+const GLOB_MARK = "\uE000";
+
 /** Kinds of content, which have a path's shape: application/json. */
 const MEDIA_TYPE = /^(?:application|text|image|audio|video|multipart|font)\/[\w.+-]+$/;
 
@@ -39,7 +47,7 @@ export function checkPaths(body: string, shown: string): PathCheck {
 
   const paths = new Set<string>();
   const none = { files: new Set<string>(), folders: new Set<string>() };
-  for (const block of formatExplanation(body, none)) {
+  for (const block of formatExplanation(body.replace(GLOB, GLOB_MARK), none)) {
     for (const inline of block.kind === "paragraph" ? block.content : block.items.flat()) {
       for (const path of pathsIn(inline.text, inline.kind === "code", shown, firstSegments)) paths.add(path);
     }
@@ -97,7 +105,7 @@ function wraps(text: string, open: string, close: string): boolean {
 
 function isPath(token: string, firstSegments: ReadonlySet<string>, isCode: boolean): boolean {
   // A URL, a glob, a template or a call isn't naming one file.
-  if (/\/\/|^\w+:|[*<>{}$\\]|\(\)/.test(token)) return false;
+  if (token.includes(GLOB_MARK) || /\/\/|^\w+:|[*<>{}$\\]|\(\)/.test(token)) return false;
   if (FILE.test(token)) return !NOT_A_FILE.test(token);
   if (/^\.{1,2}\/./.test(token)) return true;
   // No extension: a folder, or an import as it's written. A leading slash is a
@@ -134,8 +142,9 @@ function occurs(path: string, shown: string): boolean {
     const before = shown[at - 1] ?? " ";
     const after = shown.slice(at + plain.length, at + plain.length + 2);
     // After it, a dot ends a sentence unless a letter follows, and a slash
-    // means this is the folder of something that was shown.
-    if (!/[\w./@-]/.test(before) && !/^(?:[\w-]|\.\w)/.test(after)) return true;
+    // means this is the folder of something that was shown. A plus or a dollar
+    // is part of a name: +page.ts, $id.tsx.
+    if (!/[\w./@+$-]/.test(before) && !/^(?:[\w+$-]|\.\w)/.test(after)) return true;
   }
   return false;
 }

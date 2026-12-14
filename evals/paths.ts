@@ -21,8 +21,9 @@ interface Answered {
 /**
  * Fresh explanations from the app's own traces, newest first. One served from
  * the cache has no message in its trace, and repeats an answer already here.
+ * Incomplete are the runs whose trace can't be checked.
  */
-async function recent(client: Client, projectId: string, days: number): Promise<{ answered: Answered[]; cached: number }> {
+async function recent(client: Client, projectId: string, days: number): Promise<{ answered: Answered[]; cached: number; incomplete: string[] }> {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   const query = { project_ids: [projectId], min_start_time: since, has_error: false, page_size: 100 };
 
@@ -33,6 +34,7 @@ async function recent(client: Client, projectId: string, days: number): Promise<
   }
 
   const answered: Answered[] = [];
+  const incomplete: string[] = [];
   let cached = 0;
   const filter = `in(name, ${JSON.stringify(NAMES)})`;
   for await (const r of client.runs.query({ ...query, filter, selects: ["ID", "INPUTS", "OUTPUTS", "START_TIME"] })) {
@@ -44,12 +46,13 @@ async function recent(client: Client, projectId: string, days: number): Promise<
     const subject = field(r.inputs, "subject");
     const shown = r.id === undefined ? undefined : shownIn.get(r.id);
     if (r.id === undefined || typeof body !== "string" || typeof subject !== "string" || shown === undefined) {
-      throw new Error(`Run ${r.id ?? "(no id)"} succeeded, but its trace lacks the answer or what the model was shown.`);
+      incomplete.push(`${typeof subject === "string" ? subject : "(no subject)"}, run ${r.id ?? "(no id)"}: its trace lacks the answer or what the model was shown`);
+      continue;
     }
     answered.push({ runId: r.id, subject, at: r.start_time ?? "", body, shown });
   }
   answered.sort((a, b) => b.at.localeCompare(a.at));
-  return { answered, cached };
+  return { answered, cached, incomplete };
 }
 
 function field(value: unknown, key: string): unknown {
@@ -73,9 +76,10 @@ run(async () => {
 
   const client = new Client();
   const project = await client.readProject({ projectName: TRAFFIC_PROJECT });
-  const { answered, cached } = await recent(client, project.id, days);
+  const { answered, cached, incomplete } = await recent(client, project.id, days);
   const latest = answered[0];
   if (latest === undefined) {
+    if (incomplete.length > 0) throw new Error(`Nothing could be checked:\n  ${incomplete.join("\n  ")}`);
     throw new Error(`No fresh explanations in the LangSmith project "${TRAFFIC_PROJECT}" in ${days} days. Explain something in the app first.`);
   }
 
@@ -86,6 +90,7 @@ run(async () => {
 
   console.log(`${answered.length} explanations the model wrote in the last ${days} days, from "${TRAFFIC_PROJECT}".`);
   console.log(`${cached} more were served from the cache, so they repeat one already checked.\n`);
+  const problems = [...incomplete];
   let clean = 0;
   for (const one of answered) {
     const check = checkPaths(one.body, one.shown);
@@ -94,9 +99,15 @@ run(async () => {
     if (check.invented.length > 0) {
       console.log(`      search what it was shown: ${await client.getRunUrl({ runId: one.runId })}`);
     }
-    await recordPaths(client, { runId: one.runId, sessionId: project.id }, check);
+    try {
+      await recordPaths(client, { runId: one.runId, sessionId: project.id }, check);
+    } catch (error) {
+      problems.push(`${one.subject}, run ${one.runId}: checked, but its score wasn't recorded: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   console.log(`\n${clean} of ${answered.length} name no invented path: ${((clean / answered.length) * 100).toFixed(0)}%`);
+  // One bad run doesn't hide the others, but it isn't passed over either.
+  if (problems.length > 0) throw new Error(`${problems.length} not checked or not recorded:\n  ${problems.join("\n  ")}`);
   console.log("Each score is on its run in LangSmith, as no_invented_paths.");
 });
 
