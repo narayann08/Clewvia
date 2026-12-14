@@ -16,6 +16,7 @@ import {
   type Hover,
   type Selection,
 } from "@/lib/map/view";
+import type { Labelling } from "@/lib/labels";
 import type { NotExtracted } from "@/lib/pipeline/archive";
 import { CoverageBanner } from "./coverage-banner";
 import { DependencyMap } from "./dependency-map";
@@ -28,6 +29,9 @@ import { RouteTable } from "./route-table";
 type Centre = "map" | "routes";
 
 export interface ExplorerProps {
+  analysisId: string;
+  /** The commit the map was read from. */
+  commit: string;
   /** owner/name. */
   repository: string;
   /** Whose conventions named the files and read the routes; "none" when no framework was recognised. */
@@ -38,12 +42,31 @@ export interface ExplorerProps {
   coverage: Coverage;
   /** Entries of the repository's archive that never reached the parser. */
   notExtracted: NotExtracted[];
+  /** Files whose role is the model's label rather than a convention's. */
+  labelled: string[];
+  /** Null for a map stored before files were labelled. */
+  labelling: Labelling | null;
+  /** Whether model calls are being traced. */
+  tracing: boolean;
 }
 
 // The rail, the map and the detail pane, which share a selection, a pointer
 // and a lens, so one component holds all three. Renders the shell's three
 // cells.
-export function Explorer({ repository, adapter, files, edges, routes, coverage, notExtracted }: ExplorerProps) {
+export function Explorer({
+  analysisId,
+  commit,
+  repository,
+  adapter,
+  files,
+  edges,
+  routes,
+  coverage,
+  notExtracted,
+  labelled,
+  labelling,
+  tracing,
+}: ExplorerProps) {
   const gaps = useMemo(() => findGaps(coverage, notExtracted), [coverage, notExtracted]);
   const folding = useMemo(() => foldFolders(files), [files]);
   const fans = useMemo(() => groupFans(folding, edges), [folding, edges]);
@@ -178,6 +201,11 @@ export function Explorer({ repository, adapter, files, edges, routes, coverage, 
         </div>
       </div>
       <DetailPane
+        analysisId={analysisId}
+        commit={commit}
+        labelled={labelled}
+        labelling={labelling}
+        tracing={tracing}
         repository={repository}
         adapter={adapter}
         files={files}
@@ -188,6 +216,7 @@ export function Explorer({ repository, adapter, files, edges, routes, coverage, 
         selection={selection}
         hovered={(path) => hovers(hover, path, view, groupOf)}
         select={actions.selectFile}
+        openFolder={actions.open}
         hover={(path) => setHover(path === null ? null : { kind: "file", path })}
       />
     </>

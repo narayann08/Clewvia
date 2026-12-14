@@ -15,6 +15,7 @@ const REQUIRED = [
   "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "SUPABASE_SECRET_KEY",
+  "GEMINI_API_KEY",
 ] as const;
 
 type EnvName = (typeof REQUIRED)[number];
@@ -38,4 +39,5 @@ export const env = {
   // Server only: it bypasses row-level security. Nothing in the browser can
   // read it, because it has no NEXT_PUBLIC_ prefix.
   supabaseSecretKey: read("SUPABASE_SECRET_KEY"),
+  geminiApiKey: read("GEMINI_API_KEY"),
 };

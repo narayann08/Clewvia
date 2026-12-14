@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isAnalysisId, readProgressNow } from "@/lib/analyses";
+import { describeFailure } from "@/lib/ai/failure";
+import { ExplainError, explainSubject, type Explained, type Subject } from "@/lib/explanations";
 import { parseRepositoryAddress } from "@/lib/pipeline/github";
 import { runAnalysis } from "@/lib/pipeline/run";
 import type { Progress } from "@/lib/progress";
@@ -39,6 +41,31 @@ export async function rerunAnalysis(_previous: string | null, form: FormData): P
   if (run === null) return "This analysis isn't one this organization can see.";
   after(() => runAnalysis(run));
   redirect(`/analyses/${run.analysisId}`);
+}
+
+export type ExplainResult = { explained: Explained } | { error: string };
+
+/**
+ * Explains a file or a folder on the map. A failure comes back rather than
+ * being thrown, because a production build replaces a thrown one's message.
+ */
+export async function explainOnMap(analysisId: string, commit: string, subject: Subject): Promise<ExplainResult> {
+  // Types don't hold across the network.
+  if (
+    !isAnalysisId(analysisId) ||
+    typeof commit !== "string" ||
+    typeof subject?.path !== "string" ||
+    (subject.kind !== "file" && subject.kind !== "folder")
+  ) {
+    return { error: "That isn't something on a map." };
+  }
+  try {
+    return { explained: await explainSubject(analysisId, commit, subject) };
+  } catch (error) {
+    if (error instanceof ExplainError) return { error: error.message };
+    console.error(`Explaining ${subject.path} failed:`, error);
+    return { error: `Explaining this failed: ${describeFailure(error)}` };
+  }
 }
 
 /**

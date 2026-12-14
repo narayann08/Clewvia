@@ -28,6 +28,7 @@ export type Database = {
           finished_at: string | null
           format_version: number | null
           id: string
+          labelling: Json | null
           message: string | null
           not_extracted: Json | null
           org_id: string
@@ -47,6 +48,7 @@ export type Database = {
           finished_at?: string | null
           format_version?: number | null
           id?: string
+          labelling?: Json | null
           message?: string | null
           not_extracted?: Json | null
           org_id: string
@@ -65,6 +67,7 @@ export type Database = {
           finished_at?: string | null
           format_version?: number | null
           id?: string
+          labelling?: Json | null
           message?: string | null
           not_extracted?: Json | null
           org_id?: string
@@ -352,6 +355,39 @@ export type Database = {
           },
         ]
       }
+      role_labels: {
+        Row: {
+          content_hash: string
+          created_at: string
+          model: string
+          org_id: string
+          role: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash: string
+          created_at?: string
+          model: string
+          org_id: string
+          role?: string | null
+        }
+        Update: {
+          content_hash?: string
+          created_at?: string
+          model?: string
+          org_id?: string
+          role?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_labels_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       routes: {
         Row: {
           analysis_id: string
@@ -412,6 +448,8 @@ export type Database = {
           p_edges: Json
           p_files: Json
           p_format_version: number
+          p_labelling: Json
+          p_labels: Json
           p_message: string
           p_not_extracted: Json
           p_routes: Json

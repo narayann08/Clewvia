@@ -44,7 +44,7 @@ export async function openAnalysis({ owner, name }: RepositoryName): Promise<{ i
   if (analysisError) throw new Error(`Creating the analysis failed: ${analysisError.message}`);
   const [analysis] = created;
   if (analysis !== undefined) {
-    return { id: analysis.id, run: { analysisId: analysis.id, runId: analysis.run_id, owner, name } };
+    return { id: analysis.id, run: { analysisId: analysis.id, runId: analysis.run_id, orgId, owner, name } };
   }
 
   const raced = await findAnalysis(db, owner, name);
@@ -88,11 +88,18 @@ export async function restartAnalysis(analysisId: string): Promise<Run | null> {
       coverage: null,
       not_extracted: null,
       format_version: null,
+      labelling: null,
     })
     .eq("id", analysisId)
-    .select("id, run_id, project:projects(owner, name)")
+    .select("id, run_id, org_id, project:projects(owner, name)")
     .maybeSingle();
   if (error) throw new Error(`Starting the analysis again failed: ${error.message}`);
   if (data === null) return null;
-  return { analysisId: data.id, runId: data.run_id, owner: data.project.owner, name: data.project.name };
+  return {
+    analysisId: data.id,
+    runId: data.run_id,
+    orgId: data.org_id,
+    owner: data.project.owner,
+    name: data.project.name,
+  };
 }

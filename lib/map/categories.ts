@@ -1,8 +1,9 @@
-import { PRIMARY, RAIL, ROLE_NAME, type Framework, type Role } from "@/parser/adapters/taxonomy";
+import { MODEL_ROLES, PRIMARY, RAIL, ROLE_NAME, type Framework, type Role } from "@/parser/adapters/taxonomy";
 
 // What sort of file something is, for the rail and the swatches on the map:
-// the role a convention gave it, or none. The names and their order come from
-// the taxonomy, which is plain data, so none of the parser reaches the browser.
+// the role a convention gave it, failing that the model's label, or none. The
+// names and their order come from the taxonomy, which is plain data, so none
+// of the parser reaches the browser.
 
 export type CategoryId = Role | "unclassified";
 
@@ -39,6 +40,9 @@ export function swatchClass(framework: Framework, id: CategoryId): string {
  * have it, then the unclassified ones. Empty categories are dropped unless
  * `keepEmpty`: the rail lists every one at 0, so each keeps its place from one
  * repository of a framework to the next.
+ *
+ * A label the framework has no category for, such as a service in a React
+ * repository, is listed after the framework's own, and only when a file has it.
  */
 export function countCategories(
   framework: Framework,
@@ -50,7 +54,9 @@ export function countCategories(
     const id = categoryOf(role);
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
-  const order: readonly CategoryId[] = [...RAIL[framework], "unclassified"];
+  const rail: readonly CategoryId[] = RAIL[framework];
+  const labelled = MODEL_ROLES.filter((role) => !rail.includes(role) && counts.has(role));
+  const order: readonly CategoryId[] = [...rail, ...labelled, "unclassified"];
   for (const id of counts.keys()) {
     // The parser's own check rules this out; drawn anyway, the file would
     // silently drop out of every count.

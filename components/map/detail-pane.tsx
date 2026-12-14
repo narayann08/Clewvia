@@ -5,15 +5,19 @@ import { EXTRACTS_ROUTES, FRAMEWORK_NAME, type Framework } from "@/parser/adapte
 import type { Edge, ParsedFile, Route, RouteGap } from "@/parser/contract";
 import { categoryName, categoryOf, countCategories, swatchClass } from "@/lib/map/categories";
 import { neighbourIndex, summarise, type Neighbours } from "@/lib/map/details";
+import type { Subject } from "@/lib/explanations";
 import type { Folding } from "@/lib/map/fold";
 import { findInsights, INSIGHT_SENTENCE, OVERSIZED_LINES, type ImportCycle, type Insights } from "@/lib/map/insights";
 import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
 import type { Selection } from "@/lib/map/view";
+import type { Labelling } from "@/lib/labels";
+import { Explanation, useExplanations } from "./explanation";
 import { FanCount } from "./fan-count";
 
 // The right-hand column. With nothing selected it summarises the repository,
 // which is the pane's resting state; with something selected it describes
-// that. Everything shown is already in the browser.
+// that. Everything under Structure is already in the browser; an explanation
+// is fetched when it's asked for.
 
 const TABS = [
   { id: "structure", name: "Structure" },
@@ -65,6 +69,13 @@ function usePathLinks(): PaneLinks {
 }
 
 export interface DetailPaneProps extends PathLinks {
+  analysisId: string;
+  commit: string;
+  labelled: string[];
+  labelling: Labelling | null;
+  tracing: boolean;
+  /** Opens a folder on the map and selects it. */
+  openFolder(folder: string): void;
   /** owner/name. */
   repository: string;
   adapter: Framework;
@@ -78,6 +89,12 @@ export interface DetailPaneProps extends PathLinks {
 }
 
 export function DetailPane({
+  analysisId,
+  commit,
+  labelled,
+  labelling,
+  tracing,
+  openFolder,
   repository,
   adapter,
   files,
@@ -100,7 +117,11 @@ export function DetailPane({
   const [walk, setWalk] = useState<Direction | null>(null);
   const [insightsOpen, setInsightsOpen] = useState(false);
 
+  const explanations = useExplanations(analysisId, commit);
+
   const summary = useMemo(() => summarise(files), [files]);
+  const byModel = useMemo(() => new Set(labelled), [labelled]);
+  const folders = useMemo(() => new Set(folding.groups.map((g) => g.folder)), [folding]);
   const insights = useMemo(() => findInsights(files, edges), [files, edges]);
   const neighbours = useMemo(() => neighbourIndex(files, edges), [files, edges]);
   const fileAt = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
@@ -112,6 +133,17 @@ export function DetailPane({
     return file.role;
   };
   const extractsRoutes = EXTRACTS_ROUTES[adapter];
+  const explanation = (subject: Subject) => (
+    <Explanation
+      subject={subject}
+      held={explanations.held(subject)}
+      ask={() => explanations.ask(subject)}
+      analysisId={analysisId}
+      places={{ files: fileAt, folders }}
+      links={{ hovered, select, hover, openFolder }}
+      tracing={tracing}
+    />
+  );
 
   let body: ReactNode;
   if (selection === null) {
@@ -150,9 +182,10 @@ export function DetailPane({
           {adapter === "none" && (
             <p className="px-3 pb-2 text-[11px] leading-4 text-ink-muted">
               No adapter recognised this repository&apos;s framework, so only tool conventions (config, tests, type
-              declarations) identified files.
+              declarations) identified files by name.
             </p>
           )}
+          <LabellingNote labelling={labelling} />
           <Section title="Most depended on" total={summary.imported.length} unit="imported by">
             <PathList
               paths={imported.map((f) => [f.path, f.fanIn])}
@@ -202,12 +235,12 @@ export function DetailPane({
         heading={<FileHeading path={file.path} />}
         tab={tab}
         onTab={setTab}
-        what="file"
+        explanation={explanation({ kind: "file", path: file.path })}
         structure={
           <>
             <Facts
               rows={[
-                ["Kind", categoryName(categoryOf(file.role))],
+                ["Kind", categoryName(categoryOf(file.role)) + (byModel.has(file.path) ? ", labelled by AI" : "")],
                 ["Lines", count.format(file.lines)],
               ]}
             />
@@ -245,7 +278,7 @@ export function DetailPane({
         }
         tab={tab}
         onTab={setTab}
-        what="folder"
+        explanation={explanation({ kind: "folder", path: group.folder })}
         structure={
           <>
             <Facts rows={[["Files", count.format(group.files.length)]]} />
@@ -282,13 +315,13 @@ function Selected({
   heading,
   tab,
   onTab,
-  what,
+  explanation,
   structure,
 }: {
   heading: ReactNode;
   tab: Tab;
   onTab(tab: Tab): void;
-  what: "file" | "folder";
+  explanation: ReactNode;
   structure: ReactNode;
 }) {
   return (
@@ -311,14 +344,33 @@ function Selected({
         ))}
       </div>
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {tab === "structure" ? (
-          structure
-        ) : (
-          // Nothing fills this until there's a model call to fill it with.
-          <p className="px-3 py-2 text-xs text-ink-muted">No explanation for this {what}.</p>
-        )}
+        {tab === "structure" ? structure : explanation}
       </div>
     </>
+  );
+}
+
+/** What the model did about the files no convention names, and what it didn't. */
+function LabellingNote({ labelling }: { labelling: Labelling | null }) {
+  if (labelling === null) {
+    return <Note>This map was stored before AI labelled the files no convention names. Run it again to label them.</Note>;
+  }
+  const { asked, labelled, declined, failure } = labelling;
+  if (asked === 0) return null;
+  const unanswered = asked - labelled - declined;
+  return (
+    <div className="pb-1">
+      <Note>
+        No convention names {count.format(asked)} of these files. AI labelled {count.format(labelled)} of them
+        {declined > 0 && `, and said none of its labels fits ${count.format(declined)}`}.
+      </Note>
+      {unanswered > 0 && (
+        <Note>
+          {count.format(unanswered)} got no answer{failure === null ? "" : `: ${failure}`}. Run it again to ask about
+          those.
+        </Note>
+      )}
+    </div>
   );
 }
 
