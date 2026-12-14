@@ -7,7 +7,7 @@ import { compareStrings } from "./fold";
 
 export interface RepositorySummary {
   files: number;
-  /** Files no convention gave a role. */
+  /** Files with no role, from a convention or the model. */
   unclassified: number;
   /** Distinct file-to-file imports: the parser's lines before folding merges any. */
   imports: number;

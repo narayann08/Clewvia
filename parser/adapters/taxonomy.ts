@@ -46,9 +46,28 @@ export const ROLE_NAME = {
   config: "Config files",
   test: "Tests",
   declaration: "Type declarations",
+  // No convention names these. Only the model says it, so it's in no rail below.
+  util: "Utilities",
 } as const;
 
 export type Role = keyof typeof ROLE_NAME;
+
+/**
+ * The only labels a model may give a file no convention named. None of them
+ * is routable: pages, routes and controllers decide the route table and what
+ * counts as an entry point, and only a convention may say those. The database
+ * holds the same list (private.is_model_role).
+ */
+export const MODEL_ROLES = [
+  "service",
+  "repository",
+  "model",
+  "util",
+  "config",
+  "component",
+  "hook",
+] as const satisfies readonly Role[];
+export type ModelRole = (typeof MODEL_ROLES)[number];
 
 // Reading order, and fixed: what a request reaches first, then the layers
 // behind it, then plumbing. A role a framework doesn't list can't be given to

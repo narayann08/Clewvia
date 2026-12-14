@@ -1,17 +1,12 @@
 import { RerunButton } from "@/components/analyses/rerun-button";
 import { Explorer, type ExplorerProps } from "./explorer";
 
-export interface MapShellProps extends ExplorerProps {
-  analysisId: string;
-  /** The commit the map was read from. */
-  commit: string;
-}
-
 // The analysis screen. A bar saying what was read and at which commit, there
 // whatever is selected, over three fixed columns: a rail of file categories,
 // the map, and a detail pane. Later phases fill the columns; they don't move
 // them.
-export function MapShell({ analysisId, commit, ...explorer }: MapShellProps) {
+export function MapShell(explorer: ExplorerProps) {
+  const { analysisId, commit } = explorer;
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-8 shrink-0 items-center gap-3 border-b border-line bg-panel px-3 text-xs">

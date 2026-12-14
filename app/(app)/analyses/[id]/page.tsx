@@ -3,6 +3,7 @@ import { RerunButton } from "@/components/analyses/rerun-button";
 import { RunView } from "@/components/analyses/run-view";
 import { MapShell } from "@/components/map/shell";
 import { isAnalysisId, readAnalysis } from "@/lib/analyses";
+import { tracing } from "@/lib/ai/tracing";
 import { isStale } from "@/lib/progress";
 
 // Per-request, like the dashboard: there's nothing to show before the row is read.
@@ -29,6 +30,9 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
         routes={graph.result.routes}
         coverage={graph.result.coverage}
         notExtracted={graph.notExtracted}
+        labelled={graph.labelled}
+        labelling={graph.labelling}
+        tracing={tracing}
       />
     );
   }

@@ -4,10 +4,13 @@ import path from "node:path";
 import type { ParseResult } from "@/parser/contract";
 import type { Json } from "@/types/database";
 import { parseSelection, selectFiles } from "@/parser/index";
+import { labelFiles } from "../ai/label";
+import { labelCache } from "../ai/cache";
+import type { Label, Labelling } from "../labels";
 import type { Stage } from "../progress";
 import { ArchiveError, extractArchive, type NotExtracted } from "./archive";
 import { downloadArchive, FetchError, type RepositoryName } from "./github";
-import { createRunWriter, type RunWriter } from "./writer";
+import { createServerWriter, type ServerWriter } from "./writer";
 
 // One run: fetch the archive, select the files, parse them, store the graph.
 // Each stage is written to the analysis as it's entered, and the database
@@ -17,6 +20,8 @@ export interface Run extends RepositoryName {
   analysisId: string;
   /** The run this is. If the analysis has been started again since, this one stops writing. */
   runId: string;
+  /** Whose run it is, for the cache of labels it reads and adds to. */
+  orgId: string;
 }
 
 const count = new Intl.NumberFormat("en-US");
@@ -28,7 +33,7 @@ const count = new Intl.NumberFormat("en-US");
  * dashboard shows it as stale once it's old enough.
  */
 export async function runAnalysis(run: Run): Promise<void> {
-  const writer = createRunWriter();
+  const writer = createServerWriter();
   const work = mkdtempSync(path.join(tmpdir(), "clewvia-"));
   try {
     await stages(writer, run, work);
@@ -45,7 +50,7 @@ export async function runAnalysis(run: Run): Promise<void> {
   }
 }
 
-async function stages(writer: RunWriter, run: Run, work: string) {
+async function stages(writer: ServerWriter, run: Run, work: string) {
   await enter(writer, run, "fetch", `Downloading github.com/${run.owner}/${run.name}`);
   const tarPath = path.join(work, "archive.tar");
   const root = path.join(work, "repository");
@@ -66,20 +71,47 @@ async function stages(writer: RunWriter, run: Run, work: string) {
   await enter(writer, run, "parse", `Reading the imports of ${count.format(selection.walk.sources.length)} files`);
   const result = parseSelection(selection);
 
+  const { labels, labelling } = await label(writer, run, selection.walk.sources, result);
+
   await enter(
     writer,
     run,
     "store",
     `Saving ${count.format(result.files.length)} files and ${count.format(result.edges.length)} edges`,
   );
-  await store(writer, run, result, archive.notExtracted);
+  await store(writer, run, result, labels, labelling, archive.notExtracted);
+}
+
+/**
+ * Asks the model about the files no convention named. The map is complete
+ * without this, so a model that fails costs the labels and not the run: what
+ * went unanswered, and why, is stored with the graph and shown beside it.
+ */
+async function label(
+  writer: ServerWriter,
+  run: Run,
+  sources: readonly { path: string; text: string }[],
+  result: ParseResult,
+): Promise<{ labels: Label[]; labelling: Labelling }> {
+  const textOf = new Map(sources.map((s) => [s.path, s.text]));
+  const unnamed = result.files
+    .filter((f) => f.role === null)
+    .map((f) => {
+      const text = textOf.get(f.path);
+      if (text === undefined) throw new Error(`${f.path} was parsed but has no source`);
+      return { path: f.path, hash: f.hash, text };
+    });
+  if (unnamed.length > 0) {
+    await enter(writer, run, "parse", `Labelling ${count.format(unnamed.length)} files no convention names`);
+  }
+  return labelFiles(result.adapter, unnamed, labelCache(writer, run.orgId));
 }
 
 /** A run that has been replaced by a newer one, or set back by someone else. It stops without writing. */
 class Superseded extends Error {}
 
 async function enter(
-  writer: RunWriter,
+  writer: ServerWriter,
   run: Run,
   stage: Stage,
   message: string,
@@ -96,7 +128,14 @@ async function enter(
   if (data.length === 0) throw new Superseded();
 }
 
-async function store(writer: RunWriter, run: Run, result: ParseResult, notExtracted: NotExtracted[]) {
+async function store(
+  writer: ServerWriter,
+  run: Run,
+  result: ParseResult,
+  labels: Label[],
+  labelling: Labelling,
+  notExtracted: NotExtracted[],
+) {
   const { data, error } = await writer.rpc("store_analysis", {
     p_analysis_id: run.analysisId,
     p_run_id: run.runId,
@@ -119,13 +158,15 @@ async function store(writer: RunWriter, run: Run, result: ParseResult, notExtrac
     ),
     p_edges: toJson(result.edges),
     p_routes: toJson(result.routes),
+    p_labels: toJson(labels),
+    p_labelling: toJson(labelling),
     p_message: `Mapped ${count.format(result.files.length)} files and ${count.format(result.edges.length)} edges`,
   });
   if (error) throw new Error(`Saving the graph failed: ${error.message}`);
   if (!data) throw new Superseded();
 }
 
-async function fail(writer: RunWriter, run: Run, reason: string) {
+async function fail(writer: ServerWriter, run: Run, reason: string) {
   // The stage is left as it was, so it names the one that failed.
   const { error } = await writer
     .from("analyses")

@@ -24,6 +24,18 @@ NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/
 NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+GEMINI_API_KEY=
+```
+
+Explanations and labels come from Gemini, through its OpenAI-compatible
+endpoint. To trace every call in LangSmith, also set these. Without them
+everything still works, and the Explanation tab says it isn't traced.
+
+```
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=
+LANGSMITH_PROJECT=
 ```
 
 ### Database
