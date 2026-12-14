@@ -1,5 +1,5 @@
 import type { NotExtracted } from "@/lib/pipeline/archive";
-import type { Coverage, ExcludedReason, SkippedFile, UnresolvedImport } from "@/parser/contract";
+import type { Coverage, ExcludedImport, ExcludedReason, SkippedFile, UnresolvedImport } from "@/parser/contract";
 import { EDGE_KINDS } from "@/parser/contract";
 
 // How much of the repository the map is missing, from the parser's own
@@ -28,7 +28,7 @@ export interface Gaps {
   percent: number | null;
   unresolved: UnresolvedImport[];
   /** Imports that reached a source file that wasn't read. */
-  toUnread: number;
+  toUnread: ExcludedImport[];
   /** Files that might have been source but weren't read. */
   unreadFiles: SkippedFile[];
   /**
@@ -47,8 +47,8 @@ export function findGaps(coverage: Coverage, notExtracted: readonly NotExtracted
     const counts = coverage.imports[kind];
     inside += counts.seen - counts.external;
   }
-  const toUnread = coverage.excluded.filter((e) => UNREAD.includes(e.reason)).length;
-  const followed = inside - coverage.unresolved.length - toUnread;
+  const toUnread = coverage.excluded.filter((e) => UNREAD.includes(e.reason));
+  const followed = inside - coverage.unresolved.length - toUnread.length;
   const unreadFiles = coverage.skippedFiles.filter((s) => s.reason !== "not-source");
   // The parser's own list of where it didn't go, not a second copy of its rules.
   const notEntered = coverage.directoriesNotEntered.map((d) => `${d.path}/`);

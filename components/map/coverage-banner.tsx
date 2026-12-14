@@ -38,7 +38,7 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
   const [open, setOpen] = useState(false);
   if (!gaps.partial) return null;
 
-  const notFollowed = gaps.unresolved.length + gaps.toUnread;
+  const notFollowed = gaps.unresolved.length + gaps.toUnread.length;
   const parts = [
     notFollowed > 0 && `${count.format(notFollowed)} ${notFollowed === 1 ? "import" : "imports"} not followed`,
     gaps.unreadFiles.length > 0 &&
@@ -92,8 +92,8 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
               ))}
             </Group>
           )}
-          {gaps.toUnread > 0 && (
-            <Group title="Imports of a file the parser couldn't read" total={gaps.toUnread}>
+          {gaps.toUnread.length > 0 && (
+            <Group title="Imports of a file the parser couldn't read" total={gaps.toUnread.length}>
               <li className="text-ink-muted">Each reaches one of the files below, whose own imports are missing.</li>
             </Group>
           )}
