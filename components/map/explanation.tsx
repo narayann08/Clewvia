@@ -42,7 +42,8 @@ export function useExplanations(analysisId: string, commit: string) {
   };
 }
 
-interface MapLinks {
+/** What a path in the model's words does: select it on the map, or light it there under the pointer. */
+export interface MapLinks {
   hovered(path: string): boolean;
   select(path: string): void;
   hover(path: string | null): void;
@@ -134,7 +135,8 @@ function Staleness({ freshness, analysisId }: { freshness: Freshness; analysisId
   );
 }
 
-function Body({ body, places, links }: { body: string; places: Places; links: MapLinks }) {
+/** The model's words, with every path that's on the map made into a link to it. */
+export function Body({ body, places, links }: { body: string; places: Places; links: MapLinks }) {
   const { files, folders } = places;
   const blocks = useMemo(() => formatExplanation(body, { files, folders }), [body, files, folders]);
   return (

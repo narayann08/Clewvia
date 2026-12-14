@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { env } from "./env";
 
-// The only way to reach the database. Server code only.
+// How a signed-in person's request reaches the database. Server code only.
 //
 // Every request carries the signed-in Clerk session token, so row-level
 // security policies can read its organization claim. Supabase Auth is not
@@ -21,6 +21,19 @@ export async function createDatabaseClient() {
       if (!token) throw new Error("Clerk returned no session token for a database request.");
       return token;
     },
+  });
+}
+
+/**
+ * Reads what one agent credential allows, with nobody signed in. The policies
+ * check the credential themselves (private.agent_claim in the migrations), so
+ * a forged or expired one gets a client that sees no rows. It travels in its
+ * own header because it isn't a session token and the API would reject it as one.
+ */
+export function createAgentDatabaseClient(credential: string) {
+  return createClient<Database>(env.supabaseUrl, env.supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { "x-agent-credential": credential } },
   });
 }
 

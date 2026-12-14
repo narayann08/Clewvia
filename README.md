@@ -60,8 +60,10 @@ pnpm eval:prompts    # the current explanation prompt against the retired one
 
 ### Agent
 
-`clewvia-agent/` is a separate project with its own packages and `.env`. See its
-README.
+Ask, on the map, needs the agent running: `npm run dev` in `clewvia-agent/`. It is
+a separate project with its own packages and `.env`; see its README. Everything
+else works without it. The app looks for it on `http://127.0.0.1:2024`; set
+`AGENT_URL` in `.env.local` if it runs somewhere else.
 
 ### Database
 

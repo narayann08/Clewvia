@@ -25,14 +25,16 @@ GOOGLE_API_KEY=
 LANGSMITH_API_KEY=
 ```
 
-`GOOGLE_API_KEY` is the app's `GEMINI_API_KEY`. They share its daily limit, and
-one question here takes several model calls.
+`GOOGLE_API_KEY` is the app's `GEMINI_API_KEY`. Google counts the daily limit per
+model: this one is shared with the app's role labelling, not with Explain. One
+question here takes several model calls.
 
 ## What it needs from the app
 
 Each run needs `accessToken` in its `context`: a signed credential naming the one
 analysis it may read. A run without one stops before the model is called. The
-tools send it as a bearer token.
+tools send it as a bearer token. The app asks the database for one per question,
+and it lasts five minutes.
 
 | Tool                  | Request                                                                      |
 | --------------------- | ---------------------------------------------------------------------------- |
