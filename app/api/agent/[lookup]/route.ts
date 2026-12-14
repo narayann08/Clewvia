@@ -16,7 +16,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/agent
     return Response.json({ error: "That credential isn't good for any analysis." }, { status: 401 });
   }
   if (analysis.graph === null) {
-    return Response.json({ error: "This analysis has no map right now. It may be running again." }, { status: 404 });
+    // Not a 404: that is an answer about a path or a role, and this isn't an answer.
+    return Response.json({ error: "This analysis has no map right now." }, { status: 409 });
   }
   const answer = answerLookup(analysis.graph, lookup, new URL(request.url).searchParams);
   if (answer === null) return Response.json({ error: "There is no such lookup." }, { status: 404 });

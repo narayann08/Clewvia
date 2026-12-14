@@ -11,6 +11,7 @@ import { questionRun } from "./run";
 
 // Optional, because the app has to run without the agent. Not in lib/env.ts for that reason.
 const AGENT_URL = process.env.AGENT_URL?.trim() || "http://127.0.0.1:2024";
+const THIS_MACHINE = ["localhost", "127.0.0.1", "[::1]"];
 const REPLY_MS = 15_000;
 // Inside the credential's five minutes, so a run never outlives what it may read with.
 const RUN_MS = 4 * 60_000;
@@ -62,18 +63,21 @@ export async function* ask(body: AskBody, signal: AbortSignal): AsyncGenerator<A
   }
 }
 
+const REPLACED = "This repository has been analysed again since this page was loaded. Reload to see its map.";
+
 async function credentialFor({ analysisId, commit }: AskBody): Promise<string> {
   const db = await createDatabaseClient();
-  const { data: analysis, error } = await db.from("analyses").select("commit_sha, status").eq("id", analysisId).maybeSingle();
+  const { data: analysis, error } = await db.from("analyses").select("run_id, commit_sha, status").eq("id", analysisId).maybeSingle();
   if (error) throw new Error(`Reading the analysis failed: ${error.message}`);
   if (analysis === null) throw new AskError("This analysis isn't one this organization can see.");
-  if (analysis.commit_sha !== commit || analysis.status !== "complete") {
-    throw new AskError("This repository has been analysed again since this page was loaded. Reload to see its map.");
-  }
-  const { data: credential, error: mintError } = await db.rpc("mint_agent_credential", { p_analysis_id: analysisId });
+  if (analysis.commit_sha !== commit || analysis.status !== "complete") throw new AskError(REPLACED);
+  const { data: credential, error: mintError } = await db.rpc("mint_agent_credential", {
+    p_analysis_id: analysisId,
+    p_run_id: analysis.run_id,
+  });
   if (mintError) throw new Error(`Making the agent's credential failed: ${mintError.message}`);
-  // Its type says text; a row that went away in between gives null.
-  if (!credential) throw new AskError("This analysis isn't one this organization can see.");
+  // Its type says text; a run replaced since the read above gives null.
+  if (!credential) throw new AskError(REPLACED);
   return credential;
 }
 
@@ -113,9 +117,17 @@ function soon(signal: AbortSignal): AbortSignal {
   return AbortSignal.any([signal, AbortSignal.timeout(REPLY_MS)]);
 }
 
+/** A question carries a credential, so it only goes unencrypted to an agent on this machine. */
+function agentUrl(path: string): URL {
+  const url = URL.canParse(AGENT_URL) ? new URL(path, AGENT_URL) : null;
+  if (url?.protocol === "https:" || (url?.protocol === "http:" && THIS_MACHINE.includes(url.hostname))) return url;
+  throw new AskError("AGENT_URL in .env.local has to be an https address, or http on this machine.");
+}
+
 async function call(path: string, signal: AbortSignal, body?: object): Promise<Response> {
+  const url = agentUrl(path);
   try {
-    return await fetch(new URL(path, AGENT_URL), {
+    return await fetch(url, {
       method: body === undefined ? "GET" : "POST",
       headers: { accept: "application/json, text/event-stream", "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),

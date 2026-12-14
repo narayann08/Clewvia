@@ -7,10 +7,19 @@ const TIMEOUT_MS = 15_000;
 // file this agent has no tool to open. Saying so beats a half-read answer.
 const MAX_CHARS = 60_000;
 
-/** Where the app is. From the environment, never from a request: the token is sent there. */
+const THIS_MACHINE = ["localhost", "127.0.0.1", "[::1]"];
+
+/**
+ * Where the app is. From the environment, never from a request: the token is
+ * sent there, so it only goes unencrypted to an app on this machine.
+ */
 export function appUrl(): string {
   const url = process.env.CLEWVIA_URL;
   if (!url) throw new Error("CLEWVIA_URL isn't set in clewvia-agent/.env");
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== "https:" && !(protocol === "http:" && THIS_MACHINE.includes(hostname))) {
+    throw new Error("CLEWVIA_URL has to be an https address, or http on this machine");
+  }
   return url;
 }
 

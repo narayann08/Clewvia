@@ -42,6 +42,8 @@ const isRunning = (turn: Turn) => turn.answer === null && turn.ended === null;
 export function useConversation(analysisId: string, commit: string) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [writing, setWriting] = useState("");
+  // The request, not the answer: the answer arrives a moment before the request closes.
+  const [asking, setAsking] = useState(false);
   // Neither is drawn: the agent's name for the conversation, and how to stop the question in hand.
   const thread = useRef<string | null>(null);
   const running = useRef<AbortController | null>(null);
@@ -52,11 +54,12 @@ export function useConversation(analysisId: string, commit: string) {
     turns,
     writing,
     setWriting,
-    running: turns.some(isRunning),
+    running: asking,
     async ask(question: string, selected: AskBody["selected"]) {
       if (running.current !== null) return;
       const stop = new AbortController();
       running.current = stop;
+      setAsking(true);
       const id = Date.now();
       const update = (change: (turn: Turn) => Turn) =>
         setTurns((all) => all.map((turn) => (turn.id === id ? change(turn) : turn)));
@@ -88,12 +91,16 @@ export function useConversation(analysisId: string, commit: string) {
       } catch {
         if (!stop.signal.aborted) end("Lost the connection to the server. Ask again.");
       } finally {
-        if (running.current === stop) running.current = null;
+        if (running.current === stop) {
+          running.current = null;
+          setAsking(false);
+        }
       }
     },
     stop() {
       running.current?.abort();
       running.current = null;
+      setAsking(false);
       setTurns((all) =>
         all.map((turn) => (isRunning(turn) ? { ...turn, draft: null, ended: { text: "Stopped.", failed: false } } : turn)),
       );
@@ -101,6 +108,7 @@ export function useConversation(analysisId: string, commit: string) {
     startAgain() {
       running.current?.abort();
       running.current = null;
+      setAsking(false);
       thread.current = null;
       setTurns([]);
     },

@@ -68,7 +68,7 @@ pnpm eval:agent      # does the agent look things up instead of hedging, and not
 Ask, on the map, needs the agent running: `npm run dev` in `clewvia-agent/`. It is
 a separate project with its own packages and `.env`; see its README. Everything
 else works without it. The app looks for it on `http://127.0.0.1:2024`; set
-`AGENT_URL` in `.env.local` if it runs somewhere else.
+`AGENT_URL` in `.env.local` if it runs somewhere else, which has to be an `https` address.
 
 ### Database
 

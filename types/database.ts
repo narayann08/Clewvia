@@ -441,7 +441,7 @@ export type Database = {
     Functions: {
       analysis_graph: { Args: { p_analysis_id: string }; Returns: Json }
       mint_agent_credential: {
-        Args: { p_analysis_id: string }
+        Args: { p_analysis_id: string; p_run_id: string }
         Returns: string
       }
       store_analysis: {

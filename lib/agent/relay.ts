@@ -53,6 +53,8 @@ export class RunFailed extends Error {}
 export class Relay {
   private readonly asked = new Map<string, LookupName>();
   private readonly answered = new Set<string>();
+  /** Whether any lookup came back. "Not found" did; one that failed didn't. */
+  private cameBack = false;
   /** Set once the agent has answered, with something looked up first. */
   finished = false;
 
@@ -72,8 +74,8 @@ export class Relay {
     const piece = text(get(message, "content"));
     const id = get(message, "id");
     // Words written before anything was looked up aren't shown: every answer
-    // has at least one lookup above it, or it isn't an answer.
-    if (get(message, "type") !== "ai" || piece === "" || typeof id !== "string" || this.asked.size === 0) return [];
+    // has at least one lookup above it that came back, or it isn't an answer.
+    if (get(message, "type") !== "ai" || piece === "" || typeof id !== "string" || !this.cameBack) return [];
     return [{ type: "text", message: id, text: piece }];
   }
 
@@ -87,6 +89,9 @@ export class Relay {
     if (said === "") return [];
     if (this.asked.size === 0) {
       return [{ type: "error", error: "The agent answered without looking anything up, so its answer isn't shown. Ask again." }];
+    }
+    if (!this.cameBack) {
+      return [{ type: "error", error: "None of the agent's lookups came back, so its answer isn't shown. Ask again." }];
     }
     this.finished = true;
     return [{ type: "answer", text: said }];
@@ -119,6 +124,7 @@ export class Relay {
     if (lookup === undefined) return [];
     this.answered.add(id);
     if (get(message, "status") === "error") return [{ type: "result", id, ok: false, note: "failed" }];
+    this.cameBack = true;
     return [{ type: "result", id, ok: true, note: noteOn(lookup, parse(text(get(message, "content")))) }];
   }
 }

@@ -126,7 +126,12 @@ async function askAll(server: LookupServer, around: ReadonlyMap<string, Neighbou
       if (asked > 0) await new Promise((resolve) => setTimeout(resolve, APART_MS));
       const from = server.looked.length;
       const check = (answer: string): Checked => {
-        const shown = server.looked.slice(begun).map((l) => l.body).join("\n");
+        // Only what was found. "Not on this map" repeats the path it was asked for, which would vouch for an invented one.
+        const shown = server.looked
+          .slice(begun)
+          .filter((l) => l.status === 200)
+          .map((l) => l.body)
+          .join("\n");
         const turn: Turn = { answer, looked: server.looked.slice(from), before, around };
         return { failures: [...checkAnswer(answer, shown), ...checkUnreadRoutes(answer), ...question.expect(turn)], note: question.note?.(turn) ?? null };
       };
@@ -181,8 +186,10 @@ function askOne(server: LookupServer, asking: { question: string; thread: string
           for (const said of relay.read(event)) {
             if (said.type === "lookup") steps.push(describeStep(said.lookup, said.about));
             if (said.type === "answer") answer = said.text;
+            if (said.type !== "error") continue;
+            if (steps.length > 0) throw new Error(`"${question}" wasn't answered, so there's no score. ${said.error}`);
             // Nothing was looked up, which is the failure this is here to count.
-            if (said.type === "error") return { answer, steps, failures: ["answered without looking anything up"], note: null };
+            return { answer, steps, failures: ["answered without looking anything up"], note: null };
           }
         }
       } catch (error) {
