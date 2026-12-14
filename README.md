@@ -58,6 +58,11 @@ pnpm eval:prompts    # the current explanation prompt against the retired one
 - The evals' own calls are traced to the `clewvia-evals` project. Their answers
   are kept in `temp/evals`; delete it to ask again.
 
+### Agent
+
+`clewvia-agent/` is a separate project with its own packages and `.env`. See its
+README.
+
 ### Database
 
 The schema is the files in `supabase/migrations`, applied in order, each under
