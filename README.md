@@ -38,6 +38,26 @@ LANGSMITH_API_KEY=
 LANGSMITH_PROJECT=
 ```
 
+### Evals
+
+They need the LangSmith settings above, and stop without them.
+
+```bash
+pnpm eval:paths      # recent explanations: did any name a path the model wasn't shown?
+pnpm eval:roles      # the model's role for files whose role a convention already settles
+pnpm eval:prompts    # the current explanation prompt against the retired one
+```
+
+- `eval:paths` takes `--days <n>` (30 by default), and `--splice <path>` to put
+  a made-up path in an explanation and see it caught. The app also scores each
+  new explanation as it's written, as `no_invented_paths` on its trace.
+- `eval:prompts` compares with a model as the judge, so its score is an opinion.
+  It asks the app's model 18 questions, and the free tier allows 20 a day.
+  A full run leaves Explain almost nothing until the limit resets.
+  `--model <name>` uses another.
+- The evals' own calls are traced to the `clewvia-evals` project. Their answers
+  are kept in `temp/evals`; delete it to ask again.
+
 ### Database
 
 The schema is the files in `supabase/migrations`, applied in order, each under
