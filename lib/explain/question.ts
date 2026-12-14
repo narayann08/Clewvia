@@ -77,14 +77,15 @@ function notFollowed(gaps: Gaps, inside: ReadonlySet<string>): string {
 }
 
 /**
- * What to say when no importer is on the list. "None" is only true if nothing
- * was missed that could have been one. Without the figures: they're about the
- * whole repository, and a model given them writes them up as this file's.
+ * What to say when no importer is on the list. Only ever that none was found:
+ * the parser leaves out some forms, such as `import x = require()`, without
+ * counting them as missed. Without the figures: they're about the whole
+ * repository, and a model given them writes them up as this file's.
  */
-function noImporters(gaps: Gaps, inside: ReadonlySet<string>, none: string, noneFound: string): string {
+function noImporters(gaps: Gaps, inside: ReadonlySet<string>, noneFound: string): string {
   const missed =
     gaps.unresolved.some((i) => !inside.has(i.from)) || gaps.unreadFiles.length > 0 || gaps.notExtracted.length > 0;
-  return missed ? `${noneFound} It couldn't follow or read everything in the repository, so there could be one.` : none;
+  return missed ? `${noneFound} It couldn't follow or read everything in the repository, so there could be one.` : noneFound;
 }
 
 type Files = ReadonlyMap<string, ParsedFile>;
@@ -112,7 +113,6 @@ ${list(neighbours.importedBy.map((path) => named(at(files, path))))}`
       : noImporters(
           gaps,
           inside,
-          "No file in this repository imports it.",
           "The parser found no file in this repository that imports it.",
         );
   const facts = `Repository: ${repository}
@@ -175,7 +175,6 @@ ${list(pointedAt.map((m) => `${m.file.path} is imported by ${m.importers.length}
       : noImporters(
           gaps,
           inside,
-          "No file outside this folder imports anything in it.",
           "The parser found no file outside this folder that imports anything in it.",
         );
   const facts = `Repository: ${repository}

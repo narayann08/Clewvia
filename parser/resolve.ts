@@ -195,7 +195,8 @@ export function createResolver(root: string, walk: Walk) {
         const existing = isInside(root, candidate) ? classifyRepoPath(candidate) : null;
         if (existing) return existing;
       }
-      const tried = alias.candidates.map((c) => (isInside(root, c) ? relativeTo(root, c) : c));
+      // Outside the root, the path is this machine's, not the repository's.
+      const tried = alias.candidates.map((c) => (isInside(root, c) ? relativeTo(root, c) : "a path outside the repository"));
       return unresolved(
         "alias-no-file",
         `matches "${alias.pattern}" in ${config.path ?? "a config"}, but nothing at ${tried.join(" or ")}, with or without a source extension or index file`,
