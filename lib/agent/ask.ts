@@ -132,6 +132,8 @@ async function call(path: string, signal: AbortSignal, body?: object): Promise<R
       headers: { accept: "application/json, text/event-stream", "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
+      // The body carries the credential, so it goes to this address or nowhere.
+      redirect: "error",
       signal,
     });
   } catch (error) {
