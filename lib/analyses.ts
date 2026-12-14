@@ -1,8 +1,9 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
 import { FORMAT_VERSION, type ParseResult } from "@/parser/contract";
 import { assembleParseResult } from "@/parser/validate";
-import type { Json } from "@/types/database";
-import { createDatabaseClient } from "./database";
+import type { Database, Json } from "@/types/database";
+import { createAgentDatabaseClient, createDatabaseClient } from "./database";
 import { applyLabels, readLabelling, type Labelling } from "./labels";
 import { readNotExtracted, type NotExtracted } from "./pipeline/archive";
 import type { Progress } from "./progress";
@@ -57,6 +58,39 @@ function splitLabels(stored: Json): { labels: Json | undefined; parsed: Json } {
   return { labels, parsed: Object.fromEntries(Object.entries(parsed)) };
 }
 
+/** The columns that say whether a row has a graph this version can read, and what the graph doesn't hold itself. */
+interface GraphRow {
+  id: string;
+  status: string;
+  format_version: number | null;
+  not_extracted: Json | null;
+  labelling: Json | null;
+}
+
+async function readGraph(db: SupabaseClient<Database>, analysis: GraphRow): Promise<StoredGraph | null> {
+  // A graph an older parser stored is missing what this one reads, such as
+  // roles and routes. Drawn anyway, it would show every file unclassified and
+  // no routes, which is wrong rather than missing, so it's treated as no graph
+  // and the run is offered again. That includes the seeded demo rows, which
+  // were never stored at all.
+  if (analysis.status !== "complete" || analysis.format_version !== FORMAT_VERSION) return null;
+  const { data, error } = await db.rpc("analysis_graph", { p_analysis_id: analysis.id });
+  if (error) throw new Error(`Reading the graph failed: ${error.message}`);
+  if (data === null) return null;
+  // Checked against the parser's contract on the way out, the same check its
+  // own output passes, so a stored graph that has drifted fails here rather
+  // than somewhere in the canvas.
+  const { labels, parsed } = splitLabels(data);
+  const result = assembleParseResult(parsed);
+  const { files, labelled } = applyLabels(result.files, labels);
+  return {
+    result: { ...result, files },
+    labelled,
+    labelling: readLabelling(analysis.labelling),
+    notExtracted: readNotExtracted(analysis.not_extracted),
+  };
+}
+
 /** One analysis, and its graph when it has one stored. Null when there's no such analysis to see. */
 export async function readAnalysis(id: string) {
   const db = await createDatabaseClient();
@@ -70,33 +104,26 @@ export async function readAnalysis(id: string) {
   if (error) throw new Error(`Reading the analysis failed: ${error.message}`);
   if (analysis === null) return null;
 
-  let graph: StoredGraph | null = null;
-  // A graph an older parser stored is missing what this one reads, such as
-  // roles and routes. Drawn anyway, it would show every file unclassified and
-  // no routes, which is wrong rather than missing, so it's treated as no graph
-  // and the run is offered again. That includes the seeded demo rows, which
-  // were never stored at all.
-  if (analysis.status === "complete" && analysis.format_version === FORMAT_VERSION) {
-    const { data, error: graphError } = await db.rpc("analysis_graph", { p_analysis_id: id });
-    if (graphError) throw new Error(`Reading the graph failed: ${graphError.message}`);
-    // Checked against the parser's contract on the way out, the same check its
-    // own output passes, so a stored graph that has drifted fails here rather
-    // than somewhere in the canvas.
-    if (data !== null) {
-      const { labels, parsed } = splitLabels(data);
-      const result = assembleParseResult(parsed);
-      const { files, labelled } = applyLabels(result.files, labels);
-      graph = {
-        result: { ...result, files },
-        labelled,
-        labelling: readLabelling(analysis.labelling),
-        notExtracted: readNotExtracted(analysis.not_extracted),
-      };
-    }
-  }
+  const graph = await readGraph(db, analysis);
 
   await io();
   return { analysis, graph, readAt: Date.now() };
+}
+
+/**
+ * The one analysis an agent's credential names. The query doesn't say which:
+ * the policies leave it a single row to find, and none at all for a credential
+ * that isn't good. Null then; its graph is null when it has none stored.
+ */
+export async function readAgentAnalysis(credential: string): Promise<{ graph: StoredGraph | null } | null> {
+  const db = createAgentDatabaseClient(credential);
+  const { data: analysis, error } = await db
+    .from("analyses")
+    .select("id, status, format_version, not_extracted, labelling")
+    .maybeSingle();
+  if (error) throw new Error(`Reading the agent's analysis failed: ${error.message}`);
+  if (analysis === null) return null;
+  return { graph: await readGraph(db, analysis) };
 }
 
 /** Where a run is now, for a page catching up with what it missed before it was listening. */

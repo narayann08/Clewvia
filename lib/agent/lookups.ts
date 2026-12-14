@@ -1,0 +1,226 @@
+import { EXTRACTS_ROUTES, FRAMEWORK_NAME } from "@/parser/adapters/taxonomy";
+import type { ParsedFile } from "@/parser/contract";
+import type { StoredGraph } from "@/lib/analyses";
+import { categoryName, categoryOf, countCategories } from "@/lib/map/categories";
+import { findGaps, type Gaps } from "@/lib/map/coverage";
+import { neighbourIndex, summarise } from "@/lib/map/details";
+import { findInsights, OVERSIZED_LINES } from "@/lib/map/insights";
+import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
+
+// The agent's six questions, answered by the functions that draw the map.
+// Pure. Nothing here works anything out about the graph: it picks the function
+// the canvas or the pane already uses, and says how much of a long list is
+// shown. A list cut short always carries its total.
+
+const MOST = { files: 50, neighbours: 100, reached: 150, routes: 200, gaps: 30, summary: 20 } as const;
+const MOST_IMPORTED = 10;
+/** An import that isn't a literal is kept as its source text, which can be any length. */
+const SPECIFIER_CHARS = 120;
+
+export interface LookupAnswer {
+  /** 400 and 404 are answers too: the agent reads why and can look again. */
+  status: 200 | 400 | 404;
+  body: object;
+}
+
+/** Null when there's no such lookup. */
+export function answerLookup(graph: StoredGraph, lookup: string, params: URLSearchParams): LookupAnswer | null {
+  switch (lookup) {
+    case "summary":
+      return summary(graph);
+    case "files":
+      return filesByPath(graph, params.get("text")?.trim() ?? "");
+    case "roles":
+      return filesByRole(graph, params.get("role")?.trim() ?? "");
+    case "neighbours":
+      return neighbours(graph, params.get("path") ?? "");
+    case "reach":
+      return reached(graph, params.get("path") ?? "", params.get("direction"));
+    case "routes":
+      return routeTable(graph);
+    default:
+      return null;
+  }
+}
+
+function summary(graph: StoredGraph): LookupAnswer {
+  const { adapter, files, edges, routes, coverage } = graph.result;
+  const totals = summarise(files);
+  const insights = findInsights(files, edges);
+  const gaps = findGaps(coverage, graph.notExtracted);
+  const describe = describer(graph);
+  return ok({
+    framework: FRAMEWORK_NAME[adapter],
+    files: totals.files,
+    imports: totals.imports,
+    routes: EXTRACTS_ROUTES[adapter] ? routes.length : "not looked for in this framework",
+    roles: countCategories(
+      adapter,
+      files.map((f) => f.role),
+    ),
+    rolesSuggestedByAModel: graph.labelling === null ? "not asked for" : graph.labelled.length,
+    mostImported: totals.imported.slice(0, MOST_IMPORTED).map(describe),
+    importedByNothing: {
+      ...first(insights.unimported, MOST.summary, describe),
+      // Left out of the list above, as the pane leaves them out.
+      notListedBecauseAFrameworkOrToolLoadsThem: insights.loadedByConvention,
+    },
+    importCycles: first(insights.cycles, MOST.summary, (cycle) => ({
+      filesInvolved: cycle.members,
+      oneLoop: first(cycle.loop, MOST.summary, (path) => path),
+    })),
+    longFiles: { over: OVERSIZED_LINES, ...first(insights.oversized, MOST.summary, describe) },
+    coverage: {
+      importsFollowedPercent: gaps.percent,
+      importsNotFollowed: first([...gaps.unresolved, ...gaps.toUnread], MOST.summary, notFollowed),
+      filesNotRead: first(filesNotRead(gaps), MOST.summary, (f) => f),
+    },
+  });
+}
+
+function filesByPath(graph: StoredGraph, text: string): LookupAnswer {
+  if (text === "") return refuse(400, "Give some text to look for in the paths.");
+  const wanted = text.toLowerCase();
+  const found = graph.result.files.filter((f) => f.path.toLowerCase().includes(wanted));
+  return ok(first(found, MOST.files, describer(graph)));
+}
+
+function filesByRole(graph: StoredGraph, wanted: string): LookupAnswer {
+  const { adapter, files } = graph.result;
+  const present = countCategories(
+    adapter,
+    files.map((f) => f.role),
+  );
+  const named = wanted.toLowerCase();
+  const role = present.find((c) => c.id === named || c.name.toLowerCase() === named);
+  if (role === undefined) {
+    return {
+      status: 404,
+      body: {
+        error: `No file here has the role "${clip(wanted)}".`,
+        rolesHere: present.map((c) => ({ id: c.id, name: c.name, count: c.count })),
+      },
+    };
+  }
+  const found = files.filter((f) => categoryOf(f.role) === role.id);
+  return ok({ role: role.id, name: categoryName(role.id), ...first(found, MOST.files, describer(graph)) });
+}
+
+function neighbours(graph: StoredGraph, path: string): LookupAnswer {
+  const { files, edges } = graph.result;
+  const around = neighbourIndex(files, edges).get(path);
+  if (around === undefined) return notOnMap(graph, path);
+  const describe = describer(graph);
+  const fileAt = new Map(files.map((f) => [f.path, f]));
+  const briefly = (neighbour: string) => {
+    const { role, roleFrom } = describe(found(fileAt, neighbour));
+    return { path: neighbour, role, roleFrom };
+  };
+  return ok({
+    file: describe(found(fileAt, path)),
+    importedBy: first(around.importedBy, MOST.neighbours, briefly),
+    imports: first(around.imports, MOST.neighbours, briefly),
+    ...caveats(graph, found(fileAt, path)),
+  });
+}
+
+function reached(graph: StoredGraph, path: string, direction: string | null): LookupAnswer {
+  if (!isDirection(direction)) return refuse(400, "The direction is either dependents or dependencies.");
+  const { files, edges } = graph.result;
+  const file = files.find((f) => f.path === path);
+  if (file === undefined) return notOnMap(graph, path);
+  return ok({
+    file: describer(graph)(file),
+    direction,
+    stepsFollowed: REACH_DEPTH,
+    ...first(reach(neighbourIndex(files, edges), path, direction), MOST.reached, (r) => r),
+    ...caveats(graph, file),
+  });
+}
+
+function routeTable(graph: StoredGraph): LookupAnswer {
+  const { adapter, routes, coverage } = graph.result;
+  if (!EXTRACTS_ROUTES[adapter]) {
+    return ok({
+      lookedFor: false,
+      why: `Routes are not read for this framework (${FRAMEWORK_NAME[adapter]}). It may well have some.`,
+    });
+  }
+  return ok({
+    lookedFor: true,
+    ...first(routes, MOST.routes, (r) => r),
+    notFullyWorkedOut: first(coverage.routesNotExtracted, MOST.gaps, (r) => r),
+  });
+}
+
+/** What a file's list of neighbours can't show: what loads it without an import, and the imports nobody could follow. */
+function caveats(graph: StoredGraph, file: ParsedFile) {
+  const gaps = findGaps(graph.result.coverage, graph.notExtracted);
+  const missed = [...gaps.unresolved, ...gaps.toUnread];
+  return {
+    loadedByAFrameworkOrToolWithoutAnImport: file.entry,
+    importsInThisFileNotFollowed: first(
+      missed.filter((i) => i.from === file.path),
+      MOST.gaps,
+      notFollowed,
+    ),
+    importsInTheWholeRepositoryNotFollowed: missed.length,
+  };
+}
+
+function notOnMap(graph: StoredGraph, path: string): LookupAnswer {
+  if (path === "") return refuse(400, "Give a file's path.");
+  const skipped = filesNotRead(findGaps(graph.result.coverage, graph.notExtracted)).find((f) => f.path === path);
+  if (skipped !== undefined) {
+    return refuse(404, `${clip(path)} is in the repository but could not be read, so nothing is known about its imports.`);
+  }
+  return refuse(404, `${clip(path)} is not a file on this map. Find the file's exact path first.`);
+}
+
+function filesNotRead(gaps: Gaps): { path: string; reason: string }[] {
+  return [...gaps.unreadFiles, ...gaps.notExtracted].map(({ path, reason }) => ({ path, reason }));
+}
+
+function notFollowed(site: { from: string; line: number; specifier: string; reason: string }) {
+  return { from: site.from, line: site.line, imports: clip(site.specifier), reason: site.reason };
+}
+
+/** A file as every lookup gives it. Who named its role travels with the role. */
+function describer(graph: StoredGraph) {
+  const byModel = new Set(graph.labelled);
+  return (file: ParsedFile) => ({
+    path: file.path,
+    role: categoryOf(file.role),
+    roleFrom: file.role === null ? null : byModel.has(file.path) ? "a model's suggestion" : "convention",
+    importedBy: file.fanIn,
+    imports: file.fanOut,
+    lines: file.lines,
+  });
+}
+
+function first<T, U>(list: readonly T[], most: number, show: (item: T) => U) {
+  const items = list.slice(0, most).map(show);
+  return { total: list.length, shown: items.length, items };
+}
+
+function found(fileAt: ReadonlyMap<string, ParsedFile>, path: string): ParsedFile {
+  const file = fileAt.get(path);
+  if (file === undefined) throw new Error(`${path} isn't in the file list`);
+  return file;
+}
+
+function isDirection(value: string | null): value is Direction {
+  return value === "dependents" || value === "dependencies";
+}
+
+function clip(text: string): string {
+  return text.length > SPECIFIER_CHARS ? `${text.slice(0, SPECIFIER_CHARS)}…` : text;
+}
+
+function ok(body: object): LookupAnswer {
+  return { status: 200, body };
+}
+
+function refuse(status: 400 | 404, error: string): LookupAnswer {
+  return { status, body: { error } };
+}

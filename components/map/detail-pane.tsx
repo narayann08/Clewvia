@@ -11,6 +11,7 @@ import { findInsights, INSIGHT_SENTENCE, OVERSIZED_LINES, type ImportCycle, type
 import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
 import type { Selection } from "@/lib/map/view";
 import type { Labelling } from "@/lib/labels";
+import { AskPanel, useConversation } from "./ask";
 import { Explanation, useExplanations } from "./explanation";
 import { FanCount } from "./fan-count";
 
@@ -119,6 +120,11 @@ export function DetailPane({
 
   const explanations = useExplanations(analysisId, commit);
 
+  // Asking is a mode of the whole pane rather than a tab: a question is about
+  // the map, not about whatever happens to be selected.
+  const [asking, setAsking] = useState(false);
+  const conversation = useConversation(analysisId, commit);
+
   const summary = useMemo(() => summarise(files), [files]);
   const byModel = useMemo(() => new Set(labelled), [labelled]);
   const folders = useMemo(() => new Set(folding.groups.map((g) => g.folder)), [folding]);
@@ -133,14 +139,16 @@ export function DetailPane({
     return file.role;
   };
   const extractsRoutes = EXTRACTS_ROUTES[adapter];
+  const places = { files: fileAt, folders };
+  const mapLinks = { hovered, select, hover, openFolder };
   const explanation = (subject: Subject) => (
     <Explanation
       subject={subject}
       held={explanations.held(subject)}
       ask={() => explanations.ask(subject)}
       analysisId={analysisId}
-      places={{ files: fileAt, folders }}
-      links={{ hovered, select, hover, openFolder }}
+      places={places}
+      links={mapLinks}
       tracing={tracing}
     />
   );
@@ -304,7 +312,32 @@ export function DetailPane({
       <PathLinksContext
         value={{ hovered, select, hover, swatch: (path) => swatchClass(adapter, categoryOf(roleOf(path))) }}
       >
-        {body}
+        <div className="flex h-7 shrink-0 items-center border-b border-line px-3 text-xs">
+          <span className="text-ink-muted">{asking ? "Ask about this map" : "Details"}</span>
+          <button
+            type="button"
+            onClick={() => setAsking((a) => !a)}
+            className="ml-auto h-5 rounded-sm border border-line bg-raised px-2"
+          >
+            {asking ? "Back to details" : "Ask"}
+          </button>
+        </div>
+        {/* Both stay mounted, so going from one to the other finds each where it was left. */}
+        <div className={asking ? "hidden" : "flex min-h-0 flex-1 flex-col"}>{body}</div>
+        <div className={asking ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <AskPanel
+            conversation={conversation}
+            selected={
+              selection === null
+                ? null
+                : selection.kind === "file"
+                  ? selection
+                  : { kind: "folder", path: selection.folder }
+            }
+            places={places}
+            links={mapLinks}
+          />
+        </div>
       </PathLinksContext>
     </aside>
   );

@@ -46,6 +46,7 @@ They need the LangSmith settings above, and stop without them.
 pnpm eval:paths      # recent explanations: did any name a path the model wasn't shown?
 pnpm eval:roles      # the model's role for files whose role a convention already settles
 pnpm eval:prompts    # the current explanation prompt against the retired one
+pnpm eval:agent      # does the agent look things up instead of hedging, and not talk about how it works?
 ```
 
 - `eval:paths` takes `--days <n>` (30 by default), and `--splice <path>` to put
@@ -55,8 +56,19 @@ pnpm eval:prompts    # the current explanation prompt against the retired one
   It asks the app's model 18 questions, and the free tier allows 20 a day.
   A full run leaves Explain almost nothing until the limit resets.
   `--model <name>` uses another.
+- `eval:agent` starts the agent itself, reading a pinned repository, so stop
+  yours first. The app needn't be running. It asks seven questions, about 20
+  calls of the agent's own model, and takes about five minutes. Nothing is kept:
+  each run asks again.
 - The evals' own calls are traced to the `clewvia-evals` project. Their answers
   are kept in `temp/evals`; delete it to ask again.
+
+### Agent
+
+Ask, on the map, needs the agent running: `npm run dev` in `clewvia-agent/`. It is
+a separate project with its own packages and `.env`; see its README. Everything
+else works without it. The app looks for it on `http://127.0.0.1:2024`; set
+`AGENT_URL` in `.env.local` if it runs somewhere else, which has to be an `https` address.
 
 ### Database
 
