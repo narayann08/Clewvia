@@ -3,12 +3,12 @@ import { auth } from "@clerk/nextjs/server";
 import { createDatabaseClient, requestingOrgId } from "@/lib/database";
 import type { AskBody, AskEvent } from "./events";
 import { Relay, RunFailed, serverEvents } from "./relay";
+import { questionRun } from "./run";
 
 // Asking the agent. This is where somebody signed in becomes a credential for
 // one analysis: the database writes it only for an analysis they can see, and
 // the agent is told nothing else about who is asking.
 
-const AGENT = "clewvia-agent";
 // Optional, because the app has to run without the agent. Not in lib/env.ts for that reason.
 const AGENT_URL = process.env.AGENT_URL?.trim() || "http://127.0.0.1:2024";
 const REPLY_MS = 15_000;
@@ -43,15 +43,7 @@ export async function* ask(body: AskBody, signal: AbortSignal): AsyncGenerator<A
   const limit = AbortSignal.timeout(RUN_MS);
   const until = AbortSignal.any([signal, limit]);
   try {
-    const response = await call(`/threads/${thread}/runs/stream`, until, {
-      assistant_id: AGENT,
-      input: { messages: [{ role: "user", content: body.question + selected }] },
-      context: { accessToken: credential },
-      stream_mode: ["messages-tuple", "updates"],
-      on_disconnect: "cancel",
-      // A question stopped a moment ago may not have finished stopping.
-      multitask_strategy: "interrupt",
-    });
+    const response = await call(`/threads/${thread}/runs/stream`, until, questionRun(body.question + selected, credential));
     if (response.status === 404) throw new AskError(LOST, true);
     if (!response.ok || response.body === null) throw await refused(response);
 

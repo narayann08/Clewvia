@@ -13,7 +13,7 @@ if (process.env.LANGSMITH_TRACING?.trim() !== "true" || !process.env.LANGSMITH_A
 export const TRAFFIC_PROJECT = process.env.LANGSMITH_PROJECT?.trim() || "default";
 
 // The evals' own model calls go elsewhere, so real traffic stays real.
-const EVALS_PROJECT = "clewvia-evals";
+export const EVALS_PROJECT = "clewvia-evals";
 if (TRAFFIC_PROJECT === EVALS_PROJECT) {
   throw new Error(`LANGSMITH_PROJECT is ${EVALS_PROJECT}, which is kept for the evals' own calls. Give the app's traces another name in .env.local.`);
 }
