@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { RepositoryName } from "../pipeline/github";
+import type { RepositoryName } from "../repository-address";
 
 // What explaining something reads from GitHub: one file's source at a commit,
 // and whether the repository is still where the analysis left it. Public

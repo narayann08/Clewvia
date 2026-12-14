@@ -1,46 +1,10 @@
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
+import type { RepositoryName } from "../repository-address";
 
-// Where a repository comes from: its address on GitHub, and the archive of
-// its default branch. Public repositories only, fetched anonymously: no
-// token is asked for, sent or kept.
-
-export interface RepositoryName {
-  owner: string;
-  name: string;
-}
-
-// GitHub's own rules. An owner is letters, digits and single hyphens, up to 39
-// characters; a repository name is letters, digits, '.', '-' and '_'.
-const OWNER = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
-const NAME = /^[\w.-]{1,100}$/;
-
-/**
- * Reads github.com/owner/name out of what someone pasted, with or without the
- * scheme, a trailing slash or .git. GitHub matches names without regard to
- * case, so both come back in lower case: two spellings are one repository.
- */
-export function parseRepositoryAddress(input: string): RepositoryName | { error: string } {
-  const text = input
-    .trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/^www\./i, "")
-    .replace(/[?#].*$/, "")
-    .replace(/\/+$/, "");
-  if (text === "") return { error: "Paste a repository's address, such as github.com/owner/name." };
-  if (!/^github\.com\//i.test(text)) return { error: "Only repositories on github.com can be analysed." };
-
-  const [owner = "", rawName = "", ...rest] = text.slice("github.com/".length).split("/");
-  const name = rawName.replace(/\.git$/i, "");
-  if (rest.length > 0) {
-    return { error: `That's a page inside a repository. Paste the repository's own address, github.com/${owner}/${name}.` };
-  }
-  if (!OWNER.test(owner) || !NAME.test(name) || name === "." || name === "..") {
-    return { error: "That isn't a repository address. It should look like github.com/owner/name." };
-  }
-  return { owner: owner.toLowerCase(), name: name.toLowerCase() };
-}
+// Fetching a repository: the archive of its default branch. Public
+// repositories only, fetched anonymously: no token is asked for, sent or kept.
 
 // A repository too big for these limits is a limit stated, not worked around:
 // there is no queue or worker here to hand a large one to.

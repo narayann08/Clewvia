@@ -1,6 +1,6 @@
 import { createDatabaseClient, requestingOrgId } from "./database";
 import type { Run } from "./pipeline/run";
-import type { RepositoryName } from "./pipeline/github";
+import type { RepositoryName } from "./repository-address";
 
 // Starting a run, as the signed-in member, under the policies that say a
 // member may create an analysis or set one back to the start, and nothing

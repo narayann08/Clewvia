@@ -9,7 +9,8 @@ import { labelCache } from "../ai/cache";
 import type { Label, Labelling } from "../labels";
 import type { Stage } from "../progress";
 import { ArchiveError, extractArchive, type NotExtracted } from "./archive";
-import { downloadArchive, FetchError, type RepositoryName } from "./github";
+import { downloadArchive, FetchError } from "./github";
+import type { RepositoryName } from "../repository-address";
 import { createServerWriter, type ServerWriter } from "./writer";
 
 // One run: fetch the archive, select the files, parse them, store the graph.

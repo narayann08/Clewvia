@@ -2,7 +2,7 @@ import { traceable } from "langsmith/traceable";
 import type { ExplanationCache } from "../ai/cache";
 import { ai, MODELS } from "../ai/client";
 import { tracing } from "../ai/tracing";
-import type { RepositoryName } from "../pipeline/github";
+import type { RepositoryName } from "../repository-address";
 import { readSource } from "./github";
 import { scoreRun } from "./live";
 import type { Question } from "./question";

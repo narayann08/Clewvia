@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { extractArchive, type NotExtracted } from "@/lib/pipeline/archive";
-import { downloadArchive, type RepositoryName } from "@/lib/pipeline/github";
+import { downloadArchive } from "@/lib/pipeline/github";
+import type { RepositoryName } from "@/lib/repository-address";
 import type { ParseResult } from "@/parser/contract";
 import { parseSelection, selectFiles } from "@/parser/index";
 

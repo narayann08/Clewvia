@@ -5,9 +5,9 @@ import { after } from "next/server";
 import { isAnalysisId, readProgressNow } from "@/lib/analyses";
 import { describeFailure } from "@/lib/ai/failure";
 import { ExplainError, explainSubject, type Explained, type Subject } from "@/lib/explanations";
-import { parseRepositoryAddress } from "@/lib/pipeline/github";
 import { runAnalysis } from "@/lib/pipeline/run";
 import type { Progress } from "@/lib/progress";
+import { parseRepositoryAddress } from "@/lib/repository-address";
 import { openAnalysis, restartAnalysis } from "@/lib/runs";
 
 // A run happens after the response, in this same process: the person is sent
