@@ -126,7 +126,9 @@ run(async () => {
     }
   }
 
-  const client = new Client();
+  // Unbatched, each score is sent and answered for before the next. Batched,
+  // the runner calls a score recorded while it's still waiting to be sent.
+  const client = new Client({ autoBatchTracing: false });
   const datasetName = await ensureDataset(client, items);
   const scores = new Map<Version, Map<string, number>>();
   const invented = new Map<Version, number>();

@@ -96,13 +96,15 @@ run(async () => {
     const check = checkPaths(one.body, one.shown);
     clean += pathScore(check);
     console.log(`${pathScore(check) === 1 ? "pass" : "FAIL"}  ${one.subject}\n      ${describePaths(check)}`);
-    if (check.invented.length > 0) {
-      console.log(`      search what it was shown: ${await client.getRunUrl({ runId: one.runId })}`);
-    }
     try {
       await recordPaths(client, { runId: one.runId, sessionId: project.id }, check);
     } catch (error) {
       problems.push(`${one.subject}, run ${one.runId}: checked, but its score wasn't recorded: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (check.invented.length > 0) {
+      // Only a convenience: the run can be found by its id too.
+      const where = await client.getRunUrl({ runId: one.runId }).catch(() => `run ${one.runId} in LangSmith (no link: the lookup failed)`);
+      console.log(`      search what it was shown: ${where}`);
     }
   }
   console.log(`\n${clean} of ${answered.length} name no invented path: ${((clean / answered.length) * 100).toFixed(0)}%`);
