@@ -51,11 +51,15 @@ const DOWNLOAD_TIMEOUT = 5 * 60 * 1000;
 /** A failure the person who started the run should read as it is. */
 export class FetchError extends Error {}
 
-/** Downloads the default branch's archive and writes it, unpacked, to tarPath. */
-export async function downloadArchive({ owner, name }: RepositoryName, tarPath: string): Promise<{ bytes: number }> {
+/** Downloads the archive of a commit, or of the default branch, and writes it, unpacked, to tarPath. */
+export async function downloadArchive(
+  { owner, name }: RepositoryName,
+  tarPath: string,
+  ref = "HEAD",
+): Promise<{ bytes: number }> {
   // HEAD is the default branch, whatever it's called. The commit it resolved
   // to is read from the archive itself, so what's recorded is what was read.
-  const url = `https://codeload.github.com/${owner}/${name}/tar.gz/HEAD`;
+  const url = `https://codeload.github.com/${owner}/${name}/tar.gz/${ref}`;
   let response: Response;
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) });

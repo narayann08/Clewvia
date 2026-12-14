@@ -4,6 +4,7 @@ import { ai, MODELS } from "../ai/client";
 import { tracing } from "../ai/tracing";
 import type { RepositoryName } from "../pipeline/github";
 import { readSource } from "./github";
+import { scoreRun } from "./live";
 import type { Question } from "./question";
 
 export interface Explanation {
@@ -25,13 +26,17 @@ export function explain(
   repository: RepositoryName,
   commit: string,
   cache: ExplanationCache,
+  model: string = MODELS.explain,
 ): Promise<Explanation> {
   const run = traceable(
     async ({ key, model }: { subject: string; key: string; model: string }): Promise<Explanation> => {
       const stored = await cache.read(key, model);
       if (stored !== null) return { body: stored, model, cached: true, notStored: null };
 
-      const body = await ask(question, repository, commit, model);
+      const shown = await shownToModel(question, repository, commit);
+      const body = await ask(question.instructions, shown, model);
+      // Only a fresh answer: a stored one was scored when it was written.
+      scoreRun(body, shown);
       let notStored: string | null = null;
       try {
         await cache.write(key, model, body);
@@ -44,13 +49,14 @@ export function explain(
     },
     { name: question.name, run_type: "chain", tracingEnabled: tracing },
   );
-  return run({ subject: question.subject, key: question.key, model: MODELS.explain });
+  return run({ subject: question.subject, key: question.key, model });
 }
 
 /** Someone is waiting. Retries of a busy model, each slow to fail, could otherwise take minutes. */
 const TIME_LIMIT = 60_000;
 
-async function ask(question: Question, repository: RepositoryName, commit: string, model: string): Promise<string> {
+/** Everything the model is given to answer from. A path that isn't in here is one it wasn't shown. */
+export async function shownToModel(question: Question, repository: RepositoryName, commit: string): Promise<string> {
   const sources = await Promise.all(
     question.sources.map(async ({ path, limit }) => {
       const bytes = await readSource(repository, commit, path);
@@ -61,6 +67,10 @@ async function ask(question: Question, repository: RepositoryName, commit: strin
         : `<source path="${path}">\n${text}\n</source>`;
     }),
   );
+  return `${question.facts}\n\n${sources.join("\n\n")}`;
+}
+
+async function ask(instructions: string, shown: string, model: string): Promise<string> {
   const signal = AbortSignal.timeout(TIME_LIMIT);
   const completion = await ai.chat.completions
     .create(
@@ -68,8 +78,8 @@ async function ask(question: Question, repository: RepositoryName, commit: strin
         model,
         reasoning_effort: "low",
         messages: [
-          { role: "system", content: question.instructions },
-          { role: "user", content: `${question.facts}\n\n${sources.join("\n\n")}` },
+          { role: "system", content: instructions },
+          { role: "user", content: shown },
         ],
       },
       { signal },
