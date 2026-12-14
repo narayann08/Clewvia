@@ -1,6 +1,7 @@
 import type { ParsedFile } from "@/parser/contract";
 import { contentKey } from "../ai/cache";
 import { categoryName, categoryOf } from "../map/categories";
+import type { Gaps } from "../map/coverage";
 import type { Neighbours } from "../map/details";
 import { compareStrings, type FolderGroup } from "../map/fold";
 
@@ -31,17 +32,17 @@ Say what is there. Don't judge the code's quality, suggest changes, or guess at 
 
 const FILE_INSTRUCTIONS = `You explain one file of a codebase to a developer who has just opened it.
 
-You get the file's source, every file in the repository it imports, and every file that imports it. Those lists come from a parser and are complete. You see the neighbours' paths, not their source, so say only what this file's own source and those paths support.
+You get the file's source, every file in the repository it imports, and every file that imports it. Those lists are the imports a parser followed, among the files it read. You are also told how much it missed. You see the neighbours' paths, not their source, so say only what this file's own source and those paths support.
 
-In 80 to 160 words: what the file does, then its place among its neighbours: what it takes from the files it imports, and who relies on it and for what. Name the neighbours that matter most. If a list is empty, say what that means for this file.
+In 80 to 160 words: what the file does, then its place among its neighbours: what it takes from the files it imports, and who relies on it and for what. Name the neighbours that matter most. If a list is empty, say what that means for this file, and no more than the list supports: where imports or files were missed, say none were found, not that there are none.
 
 ${FORMAT}`;
 
 const FOLDER_INSTRUCTIONS = `You explain one folder of a codebase to a developer deciding whether to open it.
 
-You get every file in the folder, how the files outside it import the ones inside, which outside files it imports, and how its most imported files begin. The lists come from a parser.
+You get every file in the folder, how the files outside it import the ones inside, which outside files it imports, and how its most imported files begin. The lists are the imports a parser followed, among the files it read. You are also told how much it missed.
 
-Answer two questions about the folder as a whole, in 100 to 180 words. First, what is in here: what the files have in common, and the few groups they fall into. Second, why the rest of the repository points at it: which of its files are imported from outside, and what they offer. If little or nothing outside imports it, say so instead. Talk about "this folder". Don't summarise a single file or walk through the files one at a time.
+Answer two questions about the folder as a whole, in 100 to 180 words. First, what is in here: what the files have in common, and the few groups they fall into. Second, why the rest of the repository points at it: which of its files are imported from outside, and what they offer. If little or nothing outside imports it, say so instead; where imports or files were missed, say none were found, not that there are none. Talk about "this folder". Don't summarise a single file or walk through the files one at a time.
 
 ${FORMAT}`;
 
@@ -57,6 +58,15 @@ function some(items: readonly string[], limit: number): string {
   return items.length > limit ? `${shown} and ${items.length - limit} more` : shown;
 }
 
+/** What the lists can't show, so an empty one isn't read as proof. The banner's own counts. */
+function missed(gaps: Gaps): string {
+  return `Missing from these lists, across the whole repository:
+- imports that couldn't be followed to a file: ${gaps.unresolved.length}
+- imports of a source file that wasn't read: ${gaps.toUnread}
+- files not read: ${gaps.unreadFiles.length}
+- archive entries not unpacked: ${gaps.notExtracted.length}`;
+}
+
 type Files = ReadonlyMap<string, ParsedFile>;
 
 function at(files: Files, path: string): ParsedFile {
@@ -65,7 +75,13 @@ function at(files: Files, path: string): ParsedFile {
   return file;
 }
 
-export function fileQuestion(repository: string, file: ParsedFile, neighbours: Neighbours, files: Files): Question {
+export function fileQuestion(
+  repository: string,
+  file: ParsedFile,
+  neighbours: Neighbours,
+  files: Files,
+  gaps: Gaps,
+): Question {
   // Every neighbour, however many: a list cut short would have the model
   // describing a file by whichever ones came first.
   const facts = `Repository: ${repository}
@@ -75,7 +91,9 @@ It imports ${neighbours.imports.length} files in this repository:
 ${list(neighbours.imports.map((path) => named(at(files, path))))}
 
 It is imported by ${neighbours.importedBy.length} files in this repository:
-${list(neighbours.importedBy.map((path) => named(at(files, path))))}`;
+${list(neighbours.importedBy.map((path) => named(at(files, path))))}
+
+${missed(gaps)}`;
   return {
     name: "Explain file",
     subject: `${repository} ${file.path}`,
@@ -97,6 +115,7 @@ export function folderQuestion(
   group: FolderGroup,
   neighbours: ReadonlyMap<string, Neighbours>,
   files: Files,
+  gaps: Gaps,
 ): Question {
   const inside = new Set(group.files);
   const members = group.files.map((path) => {
@@ -128,7 +147,9 @@ ${importers.size} files outside this folder import ${pointedAt.length} of the fi
 ${list(pointedAt.map((m) => `${m.file.path} is imported by ${m.importers.length}: ${some(m.importers, IMPORTERS_NAMED)}`))}
 
 It imports ${imports.length} files outside this folder${imports.length > IMPORTS_NAMED ? `, the ${IMPORTS_NAMED} most used being` : ""}:
-${list(imports.slice(0, IMPORTS_NAMED).map(([path, n]) => `${path}, by ${n} of its files`))}`;
+${list(imports.slice(0, IMPORTS_NAMED).map(([path, n]) => `${path}, by ${n} of its files`))}
+
+${missed(gaps)}`;
 
   // Where nothing outside points in, the files the others in here rest on.
   const openings = (
@@ -136,12 +157,13 @@ ${list(imports.slice(0, IMPORTS_NAMED).map(([path, n]) => `${path}, by ${n} of i
       ? pointedAt.map((m) => m.file)
       : members.map((m) => m.file).sort((a, b) => b.fanIn - a.fanIn || compareStrings(a.path, b.path))
   ).slice(0, OPENINGS);
+  const sources = openings.map((file) => ({ path: file.path, limit: OPENING }));
   return {
     name: "Explain folder",
     subject: `${repository} ${name}`,
-    key: contentKey([FOLDER_INSTRUCTIONS, facts, ...members.map((m) => m.file.hash)]),
+    key: contentKey([FOLDER_INSTRUCTIONS, facts, JSON.stringify(sources), ...members.map((m) => m.file.hash)]),
     instructions: FOLDER_INSTRUCTIONS,
     facts,
-    sources: openings.map((file) => ({ path: file.path, limit: OPENING })),
+    sources,
   };
 }

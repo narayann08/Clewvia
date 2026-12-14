@@ -17,6 +17,7 @@ const OPENING = 1500;
 const AT_ONCE = 4;
 /** A large repository can hit this. What was answered is cached, so running it again carries on. */
 const TIME_LIMIT = 120_000;
+const OUT_OF_TIME = `Labelling stopped at its ${TIME_LIMIT / 1000} second limit`;
 /** Each has already been retried. Past this it's the service, not the batch. */
 const MAX_FAILURES = 3;
 
@@ -76,24 +77,26 @@ export async function labelFiles(
   let failures = 0;
   let failure: string | null = null;
   let next = 0;
+  const recordFailure = (error: unknown) => {
+    failures++;
+    console.error("Labelling a batch of files failed:", error);
+    failure = signal.aborted ? OUT_OF_TIME : describeFailure(error);
+  };
   const work = async () => {
     for (;;) {
       const batch = batches[next++];
-      if (batch === undefined || failures >= MAX_FAILURES) return;
-      if (signal.aborted) {
-        failure = `Labelling stopped at its ${TIME_LIMIT / 1000} second limit`;
-        return;
-      }
+      if (batch === undefined) return;
+      // Past either limit the model isn't asked, but what's cached is still read.
+      const mayAsk = failures < MAX_FAILURES && !signal.aborted;
       try {
-        const answered = await labelBatch(framework, batch, cache, signal);
+        const { answered, failed } = await labelBatch(framework, batch, cache, mayAsk ? signal : null);
         for (const [path, answer] of answered) answers.set(path, answer);
-        if (answered.size < batch.length) failure ??= "The model left files out of its answer";
+        if (failed !== null) recordFailure(failed.error);
+        else if (answered.size < batch.length) {
+          failure ??= signal.aborted ? OUT_OF_TIME : "The model left files out of its answer";
+        }
       } catch (error) {
-        failures++;
-        console.error("Labelling a batch of files failed:", error);
-        failure = signal.aborted
-          ? `Labelling stopped at its ${TIME_LIMIT / 1000} second limit`
-          : describeFailure(error);
+        recordFailure(error);
       }
     }
   };
@@ -109,13 +112,16 @@ export async function labelFiles(
 /**
  * One batch, as one recorded run. The cache is read inside it, so a batch
  * that was all known is a run with no model call in it, not a missing run.
+ * Without a signal the model isn't asked. When asking fails, what was cached
+ * still comes back, with the failure beside it.
  */
 async function labelBatch(
   framework: Framework,
   batch: readonly Keyed[],
   cache: LabelCache,
-  signal: AbortSignal,
-): Promise<Map<string, LabelAnswer>> {
+  signal: AbortSignal | null,
+): Promise<{ answered: Map<string, LabelAnswer>; failed: { error: unknown } | null }> {
+  let failed: { error: unknown } | null = null;
   const run = traceable(
     async ({ framework }: { framework: Framework; model: string; files: string[] }) => {
       const known = await cache.read(
@@ -123,18 +129,40 @@ async function labelBatch(
         MODELS.label,
       );
       const asked = batch.filter((f) => !known.has(f.key));
-      const fresh = asked.length === 0 ? new Map<string, LabelAnswer>() : await ask(framework, asked, signal);
-      if (fresh.size > 0) await cache.write(fresh, MODELS.label);
+      let fresh = new Map<string, LabelAnswer>();
+      if (asked.length > 0 && signal !== null) {
+        try {
+          fresh = await ask(framework, asked, signal);
+        } catch (error) {
+          failed = { error };
+        }
+      }
+      let notCached: string | null = null;
+      if (fresh.size > 0) {
+        try {
+          await cache.write(fresh, MODELS.label);
+        } catch (error) {
+          // The answers are good, so this run keeps them. The next one asks again.
+          console.error("Labels were used but not cached:", error);
+          notCached = describeFailure(error);
+        }
+      }
       const labels = batch.flatMap((f) => {
         const answer = known.has(f.key) ? known.get(f.key) : fresh.get(f.key);
         return answer === undefined ? [] : [{ path: f.path, role: answer }];
       });
-      return { fromCache: known.size, asked: asked.length, labels };
+      return {
+        fromCache: known.size,
+        asked: signal === null ? 0 : asked.length,
+        failure: failed === null ? null : describeFailure(failed.error),
+        notCached,
+        labels,
+      };
     },
     { name: "Label files", run_type: "chain", tracingEnabled: tracing },
   );
   const { labels } = await run({ framework, model: MODELS.label, files: batch.map((f) => f.path) });
-  return new Map(labels.map((l) => [l.path, l.role]));
+  return { answered: new Map(labels.map((l) => [l.path, l.role])), failed };
 }
 
 async function ask(

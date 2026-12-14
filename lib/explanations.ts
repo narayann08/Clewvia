@@ -4,6 +4,7 @@ import { createDatabaseClient, requestingOrgId } from "./database";
 import { explain, type Explanation } from "./explain/explain";
 import { checkFreshness, type Freshness } from "./explain/github";
 import { fileQuestion, folderQuestion, type Question } from "./explain/question";
+import { findGaps } from "./map/coverage";
 import { neighbourIndex } from "./map/details";
 import { foldFolders } from "./map/fold";
 import { createServerWriter } from "./pipeline/writer";
@@ -36,6 +37,7 @@ export async function explainSubject(analysisId: string, commit: string, subject
   const { files, edges } = graph.result;
   const fileAt = new Map(files.map((f) => [f.path, f]));
   const neighbours = neighbourIndex(files, edges);
+  const gaps = findGaps(graph.result.coverage, graph.notExtracted);
 
   let question: Question;
   let checked: { path: string; hash: string } | null = null;
@@ -43,13 +45,13 @@ export async function explainSubject(analysisId: string, commit: string, subject
     const file = fileAt.get(subject.path);
     const around = neighbours.get(subject.path);
     if (file === undefined || around === undefined) throw new ExplainError(`${subject.path} isn't on this map.`);
-    question = fileQuestion(`${owner}/${name}`, file, around, fileAt);
+    question = fileQuestion(`${owner}/${name}`, file, around, fileAt, gaps);
     checked = file;
   } else {
     // Folded again from the same files, so it's the folder the map drew.
     const group = foldFolders(files).groups.find((g) => g.folder === subject.path);
     if (group === undefined) throw new ExplainError(`${subject.path} isn't a folder on this map.`);
-    question = folderQuestion(`${owner}/${name}`, group, neighbours, fileAt);
+    question = folderQuestion(`${owner}/${name}`, group, neighbours, fileAt, gaps);
   }
 
   const cache = explanationCache(await createDatabaseClient(), createServerWriter(), await requestingOrgId());

@@ -117,15 +117,20 @@ function prose(text: string, bold: boolean, places: Places): Inline[] {
   return out;
 }
 
+/** Characters tried off each end of a word. */
+const MOST_TRIMMED = 8;
+
 /**
  * The path in a word, if it holds one. Punctuation comes off the ends a
  * character at a time, trying what's left each time, because brackets and dots
- * are also how real paths begin and end: app/(shop)/[id]/page.tsx.
+ * are also how real paths begin and end: app/(shop)/[id]/page.tsx. Only so
+ * many come off each end: every pairing is tried, and a model stuck repeating
+ * a bracket would otherwise hold up the page.
  */
 function pathIn(token: string, bold: boolean, places: Places): { start: number; link: Inline } | null {
   for (let start = 0; start === 0 || /[([{"'“‘]/.test(token[start - 1] ?? ""); start++) {
-    if (start >= token.length) return null;
-    for (let end = token.length; end > start; end--) {
+    if (start >= token.length || start > MOST_TRIMMED) return null;
+    for (let end = token.length; end > start && end >= token.length - MOST_TRIMMED; end--) {
       const text = token.slice(start, end);
       const link = place(text, text, bold, places, false);
       if (link !== null) return { start, link };
@@ -137,7 +142,8 @@ function pathIn(token: string, bold: boolean, places: Places): { start: number; 
 
 /** Only an exact match is a link. A near one would be a guess about which file was meant. */
 function place(text: string, path: string, bold: boolean, places: Places, isCode: boolean): Inline | null {
-  const plain = path.replace(/^\.?\//, "");
+  // The map calls the root folder "."; "./" is how it's written.
+  const plain = path === "./" ? "." : path.replace(/^\.?\//, "");
   if (places.files.has(plain)) return { kind: "file", text, path: plain, bold };
   // In prose, "lib" is also a word: a folder needs a slash to be one.
   const folder = plain.replace(/\/$/, "");
