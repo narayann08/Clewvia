@@ -18,9 +18,13 @@ import {
 } from "@/lib/map/view";
 import type { Labelling } from "@/lib/labels";
 import type { NotExtracted } from "@/lib/pipeline/archive";
+import { RerunButton } from "@/components/analyses/rerun-button";
+import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
+import { PAGE, PAGE_BAR } from "@/components/page";
 import { CoverageBanner } from "./coverage-banner";
 import { DependencyMap } from "./dependency-map";
 import { DetailPane } from "./detail-pane";
+import { Legend } from "./legend";
 import type { MapActions } from "./nodes";
 import { Rail } from "./rail";
 import { RouteTable } from "./route-table";
@@ -50,9 +54,10 @@ export interface ExplorerProps {
   tracing: boolean;
 }
 
-// The rail, the map and the detail pane, which share a selection, a pointer
-// and a lens, so one component holds all three. Renders the shell's three
-// cells.
+// The analysis screen. In the app's bar, what was read and at which commit,
+// there whatever is selected. Under it three fixed columns: a rail of file
+// categories, the map, and a detail pane. They share a selection, a pointer and
+// a lens, so one component holds all three.
 export function Explorer({
   analysisId,
   commit,
@@ -153,18 +158,25 @@ export function Explorer({
 
   return (
     <>
-      <Rail
-        framework={adapter}
-        files={files.length}
-        categories={categories}
-        lens={lens}
-        pick={(id) => setLens((current) => (current === id ? null : id))}
-      />
-      <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
-        <CentreTabs
-          centre={centre}
-          show={setCentre}
-          routes={EXTRACTS_ROUTES[adapter] ? routes.length : null}
+      <div className={PAGE_BAR}>
+        <h1 className="min-w-0 truncate font-mono text-[13px] font-medium max-md:basis-full" title={repository}>
+          {repository}
+        </h1>
+        <span className="shrink-0 font-mono text-[12px] text-ink-muted" title={commit}>
+          {commit.slice(0, 7)}
+        </span>
+        <CentreTabs centre={centre} show={setCentre} routes={EXTRACTS_ROUTES[adapter] ? routes.length : null} />
+        <div className="ml-auto shrink-0">
+          <RerunButton analysisId={analysisId} />
+        </div>
+      </div>
+      <main className={`${PAGE} grid grid-cols-[208px_minmax(0,1fr)_336px] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)_minmax(0,0.8fr)]`}>
+        <Rail
+          framework={adapter}
+          files={files.length}
+          categories={categories}
+          lens={lens}
+          pick={(id) => setLens((current) => (current === id ? null : id))}
         />
         <div className="relative min-h-0 min-w-0">
           {/* The map stays mounted under the table, so going back to it finds
@@ -173,7 +185,7 @@ export function Explorer({
             {/* The banner takes its own row, so it never covers part of the map. */}
             <CoverageBanner gaps={gaps} />
             {/* The second row whether or not there's a banner in the first. */}
-            <div className="row-start-2 min-h-0 min-w-0">
+            <div className="relative row-start-2 min-h-0 min-w-0">
               <DependencyMap
                 framework={adapter}
                 view={view}
@@ -184,6 +196,7 @@ export function Explorer({
                 actions={actions}
                 linked={linkedEndpoint(hover, view)}
               />
+              <Legend />
             </div>
           </div>
           {centre === "routes" && (
@@ -199,26 +212,26 @@ export function Explorer({
             </div>
           )}
         </div>
-      </div>
-      <DetailPane
-        analysisId={analysisId}
-        commit={commit}
-        labelled={labelled}
-        labelling={labelling}
-        tracing={tracing}
-        repository={repository}
-        adapter={adapter}
-        files={files}
-        edges={edges}
-        routes={routes}
-        routesNotExtracted={coverage.routesNotExtracted}
-        folding={folding}
-        selection={selection}
-        hovered={(path) => hovers(hover, path, view, groupOf)}
-        select={actions.selectFile}
-        openFolder={actions.open}
-        hover={(path) => setHover(path === null ? null : { kind: "file", path })}
-      />
+        <DetailPane
+          analysisId={analysisId}
+          commit={commit}
+          labelled={labelled}
+          labelling={labelling}
+          tracing={tracing}
+          repository={repository}
+          adapter={adapter}
+          files={files}
+          edges={edges}
+          routes={routes}
+          routesNotExtracted={coverage.routesNotExtracted}
+          folding={folding}
+          selection={selection}
+          hovered={(path) => hovers(hover, path, view, groupOf)}
+          select={actions.selectFile}
+          openFolder={actions.open}
+          hover={(path) => setHover(path === null ? null : { kind: "file", path })}
+        />
+      </main>
     </>
   );
 }
@@ -230,7 +243,7 @@ function CentreTabs({ centre, show, routes }: { centre: Centre; show(centre: Cen
     { id: "routes", name: "Routes", count: routes },
   ] as const satisfies readonly { id: Centre; name: string; count: number | null }[];
   return (
-    <div role="tablist" aria-label="Centre view" className="flex h-7 items-end gap-3 border-b border-line bg-panel px-3">
+    <div role="tablist" aria-label="Centre view" className={`${TRAY} ml-2 max-md:ml-0`}>
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -238,12 +251,10 @@ function CentreTabs({ centre, show, routes }: { centre: Centre; show(centre: Cen
           role="tab"
           aria-selected={centre === t.id}
           onClick={() => show(t.id)}
-          className={`-mb-px flex h-7 items-center gap-1.5 border-b text-xs ${
-            centre === t.id ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"
-          }`}
+          className={`${CHOICE} ${centre === t.id ? CHOICE_ON : CHOICE_OFF}`}
         >
           {t.name}
-          {t.count !== null && <span className="text-ink-muted tabular-nums">{t.count}</span>}
+          {t.count !== null && <span className="font-normal text-ink-muted tabular-nums">{t.count}</span>}
         </button>
       ))}
     </div>

@@ -1,213 +1,410 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { MapFigure, ReachFigure, ResolveFigure } from "@/components/landing/figures";
+import { AppWindow } from "@/components/landing/app-window";
+import {
+  AskPanel,
+  DependedFigure,
+  ExplainPanel,
+  KindsFigure,
+  ReachFigure,
+  ResolveFigure,
+} from "@/components/landing/figures";
 import { RepositoryForm } from "@/components/landing/repository-form";
-import { ThemeControl } from "@/components/theme";
+import { Reveal } from "@/components/landing/reveal";
+import {
+  CodeIcon,
+  DownloadIcon,
+  FileIcon,
+  GaugeIcon,
+  ListIcon,
+  LockIcon,
+  LooseEndIcon,
+  RouteIcon,
+  SpeechIcon,
+  TiedIcon,
+} from "@/components/icons";
+import { COLUMN, SECTIONS, SiteFooter, SiteHeader } from "@/components/site";
 import { categoryName, swatchClass } from "@/lib/map/categories";
-import { EXTRACTS_ROUTES, FRAMEWORK_NAME, FRAMEWORKS, PRIMARY } from "@/parser/adapters/taxonomy";
+import { EXTRACTS_ROUTES, FRAMEWORK_NAME, FRAMEWORKS, PRIMARY, type Framework } from "@/parser/adapters/taxonomy";
 
 // What "/" shows to someone signed out; the proxy puts it there. Everything it
 // says has to be something the product does, so a change there may need one here.
 
 export const metadata: Metadata = {
   title: "Clewvia: a map of the code you didn't write",
-  description: "Paste a public TypeScript or JavaScript repository and see its folders, files and imports as a map.",
+  description:
+    "Paste a public TypeScript or JavaScript repository and see its folders, files and imports as a map. Then ask about it, and have any file explained from what's really around it.",
 };
 
-const COLUMN = "mx-auto w-full max-w-[1140px] px-6";
-const BESIDE = "grid items-center gap-12 lg:grid-cols-2 lg:gap-20";
-const HEADING = "text-[clamp(1.625rem,1.2rem+1.8vw,2.5rem)] leading-[1.1] font-semibold tracking-[-0.025em] text-balance";
+const HEADING = "text-[clamp(1.875rem,1.25rem+2.2vw,2.75rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-balance";
 const TEXT = "text-base leading-relaxed text-ink-muted";
-// A paragraph beside a figure, and one across a whole section.
-const NARROW = `max-w-[46ch] ${TEXT}`;
-const WIDE = `max-w-[64ch] ${TEXT}`;
+const CARD = "rounded-2xl border border-line bg-panel";
+const CARD_HEADING = "text-xl leading-7 font-semibold";
+
+/** What each side does, in the one place the page sets them next to each other. */
+const SIDES = [
+  {
+    name: "The parser",
+    says: "Draws the map",
+    facts: [
+      { Icon: TiedIcon, text: "Every line is an import it followed to a file that's really there" },
+      { Icon: LooseEndIcon, text: "An import it can't follow gets no line. It's counted, with the reason" },
+      { Icon: CodeIcon, text: "Kinds of file come from a framework's own conventions, not from a guess" },
+    ],
+  },
+  {
+    name: "The AI",
+    says: "Reads the map",
+    facts: [
+      { Icon: SpeechIcon, text: "Explains a file from its source and the files really around it" },
+      { Icon: ListIcon, text: "Answers questions by looking things up on the map, and shows each lookup" },
+      { Icon: FileIcon, text: "Labels files no convention names, and the map says which labels are its" },
+    ],
+  },
+];
 
 const STEPS = [
   {
+    Icon: DownloadIcon,
     name: "Fetch",
     text: "The repository's default branch is downloaded from GitHub, with no token and no access to your account.",
   },
   {
+    Icon: CodeIcon,
     name: "Parse",
     text: "The TypeScript and JavaScript in it is read for imports, re-exports, dynamic imports and require calls.",
   },
   {
+    Icon: TiedIcon,
     name: "Resolve",
     text: "Each import is followed to the file it names. One that can't be is left off the map and counted, with the reason.",
   },
   {
+    Icon: SpeechIcon,
     name: "Explain",
     text: "A model labels files no convention names, and writes explanations when you ask. It never adds a line.",
   },
 ];
 
+/** A name each framework's own convention gives away, and what about it does. */
+const CONVENTION: Record<Exclude<Framework, "none">, { example: string; by: string }> = {
+  nextjs: { example: "app/blog/page.tsx", by: "its place in app/" },
+  nestjs: { example: "users.controller.ts", by: "its suffix" },
+  express: { example: "services/user.service.js", by: "its folder" },
+  react: { example: "useSession.ts", by: "its name" },
+};
+
 const REFUSALS = [
   {
+    Icon: LooseEndIcon,
     name: "Guess a connection",
     text: "A map that's ninety percent right is no use if you can't tell which ten percent is wrong. If an import can't be followed to a file, there's no line, and the map says how many are missing.",
   },
   {
+    Icon: GaugeIcon,
     name: "Grade your code",
     text: "No scores, no severity, no issues found. Once there's a number, people argue with the number instead of reading the map.",
   },
   {
+    Icon: ListIcon,
     name: "Let a model walk the map",
     text: "Ask a question and the model picks what to look up. The lookups are arithmetic over the parsed imports, and each one is listed above the answer.",
   },
   {
+    Icon: RouteIcon,
     name: "Show half a route",
     text: "If a route's method and full path can't both be read from the code, it isn't shown as a route. It's counted as not extracted.",
   },
   {
+    Icon: LockIcon,
     name: "Open private repositories",
     text: "That would mean holding a token to your code. Signing in says who you are and nothing more.",
   },
   {
+    Icon: FileIcon,
     name: "Read other languages",
     text: "TypeScript and JavaScript only. Getting one language right is the point.",
   },
 ];
 
-function Section({ children }: { children: ReactNode }) {
+function Section({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <section className="border-t border-line">
-      <div className={`${COLUMN} py-20 md:py-32`}>{children}</div>
+    // Clear of the header when it's jumped to.
+    <section id={id} className="scroll-mt-16 border-t border-line">
+      <div className={`${COLUMN} py-16 md:py-28`}>{children}</div>
     </section>
+  );
+}
+
+/** A section's name, what it says, and a sentence on it, from the left edge. */
+function Intro({ label, title, children }: { label: string; title: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="max-w-[720px]">
+      <p className="text-[15px] font-medium text-accent">{label}</p>
+      <h2 className={`pt-3 ${HEADING}`}>{title}</h2>
+      {children && <p className={`max-w-[60ch] pt-5 ${TEXT}`}>{children}</p>}
+    </div>
+  );
+}
+
+/** One feature: words on one side, the app's own pane on the other. */
+function Feature({
+  id,
+  label,
+  title,
+  text,
+  points,
+  figure,
+  flip = false,
+}: {
+  id: string;
+  label: string;
+  title: string;
+  text: string;
+  points: string[];
+  figure: ReactNode;
+  flip?: boolean;
+}) {
+  return (
+    <div
+      id={id}
+      className={`grid scroll-mt-24 items-center gap-x-16 gap-y-10 ${
+        flip ? "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]" : "lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+      }`}
+    >
+      <div className={flip ? "lg:order-2" : ""}>
+        <p className="text-[15px] font-medium text-accent">{label}</p>
+        <h3 className="pt-3 text-[clamp(1.625rem,1.2rem+1.4vw,2.25rem)] leading-[1.12] font-semibold tracking-[-0.015em] text-balance">
+          {title}
+        </h3>
+        <p className={`max-w-[46ch] pt-4 ${TEXT}`}>{text}</p>
+        <ul className="space-y-2 pt-6">
+          {points.map((point) => (
+            <li key={point} className="flex gap-3 leading-6">
+              <span aria-hidden className="mt-2.5 h-px w-4 shrink-0 bg-accent" />
+              {point}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Reveal>{figure}</Reveal>
+    </div>
   );
 }
 
 export default function LandingPage() {
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-line bg-panel">
-        <div className={`${COLUMN} flex h-12 items-center gap-3`}>
-          <span className="font-mono text-sm font-semibold">clewvia</span>
-          <div className="ml-auto flex items-center gap-3">
-            <ThemeControl />
-            <Link
-              href="/sign-in"
-              className="flex h-6 items-center rounded border border-line bg-raised px-2.5 text-xs whitespace-nowrap"
-            >
-              Sign in
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader sections={SECTIONS} />
 
       <main>
-        <div className={`${COLUMN} ${BESIDE} py-16 lg:min-h-[calc(100svh-6rem)]`}>
-          <div className="min-w-0">
-            <h1 className="text-[clamp(2.25rem,1.5rem+3vw,3.5rem)] leading-[1.06] font-semibold tracking-[-0.035em] text-balance">
-              See the shape of code you didn&apos;t write
+        <section className="overflow-hidden">
+          <div className="mx-auto max-w-[1000px] px-6 pt-20 text-center md:pt-28">
+            <h1 className="rise text-[clamp(2.75rem,1.2rem+4.8vw,5.25rem)] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">
+              See the shape of code <span className="block text-accent">you didn&apos;t write</span>
             </h1>
-            <p className={`${NARROW} pt-6 pb-8`}>
-              Paste a public TypeScript or JavaScript repository and get a map of it: folders as boxes, imports as the
-              lines between them. Every line comes from parsing the code.
+            <p className="rise mx-auto max-w-[36em] pt-6 text-[18px] leading-relaxed text-ink-muted [animation-delay:80ms]">
+              Paste a public TypeScript or JavaScript repository. A parser turns its imports into a map you can open folder
+              by folder, then AI explains any file and answers your questions, using only what the parser found.
             </p>
-            <div className="max-w-[30rem]">
-              <RepositoryForm />
+            <div className="rise mx-auto max-w-[660px] pt-8 text-left [animation-delay:160ms]">
+              <RepositoryForm centred />
             </div>
           </div>
-          <MapFigure />
-        </div>
+          <div id="map" className={`${COLUMN} rise scroll-mt-20 pt-10 pb-20 md:pb-28 [animation-delay:240ms]`}>
+            <AppWindow />
+          </div>
+        </section>
 
-        <Section>
-          <div className={BESIDE}>
-            <div className="min-w-0">
-              <h2 className={HEADING}>Pick a file and see what depends on it</h2>
-              <div className="space-y-4 pt-6">
-                <p className={NARROW}>
-                  Open a folder and it becomes its files. Select one, and its lines take a colour:{" "}
-                  <span className="text-incoming">green from the files that import it</span>,{" "}
-                  <span className="text-outgoing">amber to the files it imports</span>.
+        <Section id="different">
+          <Intro label="Why it's different" title="The parser draws the map. The AI only reads it">
+            Asked to describe a codebase, a model fills gaps with something plausible. Here it doesn&apos;t get the
+            chance: every line comes from an import the parser followed, and the AI works on top of that map, held to it.
+          </Intro>
+          <div className="mt-12 grid gap-4 md:grid-cols-2">
+            {SIDES.map((side) => (
+              <div key={side.name} className={`${CARD} p-6 md:p-8`}>
+                <p className="flex items-baseline justify-between gap-4">
+                  <span className={CARD_HEADING}>{side.name}</span>
+                  <span className="font-mono text-[12px] text-ink-muted">{side.says}</span>
                 </p>
-                <p className={NARROW}>
-                  Blast radius lists what a change could reach, up to two imports away. Dependency chain lists what the
-                  file needs, the same distance the other way.
-                </p>
-                <p className={NARROW}>
-                  Ask for an explanation and get one written from that file and its real neighbours. Or ask the whole
-                  repository a question and watch the answer being looked up.
-                </p>
+                <ul className="mt-6 divide-y divide-line border-t border-line">
+                  {side.facts.map(({ Icon, text }) => (
+                    <li key={text} className="flex gap-3 py-4 leading-6 last:pb-0">
+                      <Icon className="mt-1 size-4 shrink-0 text-accent" />
+                      {text}
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-            <ReachFigure />
+            ))}
           </div>
         </Section>
 
-        <Section>
-          <div className={BESIDE}>
-            <div className="min-w-0">
-              <h2 className={HEADING}>The parser draws the map. The AI only describes it.</h2>
-              <ol className="space-y-5 pt-8">
-                {STEPS.map((step, i) => (
-                  <li key={step.name} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 text-base leading-relaxed">
-                    <span aria-hidden className="text-ink-muted tabular-nums">
-                      {i + 1}
-                    </span>
-                    <div>
-                      <h3 className="font-medium">{step.name}</h3>
-                      <p className={NARROW}>{step.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+        <section id="ask" className="scroll-mt-16 border-t border-line">
+          <div className={`${COLUMN} space-y-24 py-16 md:space-y-32 md:py-28`}>
+            <Feature
+              id="ask-a-question"
+              label="Ask"
+              title="Ask the repository a question in words"
+              text="The model picks what to look up on the map, and every lookup is listed above the answer it led to. A path in the answer selects that file on the map."
+              points={[
+                "Looks up paths, roles, imports, routes and what a change could reach",
+                "Says when a lookup failed or came back cut short, and leaves that part unanswered",
+                "Doesn't know what the code inside a file does: that's what Explain is for",
+              ]}
+              figure={<AskPanel />}
+            />
+            <Feature
+              id="explain"
+              flip
+              label="Explain"
+              title="Have any file or folder explained"
+              text="A model writes it from the file's source and the files that really import it or are imported by it. It's told never to name a file it wasn't given, and each explanation is checked for one."
+              points={[
+                "Kept, so the next person to open it reads the same words",
+                "Says when the file has changed since it was written",
+                "Every path in it selects that file on the map",
+              ]}
+              figure={<ExplainPanel />}
+            />
+          </div>
+        </section>
+
+        <Section id="what">
+          <Intro label="On the map" title="Pick a file and see what depends on it">
+            Open a folder and it becomes its files. Select one, and its lines take a colour:{" "}
+            <span className="text-incoming">green from the files that import it</span>,{" "}
+            <span className="text-outgoing">amber to the files it imports</span>.
+          </Intro>
+
+          <div className={`${CARD} mt-12 p-6 md:p-8`}>
+            <h3 className={CARD_HEADING}>What a change could reach</h3>
+            <p className={`max-w-[64ch] pt-2 pb-8 ${TEXT}`}>
+              Blast radius lists the files that import this one, then the files that import those. Dependency chain lists
+              what it needs, the same two steps the other way.
+            </p>
+            <Reveal>
+              <ReachFigure />
+            </Reveal>
+          </div>
+
+          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+            <div className={`${CARD} flex flex-col p-6 md:p-8`}>
+              <h3 className={CARD_HEADING}>Where to start reading</h3>
+              <p className={`max-w-[46ch] pt-2 pb-8 ${TEXT}`}>
+                With nothing selected, the pane lists the files most others import, and the files nothing imports.
+              </p>
+              <Reveal>
+                <DependedFigure />
+              </Reveal>
             </div>
-            <ResolveFigure />
+            <div className={`${CARD} flex flex-col p-6 md:p-8`}>
+              <h3 className={CARD_HEADING}>One kind of file at a time</h3>
+              <p className={`max-w-[46ch] pt-2 pb-8 ${TEXT}`}>
+                Pick a kind beside the map and the folders holding it stay lit, each saying how many of its files match.
+              </p>
+              <Reveal>
+                <KindsFigure />
+              </Reveal>
+            </div>
           </div>
         </Section>
 
-        <Section>
-          <h2 className={HEADING}>It knows four frameworks by their conventions</h2>
-          <p className={`${WIDE} pt-6`}>
+        <Section id="how">
+          <Intro label="How it works" title="From a repository address to a map in four steps" />
+          <ol className="mt-12 grid border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map(({ Icon, name, text }, i) => (
+              <li key={name} className="border-line py-6 max-lg:border-b sm:pr-8 lg:not-first:border-l lg:not-first:pl-8">
+                <p className="flex items-center gap-3">
+                  <span className="font-mono text-[12px] text-ink-muted">0{i + 1}</span>
+                  <Icon className="size-4 text-accent" />
+                  <span className="text-lg font-semibold">{name}</span>
+                </p>
+                <p className={`pt-3 ${TEXT}`}>{text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className={`${CARD} mt-10 grid items-center gap-x-16 gap-y-8 p-6 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}>
+            <div>
+              <h3 className={CARD_HEADING}>A line is an import that was followed</h3>
+              <p className={`max-w-[46ch] pt-2 ${TEXT}`}>
+                Three of these name a file that&apos;s there, so each gets its line. The fourth could name any file until it
+                runs, so it&apos;s left as a loose end and counted.
+              </p>
+            </div>
+            <Reveal>
+              <ResolveFigure />
+            </Reveal>
+          </div>
+        </Section>
+
+        <Section id="frameworks">
+          <Intro label="Frameworks" title="It knows four frameworks by their conventions">
             A framework often says what a file is by its name or where it sits. Clewvia reads those conventions and
-            colours the kinds of file you&apos;d open the repository to find. A repository built on anything else still
-            gets its map, without these names.
-          </p>
+            colours the kinds of file you&apos;d open the repository to find. A repository built on anything else still gets
+            its map, without these names.
+          </Intro>
           {/* Read from the same lists the map uses, so the page can't claim a kind the map doesn't have. */}
-          <ul className="mt-12 border-t border-line">
+          <ul className={`${CARD} mt-12 divide-y divide-line`}>
             {FRAMEWORKS.filter((framework) => framework !== "none").map((framework) => (
               <li
                 key={framework}
-                className="grid gap-x-8 gap-y-2 border-b border-line py-5 text-base md:grid-cols-[9rem_minmax(0,1fr)_18rem]"
+                className="grid items-center gap-x-8 gap-y-3 px-6 py-5 md:px-8 lg:grid-cols-[6rem_minmax(0,1fr)_18rem_13rem]"
               >
-                <h3 className="font-medium">{FRAMEWORK_NAME[framework]}</h3>
-                <ul className="flex flex-wrap gap-x-6 gap-y-1">
+                <h3 className="text-lg font-semibold">{FRAMEWORK_NAME[framework]}</h3>
+                <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
                   {PRIMARY[framework].map((role) => (
                     <li key={role} className="flex items-center gap-2">
-                      <span aria-hidden className={`size-2 shrink-0 rounded-[1px] ${swatchClass(framework, role)}`} />
+                      <span aria-hidden className={`size-2.5 shrink-0 rounded-[3px] ${swatchClass(framework, role)}`} />
                       {categoryName(role)}
                     </li>
                   ))}
                 </ul>
-                <p className="text-ink-muted">
-                  {EXTRACTS_ROUTES[framework] ? "Routes listed" : "Routes not listed: set up at runtime"}
+                <p className="leading-5 text-ink-muted">
+                  <span className="font-mono text-[13px] wrap-anywhere text-ink">{CONVENTION[framework].example}</span>
+                  <br />
+                  known by {CONVENTION[framework].by}
+                </p>
+                <p className="leading-5 text-ink-muted">
+                  {EXTRACTS_ROUTES[framework] ? "Routes listed" : "Routes not listed: they're put together at runtime"}
                 </p>
               </li>
             ))}
           </ul>
         </Section>
 
-        <Section>
-          <h2 className={HEADING}>What it won&apos;t do</h2>
-          <dl className="grid gap-x-20 gap-y-10 pt-12 md:grid-cols-2">
-            {REFUSALS.map((refusal) => (
-              <div key={refusal.name}>
-                <dt className="text-lg font-medium tracking-[-0.01em]">{refusal.name}</dt>
-                <dd className={`${NARROW} pt-2`}>{refusal.text}</dd>
+        <Section id="limits">
+          <Intro label="Limits" title="What it won&apos;t do" />
+          <dl className="mt-12 grid gap-x-16 border-t border-line md:grid-cols-2">
+            {REFUSALS.map(({ Icon, name, text }) => (
+              <div key={name} className="flex gap-4 border-b border-line py-6">
+                <Icon className="mt-1 size-4 shrink-0 text-accent" />
+                <div>
+                  <dt className="text-lg leading-7 font-semibold">{name}</dt>
+                  <dd className={`pt-1 ${TEXT}`}>{text}</dd>
+                </div>
               </div>
             ))}
           </dl>
         </Section>
+
+        <section aria-labelledby="start" className="border-t border-line">
+          <div className={`${COLUMN} py-20 md:py-28`}>
+            <div className="mx-auto max-w-[680px] text-center">
+              <h2 id="start" className={HEADING}>
+                Map the repository you&apos;re about to open
+              </h2>
+              <p className={`${TEXT} pt-3 pb-8`}>The map is kept, so anyone in your workspace can open it later.</p>
+              <div className="text-left">
+                <RepositoryForm centred />
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className={`${COLUMN} flex flex-wrap items-baseline gap-x-4 gap-y-1 py-8 text-ink-muted`}>
-          <span className="font-mono text-xs">clewvia</span>
-          <span>A dependency map of a public GitHub repository.</span>
-        </div>
-      </footer>
+      <SiteFooter sections={SECTIONS} />
     </>
   );
 }

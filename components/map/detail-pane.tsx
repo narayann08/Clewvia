@@ -11,6 +11,8 @@ import { findInsights, INSIGHT_SENTENCE, OVERSIZED_LINES, type ImportCycle, type
 import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
 import type { Selection } from "@/lib/map/view";
 import type { Labelling } from "@/lib/labels";
+import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
+import { ChevronIcon } from "@/components/icons";
 import { AskPanel, useConversation } from "./ask";
 import { Explanation, useExplanations } from "./explanation";
 import { FanCount } from "./fan-count";
@@ -159,11 +161,11 @@ export function DetailPane({
     const unimported = allUnimported ? summary.unimported : summary.unimported.slice(0, FIRST_LISTED);
     body = (
       <>
-        <header className="shrink-0 px-3 pt-2 pb-1.5">
-          <h2 className="truncate font-mono text-xs font-semibold" title={repository}>
+        <header className="shrink-0 px-4 py-3">
+          <h2 className="truncate font-mono text-sm leading-6 font-medium" title={repository}>
             {repository.slice(repository.indexOf("/") + 1)}
           </h2>
-          <p className="text-xs leading-5 text-ink-muted">
+          <p className="text-[13px] leading-5 text-ink-muted">
             Framework <span className="text-ink">{FRAMEWORK_NAME[adapter]}</span>
           </p>
         </header>
@@ -188,7 +190,7 @@ export function DetailPane({
           </div>
           <Facts rows={[["Unclassified", count.format(summary.unclassified)]]} />
           {adapter === "none" && (
-            <p className="px-3 pb-2 text-[11px] leading-4 text-ink-muted">
+            <p className="px-4 pb-2 text-[12px] leading-4 text-ink-muted">
               No adapter recognised this repository&apos;s framework, so only tool conventions (config, tests, type
               declarations) identified files by name.
             </p>
@@ -220,12 +222,12 @@ export function DetailPane({
               type="button"
               aria-expanded={insightsOpen}
               onClick={() => setInsightsOpen((o) => !o)}
-              className="flex h-7 w-full items-center gap-1.5 px-3 text-left text-xs hover:bg-raised"
+              className="ring-inside flex h-10 w-full items-center justify-between px-4 text-left text-[13px] hover:bg-raised"
             >
-              <span aria-hidden className="w-2 text-ink-muted">
-                {insightsOpen ? "▾" : "▸"}
-              </span>
               <span className="font-medium">Insights</span>
+              <span className="text-ink-muted">
+                <ChevronIcon open={insightsOpen} />
+              </span>
             </button>
             {insightsOpen && <InsightList insights={insights} adapter={adapter} />}
           </section>
@@ -280,7 +282,7 @@ export function DetailPane({
     body = (
       <Selected
         heading={
-          <h2 className="font-mono text-xs leading-[18px] font-semibold break-all">
+          <h2 className="font-mono text-[13px] leading-5 font-medium break-all">
             {group.folder === "." ? "./" : `${group.folder}/`}
           </h2>
         }
@@ -291,10 +293,10 @@ export function DetailPane({
           <>
             <Facts rows={[["Files", count.format(group.files.length)]]} />
             <Section title="Kinds of file">
-              <ul className="text-xs">
+              <ul className="text-[13px]">
                 {countCategories(adapter, group.files.map(roleOf)).map((c) => (
-                  <li key={c.id} className="flex h-5 items-center gap-2 px-3">
-                    <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${swatchClass(adapter, c.id)}`} />
+                  <li key={c.id} className="flex h-7 items-center gap-2 px-4">
+                    <span aria-hidden className={`size-2 shrink-0 rounded-xs ${swatchClass(adapter, c.id)}`} />
                     {c.name}
                     <span className="ml-auto text-ink-muted tabular-nums">{count.format(c.count)}</span>
                   </li>
@@ -308,19 +310,27 @@ export function DetailPane({
   }
 
   return (
-    <aside aria-label="Details" className="flex min-h-0 flex-col overflow-hidden border-l border-line bg-panel">
+    <aside aria-label="Details" className="flex min-h-0 flex-col overflow-hidden border-l border-line bg-panel max-md:border-t max-md:border-l-0">
       <PathLinksContext
         value={{ hovered, select, hover, swatch: (path) => swatchClass(adapter, categoryOf(roleOf(path))) }}
       >
-        <div className="flex h-7 shrink-0 items-center border-b border-line px-3 text-xs">
-          <span className="text-ink-muted">{asking ? "Ask about this map" : "Details"}</span>
-          <button
-            type="button"
-            onClick={() => setAsking((a) => !a)}
-            className="ml-auto h-5 rounded-sm border border-line bg-raised px-2"
-          >
-            {asking ? "Back to details" : "Ask"}
-          </button>
+        <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
+          <div role="group" aria-label="This pane shows" className={`${TRAY} w-full`}>
+            {[
+              { name: "Details", on: !asking },
+              { name: "Ask", on: asking },
+            ].map(({ name, on }) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setAsking(name === "Ask")}
+                className={`${CHOICE} flex-1 ${on ? CHOICE_ON : CHOICE_OFF}`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
         {/* Both stay mounted, so going from one to the other finds each where it was left. */}
         <div className={asking ? "hidden" : "flex min-h-0 flex-1 flex-col"}>{body}</div>
@@ -359,8 +369,8 @@ function Selected({
 }) {
   return (
     <>
-      <header className="shrink-0 px-3 pt-2 pb-1.5">{heading}</header>
-      <div role="tablist" aria-label="Detail" className="flex h-7 shrink-0 gap-4 border-b border-line px-3">
+      <header className="shrink-0 px-4 pt-3 pb-1">{heading}</header>
+      <div role="tablist" aria-label="Detail" className="flex h-9 shrink-0 gap-4 border-b border-line px-4">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -368,7 +378,7 @@ function Selected({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => onTab(t.id)}
-            className={`-mb-px border-b text-xs ${
+            className={`ring-inside -mb-px border-b-2 pt-0.5 text-[13px] font-medium ${
               tab === t.id ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"
             }`}
           >
@@ -410,15 +420,15 @@ function LabellingNote({ labelling }: { labelling: Labelling | null }) {
 /** Blast radius and dependency chain. Pressing the one showing puts it away. */
 function WalkButtons({ walk, onWalk }: { walk: Direction | null; onWalk(walk: Direction | null): void }) {
   return (
-    <div className="flex gap-1.5 px-3 pb-2">
+    <div className="flex gap-2 px-4 pb-3">
       {WALKS.map((w) => (
         <button
           key={w.id}
           type="button"
           aria-pressed={walk === w.id}
           onClick={() => onWalk(walk === w.id ? null : w.id)}
-          className={`h-6 flex-1 rounded-[3px] border text-xs ${
-            walk === w.id ? "border-accent bg-accent/15" : "border-line text-ink-muted hover:bg-raised hover:text-ink"
+          className={`h-8 flex-1 rounded-lg border text-[13px] font-medium ${
+            walk === w.id ? "border-accent bg-accent/15" : "border-line hover:bg-raised"
           }`}
         >
           {w.name}
@@ -482,7 +492,7 @@ function InsightList({ insights, adapter }: { insights: Insights; adapter: Frame
       <Section title="Import cycles" total={cycles.length} unit="step">
         <Note>{INSIGHT_SENTENCE.cycle}</Note>
         {cycles.length === 0 ? (
-          <p className="px-3 pb-1.5 text-xs text-ink-muted">No import leads back to the file it started from.</p>
+          <p className="px-4 pt-1 pb-3 text-[13px] text-ink-muted">No import leads back to the file it started from.</p>
         ) : (
           cycles.map((cycle) => <Cycle key={cycle.loop[0]} cycle={cycle} />)
         )}
@@ -515,25 +525,25 @@ function Cycle({ cycle }: { cycle: ImportCycle }) {
 
 /** A line of muted text under a heading or a list. */
 function Note({ children }: { children: ReactNode }) {
-  return <p className="px-3 pb-1 text-[11px] leading-4 text-ink-muted">{children}</p>;
+  return <p className="px-4 pb-2 text-[12px] leading-4 text-ink-muted">{children}</p>;
 }
 
 /** One of the summary's three figures, with what qualifies it underneath. */
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="border-l border-line px-3 py-1.5 first:border-l-0">
-      <p className="text-[11px] leading-4 text-ink-muted">{label}</p>
-      <p className="text-sm leading-5 tabular-nums">{value}</p>
-      {note !== undefined && <p className="text-[11px] leading-4 text-ink-muted">{note}</p>}
+    <div className="border-l border-line px-4 py-3 first:border-l-0">
+      <p className="text-[12px] leading-4 text-ink-muted">{label}</p>
+      <p className="pt-1 text-[22px] leading-7 font-semibold tracking-[-0.01em] tabular-nums">{value}</p>
+      {note !== undefined && <p className="pt-1 text-[12px] leading-4 text-ink-muted">{note}</p>}
     </div>
   );
 }
 
 function Facts({ rows }: { rows: readonly (readonly [string, string])[] }) {
   return (
-    <dl className="px-3 py-2 text-xs">
+    <dl className="px-4 py-2 text-[13px]">
       {rows.map(([term, value]) => (
-        <div key={term} className="flex h-5 items-center justify-between gap-3">
+        <div key={term} className="flex h-7 items-center justify-between gap-3">
           <dt className="text-ink-muted">{term}</dt>
           <dd className="tabular-nums">{value}</dd>
         </div>
@@ -559,8 +569,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="border-t border-line pt-1">
-      <h3 className="flex h-6 items-center gap-1.5 px-3 text-xs">
+    <section className="border-t border-line pb-2">
+      <h3 className="flex h-10 items-center gap-2 px-4 text-[13px]">
         <span className="font-medium">{title}</span>
         {total !== undefined &&
           (way === undefined ? (
@@ -568,7 +578,7 @@ function Section({
           ) : (
             <FanCount way={way} n={total} />
           ))}
-        {unit !== undefined && <span className="ml-auto text-[11px] text-ink-muted">{unit}</span>}
+        {unit !== undefined && <span className="ml-auto text-[12px] text-ink-muted">{unit}</span>}
       </h3>
       {children}
     </section>
@@ -591,14 +601,14 @@ function PathList({
   more?: number;
   onMore?(): void;
 }) {
-  if (paths.length === 0) return <p className="px-3 pb-1.5 text-xs text-ink-muted">{empty}</p>;
+  if (paths.length === 0) return <p className="px-4 pt-1 pb-3 text-[13px] text-ink-muted">{empty}</p>;
   return (
-    <ul className="text-xs">
+    <ul className="text-[12px]">
       {paths.map(([path, n]) => (
         <PathRow key={path} path={path} n={n} way={way} />
       ))}
       {/* Lines up with the paths above, past where a swatch would be. */}
-      {more > 0 && <MoreRow more={more} onMore={onMore} indent="pl-[26px]" />}
+      {more > 0 && <MoreRow more={more} onMore={onMore} indent="pl-8" />}
     </ul>
   );
 }
@@ -610,7 +620,7 @@ function MoreRow({ more, onMore, indent }: { more: number; onMore?(): void; inde
       <button
         type="button"
         onClick={onMore}
-        className={`flex h-5 w-full items-center pr-3 text-left text-ink-muted tabular-nums hover:bg-raised hover:text-ink ${indent}`}
+        className={`ring-inside flex h-7 w-full items-center pr-4 text-left text-ink-muted tabular-nums hover:bg-raised hover:text-ink ${indent}`}
       >
         {count.format(more)} more
       </button>
@@ -629,9 +639,9 @@ function PathRow({ path, n, way }: { path: string; n?: number; way?: "in" | "out
         onClick={() => select(path)}
         onPointerEnter={() => hover(path)}
         onPointerLeave={() => hover(null)}
-        className={`flex h-5 w-full items-center gap-2 px-3 text-left ${hovered(path) ? "bg-raised" : "hover:bg-raised"}`}
+        className={`ring-inside flex h-7 w-full items-center gap-2 px-4 text-left ${hovered(path) ? "bg-raised" : "hover:bg-raised"}`}
       >
-        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${swatch(path)}`} />
+        <span aria-hidden className={`size-2 shrink-0 rounded-xs ${swatch(path)}`} />
         {/* The folder gives way before the file name does. */}
         <span className="flex min-w-0 font-mono">
           <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
@@ -660,12 +670,12 @@ function FileHeading({ path }: { path: string }) {
       onClick={() => select(path)}
       onPointerEnter={() => hover(path)}
       onPointerLeave={() => hover(null)}
-      className={`-mx-1 flex w-[calc(100%+0.5rem)] items-start gap-2 rounded-[2px] px-1 text-left ${
+      className={`-mx-2 flex w-[calc(100%+1rem)] items-start gap-2 rounded-md px-2 py-1 text-left ${
         hovered(path) ? "bg-raised" : "hover:bg-raised"
       }`}
     >
-      <span aria-hidden className={`mt-[5px] size-2 shrink-0 rounded-[2px] ${swatch(path)}`} />
-      <span className="font-mono text-xs leading-[18px] font-semibold break-all">{path}</span>
+      <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-xs ${swatch(path)}`} />
+      <span className="font-mono text-[13px] leading-5 font-medium break-all">{path}</span>
     </button>
   );
 }
@@ -691,9 +701,9 @@ function RouteList({
   lines?: boolean;
   empty: string;
 }) {
-  if (routes.length === 0) return <p className="px-3 pb-1.5 text-xs text-ink-muted">{empty}</p>;
+  if (routes.length === 0) return <p className="px-4 pt-1 pb-3 text-[13px] text-ink-muted">{empty}</p>;
   return (
-    <ul className="text-xs">
+    <ul className="text-[12px]">
       {routes.map((r) => (
         <RouteRow key={`${r.file}:${r.line}:${r.method}:${r.pattern}`} route={r} line={lines} />
       ))}
@@ -713,7 +723,7 @@ ${at}`}
         onClick={() => select(route.file)}
         onPointerEnter={() => hover(route.file)}
         onPointerLeave={() => hover(null)}
-        className={`flex h-5 w-full items-center gap-2 px-3 text-left font-mono ${
+        className={`ring-inside flex h-7 w-full items-center gap-2 px-4 text-left font-mono ${
           hovered(route.file) ? "bg-raised" : "hover:bg-raised"
         }`}
       >

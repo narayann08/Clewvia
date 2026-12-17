@@ -6,16 +6,26 @@ import { RETURN_PARAM, returnUrl } from "@/lib/return-url";
 const LANDING_PATH = "/landing";
 
 // Paths reachable without a session: Clerk's own sign-in and sign-up pages,
-// the landing page, and the lookups the agent calls, which nobody is signed in
-// for. Those take a credential naming one analysis, and the database policies
-// check it.
+// the landing page and its privacy policy and terms, and the lookups the agent
+// calls, which nobody is signed in for. Those take a credential naming one
+// analysis, and the database policies check it.
 // It's an allowlist, so a path that fails to match is treated as protected.
 // Any mismatch sends someone to sign-in rather than letting them through.
-const PUBLIC_PATHS = ["/sign-in", "/sign-up", LANDING_PATH, "/api/agent"];
+const SIGN_IN_PATHS = ["/sign-in", "/sign-up"];
+const PUBLIC_PATHS = [...SIGN_IN_PATHS, LANDING_PATH, "/privacy", "/terms", "/api/agent"];
 const ORG_SETUP_PATH = "/onboarding";
 
 function isUnder(pathname: string, path: string) {
   return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+/** Where Clerk was asked to go after signing in, if it's on this site, or the dashboard. */
+function signedInUrl(url: URL): URL {
+  const home = new URL("/", url.origin);
+  const asked = url.searchParams.get("redirect_url");
+  if (asked === null || !URL.canParse(asked, home)) return home;
+  const next = new URL(asked, home);
+  return next.origin === home.origin && !SIGN_IN_PATHS.some((path) => isUnder(next.pathname, path)) ? next : home;
 }
 
 // Everything is decided from the session token before any page renders.
@@ -27,6 +37,13 @@ function isUnder(pathname: string, path: string) {
 // a signed-in person may *read* is decided later by database policy, not here.
 export default clerkMiddleware(async (auth, req) => {
   const { pathname } = req.nextUrl;
+  // Someone already signed in has nothing to do there. Clerk's form would
+  // send them on too, but only after its script has loaded in the browser.
+  if (SIGN_IN_PATHS.some((path) => isUnder(pathname, path))) {
+    const { isAuthenticated } = await auth();
+    if (isAuthenticated) return NextResponse.redirect(signedInUrl(req.nextUrl));
+    return;
+  }
   if (PUBLIC_PATHS.some((path) => isUnder(pathname, path))) return;
 
   const { isAuthenticated, orgId, redirectToSignIn } = await auth();

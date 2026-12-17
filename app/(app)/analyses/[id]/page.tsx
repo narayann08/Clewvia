@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { RerunButton } from "@/components/analyses/rerun-button";
 import { RunView } from "@/components/analyses/run-view";
-import { MapShell } from "@/components/map/shell";
+import { Explorer } from "@/components/map/explorer";
+import { PAGE } from "@/components/page";
 import { isAnalysisId, readAnalysis } from "@/lib/analyses";
 import { tracing } from "@/lib/ai/tracing";
 import { isStale } from "@/lib/progress";
@@ -20,7 +21,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
 
   if (graph !== null && analysis.commit_sha !== null) {
     return (
-      <MapShell
+      <Explorer
         analysisId={analysis.id}
         repository={repository}
         commit={analysis.commit_sha}
@@ -39,32 +40,33 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
 
   if (analysis.status === "complete") {
     return (
-      <div className="max-w-2xl px-3 py-3">
-        <h1 className="font-mono text-sm font-semibold">{repository}</h1>
-        <p className="mt-2 text-ink-muted">
-          This analysis was stored before roles and routes were read, so it has no map this version can show. Run it
-          again to read the repository now.
-        </p>
-        <div className="mt-2">
+      <main className={`${PAGE} overflow-y-auto`}>
+        <div className="mx-auto max-w-2xl px-6 pt-10 pb-12">
+          <h1 className="font-mono text-xl leading-7 font-medium wrap-anywhere">{repository}</h1>
+          <p className="max-w-[60ch] pt-2 pb-5 leading-6 text-ink-muted">
+            This analysis was stored before roles and routes were read, so it has no map this version can show. Run it
+            again to read the repository now.
+          </p>
           <RerunButton analysisId={analysis.id} />
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
     // Keyed by run, so a run started again begins with a clean slate.
-    <RunView
-      key={analysis.run_id}
-      analysisId={analysis.id}
-      repository={repository}
-      initial={{
-        status: analysis.status,
-        stage: analysis.stage,
-        message: analysis.status === "failed" ? analysis.error : analysis.message,
-      }}
-      stale={isStale(analysis.status, analysis.started_at, readAt)}
-      startedAt={analysis.started_at}
-    />
+    <main key={analysis.run_id} className={`${PAGE} overflow-y-auto`}>
+      <RunView
+        analysisId={analysis.id}
+        repository={repository}
+        initial={{
+          status: analysis.status,
+          stage: analysis.stage,
+          message: analysis.status === "failed" ? analysis.error : analysis.message,
+        }}
+        stale={isStale(analysis.status, analysis.started_at, readAt)}
+        startedAt={analysis.started_at}
+      />
+    </main>
   );
 }

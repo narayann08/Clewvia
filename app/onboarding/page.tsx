@@ -52,10 +52,8 @@ export default function OnboardingPage() {
   }, [isLoaded, user, clerk]);
 
   return (
-    <div className="flex min-h-dvh items-center justify-center">
-      <p className={failure ? "text-ink" : "text-ink-muted"}>
-        {failure ? `Couldn't open a workspace: ${failure}` : "Opening your workspace…"}
-      </p>
-    </div>
+    <p className={`w-full max-w-sm rounded-2xl border border-line bg-panel p-6 leading-6 wrap-anywhere shadow-window ${failure ? "text-fail" : "text-ink"}`}>
+      {failure ? `Couldn't open a workspace: ${failure}` : "Opening your workspace…"}
+    </p>
   );
 }

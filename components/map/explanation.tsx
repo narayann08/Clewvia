@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { explainOnMap } from "@/app/(app)/actions";
 import { RerunButton } from "@/components/analyses/rerun-button";
+import { FILLED } from "@/components/button";
 import { formatExplanation, type Inline, type Places } from "@/lib/explain/format";
 import type { Freshness } from "@/lib/explain/github";
 import type { Explained, Subject } from "@/lib/explanations";
@@ -69,28 +70,23 @@ export function Explanation({
 }) {
   const { explained, error, pending } = held;
   return (
-    <div className="px-3 py-2 text-xs">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={ask}
-          disabled={pending}
-          className="h-6 shrink-0 rounded-sm border border-line bg-raised px-2 disabled:text-ink-muted"
-        >
+    <div className="px-4 py-3 text-[13px]">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={ask} disabled={pending} className={FILLED}>
           {pending ? "Explaining…" : "Explain"}
         </button>
         {explained === null && !pending && error === null && (
-          <span className="text-ink-muted">
+          <span className="text-[12px] leading-4 text-ink-muted">
             {subject.kind === "file" ? "What this file does among its neighbours." : "What's in here, and what uses it."}
           </span>
         )}
       </div>
-      {error !== null && <p className="pt-2 break-words text-fail">{error}</p>}
+      {error !== null && <p className="pt-3 break-words text-fail">{error}</p>}
       {explained !== null && (
         <>
           <Staleness freshness={explained.freshness} analysisId={analysisId} />
           <Body body={explained.body} places={places} links={links} />
-          <p className="pt-2 text-[11px] leading-4 text-ink-muted">
+          <p className="pt-3 text-[12px] leading-4 text-ink-muted">
             Written by <span className="font-mono">{explained.model}</span>
             {explained.cached ? ", read from the cache." : "."}
             {explained.notStored !== null && ` Not kept, so the next click asks again: ${explained.notStored}`}
@@ -98,7 +94,7 @@ export function Explanation({
         </>
       )}
       {/* Said either way: a missing key otherwise looks like a working setup with no traffic. */}
-      <p className="pt-2 text-[11px] leading-4 text-ink-muted">
+      <p className="pt-3 text-[12px] leading-4 text-ink-muted">
         {tracing
           ? "Calls are traced in LangSmith."
           : "Calls aren't being traced. Set LANGSMITH_TRACING=true and LANGSMITH_API_KEY in .env.local, then restart."}
@@ -112,15 +108,15 @@ function Staleness({ freshness, analysisId }: { freshness: Freshness; analysisId
   if (freshness.state === "current") return null;
   if (freshness.state === "unknown") {
     return (
-      <p className="pt-2 text-[11px] leading-4 text-ink-muted">
+      <p className="pt-3 text-[12px] leading-4 text-ink-muted">
         Couldn&apos;t check whether the repository has changed since it was analysed: {freshness.reason}
       </p>
     );
   }
   const commit = <span className="font-mono">{freshness.head.slice(0, 7)}</span>;
   return (
-    <div className="mt-2 border-l-2 border-ink-muted bg-raised px-2 py-1.5">
-      <p className="pb-1.5">
+    <div className="mt-3 rounded-lg bg-raised p-3 leading-5">
+      <p className="pb-3">
         {freshness.file === "changed" && <>This explanation is stale: the file has changed since, as of {commit}.</>}
         {freshness.file === "gone" && <>This explanation is stale: the file is no longer there, as of {commit}.</>}
         {freshness.file === "same" && (
@@ -140,7 +136,7 @@ export function Body({ body, places, links }: { body: string; places: Places; li
   const { files, folders } = places;
   const blocks = useMemo(() => formatExplanation(body, { files, folders }), [body, files, folders]);
   return (
-    <div className="space-y-2 pt-2 leading-[18px] break-words">
+    <div className="space-y-3 pt-3 leading-5 break-words">
       {blocks.map((block, i) =>
         block.kind === "paragraph" ? (
           <p key={i}>
@@ -166,7 +162,7 @@ function Line({ content, links }: { content: readonly Inline[]; links: MapLinks 
     if (part.kind === "text") return part.bold ? <strong key={i} className={weight}>{part.text}</strong> : part.text;
     if (part.kind === "code") {
       return (
-        <code key={i} className={`rounded-[2px] bg-raised px-0.5 font-mono text-[11px] ${weight}`}>
+        <code key={i} className={`rounded-sm bg-raised px-1 font-mono text-[12px] ${weight}`}>
           {part.text}
         </code>
       );
@@ -179,7 +175,7 @@ function Line({ content, links }: { content: readonly Inline[]; links: MapLinks 
         onClick={() => (file ? links.select(part.path) : links.openFolder(part.path))}
         onPointerEnter={file ? () => links.hover(part.path) : undefined}
         onPointerLeave={file ? () => links.hover(null) : undefined}
-        className={`inline rounded-[2px] text-left font-mono text-[11px] break-all text-accent underline decoration-line underline-offset-2 hover:bg-raised ${weight} ${
+        className={`inline rounded-sm text-left font-mono text-[12px] break-all text-accent underline decoration-line underline-offset-2 hover:bg-raised ${weight} ${
           file && links.hovered(part.path) ? "bg-raised" : ""
         }`}
       >

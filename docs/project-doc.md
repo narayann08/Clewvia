@@ -173,23 +173,35 @@ A dense developer tool, not a dashboard. Small type, tight spacing, monospace fo
 anything that is a file path. Someone using this is scanning a lot of names at
 once, and the layout should assume that rather than fighting it.
 
-**Colour carries meaning or it isn't there.** Two things earn colour. Direction:
+**Colour carries meaning or it isn't there.** Three things earn colour. Direction:
 what flows *into* a file and what flows *out* of it are different colours,
-because that distinction is the entire reason to look at an edge. And kind: a
-file gets a colour for what sort of thing it is, with enough hues to separate a
-handful of categories and no more. Everything else — surfaces, borders, body
-text — is greyscale.
+because that distinction is the entire reason to look at an edge. Kind: a file
+gets a colour for what sort of thing it is, with enough hues to separate a
+handful of categories and no more. And height: a folder on the map is tinted by
+how many files elsewhere import it, in five steps, the way a relief map colours
+ground. Everything else — surfaces, borders, body text — stays quiet.
 
-**The palette starts at four decisions.** One blue as the accent, for selection
-and anything interactive. Green for incoming, amber for outgoing. Surfaces near
-white in light mode, near black in dark. Everything else derives from those —
-pick sensible values, keep them consistent, and don't ask about each one.
+**The palette starts at four decisions.** Blue as the accent, for the selection
+and the one button a screen is asking for: it's the colour charts keep for what's
+drawn over the ground, and it's clear of both directions. Green for incoming,
+amber for outgoing. Surfaces a paper grey in light mode, slate in dark.
+Everything else derives from those — pick sensible values, keep them consistent,
+and don't ask about each one.
 
-**Dark and light, and the user's choice wins.** Three states: follow the system,
-force light, force dark. The choice survives a reload. Both palettes are real
+**One loud place.** The landing page opens on the app's own window showing a
+real repository, and gives Ask and Explain each a real answer the app gave about
+it. All of it comes from stored results, never painted. The app itself stays
+quiet, because someone looks at it for an hour.
+
+**A loose end means not followed.** A line that stops short, with nothing at its
+end, is an import the parser couldn't follow to a file. The mark is used for that
+and nothing else.
+
+**Dark first, light on request.** It opens dark; one button switches to light
+and back, and the choice survives a reload. Both palettes are real
 palettes rather than one of them inverted.
 
-**Nothing moves on its own.** Motion happens because something was clicked. No
+**Nothing in the app moves on its own.** Motion happens because something was clicked, apart from the landing page's drawings, which build up once. No
 ambient animation, no pulsing, no drifting graph.
 
 **Anything derivable from the edge list is instant.** If an answer is arithmetic

@@ -20,27 +20,26 @@ export interface RailProps {
 // category has nothing to show, so it can't be picked.
 export function Rail({ framework, files, categories, lens, pick }: RailProps) {
   return (
-    <aside aria-label="File categories" className="overflow-y-auto border-r border-line bg-panel py-1.5">
-      <h2 className="flex h-6 items-center gap-1 px-3 text-xs text-ink-muted">
+    <aside aria-label="File categories" className="overflow-y-auto border-r border-line bg-panel px-2 pb-2 max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:py-2">
+      <h2 className="flex h-12 items-center justify-between px-2 text-[13px] text-ink-muted max-md:hidden">
         Categories
-        <span aria-hidden>·</span>
         <span className="tabular-nums">{files} files</span>
       </h2>
-      <ul>
+      <ul className="space-y-0.5 max-md:flex max-md:w-max max-md:gap-1 max-md:space-y-0">
         {categories.map((c) => (
-          <li key={c.id}>
+          <li key={c.id} className={c.count === 0 ? "max-md:hidden" : ""}>
             <button
               type="button"
               aria-pressed={lens === c.id}
               disabled={c.count === 0}
               onClick={() => pick(c.id)}
-              className={`flex h-6 w-full items-center gap-2 px-3 text-left disabled:text-ink-muted ${
-                lens === c.id ? "bg-accent/15" : "enabled:hover:bg-raised"
+              className={`ring-inside flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left whitespace-nowrap disabled:text-ink-muted max-md:border max-md:border-line ${
+                lens === c.id ? "bg-accent/15 font-medium" : "enabled:hover:bg-raised"
               }`}
             >
-              <span aria-hidden className={`size-2 shrink-0 rounded-[2px] ${swatchClass(framework, c.id)}`} />
+              <span aria-hidden className={`size-2.5 shrink-0 rounded-[3px] ${swatchClass(framework, c.id)}`} />
               {c.name}
-              <span className="ml-auto text-ink-muted tabular-nums">{c.count}</span>
+              <span className="ml-auto font-normal text-ink-muted tabular-nums">{c.count}</span>
             </button>
           </li>
         ))}

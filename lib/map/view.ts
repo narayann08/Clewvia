@@ -36,7 +36,7 @@ export interface GroupFans {
   fanOut: number;
 }
 
-export function groupFans(folding: Folding, edges: readonly Edge[]): Map<string, GroupFans> {
+export function groupFans(folding: Folding, edges: readonly Pick<Edge, "source" | "target">[]): Map<string, GroupFans> {
   const groupOf = groupIndex(folding);
   const importers = new Map<string, Set<string>>();
   const imported = new Map<string, Set<string>>();
@@ -148,8 +148,8 @@ export function handleId(direction: "in" | "out" | "loop", row: string | null): 
  * row counting the rest, so a panel never grows past PANEL_ROWS.
  */
 export function buildView(
-  files: readonly ParsedFile[],
-  edges: readonly Edge[],
+  files: readonly Pick<ParsedFile, "path" | "role">[],
+  edges: readonly Pick<Edge, "source" | "target">[],
   folding: Folding,
   fans: ReadonlyMap<string, GroupFans>,
   open: ReadonlyMap<string, number>,

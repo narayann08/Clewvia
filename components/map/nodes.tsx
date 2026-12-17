@@ -4,8 +4,8 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { swatchClass } from "@/lib/map/categories";
 import type { Framework } from "@/parser/adapters/taxonomy";
-import { folderStats, METRICS, moreLabel } from "@/lib/map/layout";
-import { FanCount } from "./fan-count";
+import { folderStats, incomingLabel, METRICS, moreLabel, outgoingLabel } from "@/lib/map/layout";
+import { tintClass } from "@/lib/map/tint";
 import {
   endpointKey,
   handleId,
@@ -64,7 +64,9 @@ export type PanelFlowNode = Node<
   "panel"
 >;
 
-const DIM = "opacity-30";
+// Quiet enough to fall behind what's lit, and still readable: the rest of the
+// map is where somebody goes next.
+const DIM = "opacity-60";
 
 /** Where lines meet a row or node: in on the left, out on the right, and lines within one panel loop on the right. */
 function Handles({ row }: { row: string | null }) {
@@ -79,7 +81,11 @@ function Handles({ row }: { row: string | null }) {
   );
 }
 
-/** A node's second line: its files, then how many files elsewhere import from it and how many it imports. */
+/**
+ * A node's second line: its files, then how many files elsewhere import from it
+ * and how many it imports. In the node's own ink: the arrows say which way, and
+ * on a tinted folder green or amber would be a second colour to read.
+ */
 function Stats({ node, matched }: { node: FolderNode | PanelNode; matched: number | null }) {
   return (
     <>
@@ -89,7 +95,7 @@ function Stats({ node, matched }: { node: FolderNode | PanelNode; matched: numbe
         title={`${node.fanIn} ${node.fanIn === 1 ? "file elsewhere imports" : "files elsewhere import"} from this folder · it imports ${node.fanOut} ${node.fanOut === 1 ? "file" : "files"} elsewhere`}
       >
         <span aria-hidden>
-          <FanCount way="in" n={node.fanIn} /> <FanCount way="out" n={node.fanOut} />
+          {incomingLabel(node.fanIn)} {outgoingLabel(node.fanOut)}
         </span>
         <span className="sr-only">
           , imported by {node.fanIn}, imports {node.fanOut}
@@ -114,18 +120,14 @@ export function FolderNodeView({ data: { node, tone, matched } }: NodeProps<Fold
         onPointerEnter={() => hover({ kind: "endpoint", endpoint })}
         onPointerLeave={() => hover(null)}
         style={{ paddingInline: METRICS.PAD_X }}
-        className={`flex h-full w-full flex-col justify-center rounded-[3px] border text-left ${
-          tone === "selected" ? "border-accent" : "border-line"
-        } ${linked ? "bg-linked" : "bg-panel hover:bg-raised"}`}
+        className={`flex h-full w-full flex-col justify-center rounded-lg border text-left hover:border-ink/60 ${
+          tone === "selected" ? "border-accent ring-1 ring-accent" : "border-ink/15"
+        } ${linked ? "bg-linked ring-2 ring-accent" : tintClass(node.fanIn)}`}
       >
-        <span className="truncate font-mono leading-4" style={{ fontSize: METRICS.NODE_FONT }}>
+        <span className="truncate font-mono leading-4 font-medium" style={{ fontSize: METRICS.NODE_FONT }}>
           {node.label}
         </span>
-        {/* Muted grey is too faint to read on the linked fill. */}
-        <span
-          className={`leading-4 tabular-nums ${linked ? "text-ink" : "text-ink-muted"}`}
-          style={{ fontSize: METRICS.ROW_FONT }}
-        >
+        <span className="leading-4 text-ink/80 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
           <Stats node={node} matched={matched} />
         </span>
       </button>
@@ -138,8 +140,8 @@ export function PanelNodeView({ data: { node, tone, rowTones, matched } }: NodeP
   const rowTone = (row: string): Tone => rowTones[row] ?? "rest";
   return (
     <div
-      className={`flex h-full w-full flex-col rounded-[3px] border bg-panel ${
-        tone === "selected" ? "border-accent" : "border-line"
+      className={`flex h-full w-full flex-col rounded-lg border bg-panel ${
+        tone === "selected" ? "border-accent ring-1 ring-accent" : "border-ink/60"
       }`}
     >
       <button
@@ -150,18 +152,18 @@ export function PanelNodeView({ data: { node, tone, rowTones, matched } }: NodeP
         onPointerEnter={() => hover({ kind: "folder", folder: node.folder })}
         onPointerLeave={() => hover(null)}
         style={{ height: METRICS.HEADER_HEIGHT, paddingInline: METRICS.PAD_X }}
-        className={`flex shrink-0 flex-col justify-center border-b border-line text-left hover:bg-raised ${
+        className={`ring-inside flex shrink-0 flex-col justify-center rounded-t-[7px] text-left hover:underline ${tintClass(node.fanIn)} ${
           tone === "dim" ? DIM : ""
         }`}
       >
-        <span className="truncate font-mono leading-4 font-semibold" style={{ fontSize: METRICS.NODE_FONT }}>
+        <span className="truncate font-mono leading-4 font-medium" style={{ fontSize: METRICS.NODE_FONT }}>
           {node.label}
         </span>
-        <span className="truncate leading-4 text-ink-muted tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+        <span className="truncate leading-4 text-ink/80 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
           <Stats node={node} matched={matched} />
         </span>
       </button>
-      <ul className="flex flex-1 flex-col" style={{ fontSize: METRICS.ROW_FONT }}>
+      <ul className="flex flex-1 flex-col [&>li:last-child>button]:rounded-b-[7px]" style={{ fontSize: METRICS.ROW_FONT }}>
         {node.rows.map((row) => (
           <FileRowView
             key={row.row}
@@ -204,12 +206,17 @@ function FileRowView({
         onPointerEnter={() => hover({ kind: "endpoint", endpoint })}
         onPointerLeave={() => hover(null)}
         style={{ paddingInline: METRICS.PAD_X }}
-        className={`flex h-full w-full items-center gap-2 text-left ${
+        className={`ring-inside flex h-full w-full items-center gap-2 text-left ${
           // Linked first: pointing at the selected file in the pane still finds it.
-          linked ? "bg-linked" : tone === "selected" ? "bg-accent/15" : "hover:bg-raised"
+          linked ? "bg-linked" : tone === "selected" ? "bg-accent text-on-accent" : "hover:bg-raised"
         }`}
       >
-        <span aria-hidden className={`size-1.5 shrink-0 rounded-[1px] ${swatchClass(framework, row.category)}`} />
+        <span
+          aria-hidden
+          className={`size-1.5 shrink-0 rounded-[1px] ${
+            tone === "selected" && !linked ? "bg-on-accent" : swatchClass(framework, row.category)
+          }`}
+        />
         <span className="truncate font-mono">{row.label}</span>
       </button>
     </li>
@@ -232,7 +239,7 @@ function MoreRowView({ node, tone, onNext }: { node: PanelNode; tone: Tone; onNe
         onPointerLeave={() => hover(null)}
         // Inset to line up with the labels above, past where a swatch would be.
         style={{ paddingLeft: METRICS.PAD_X + METRICS.ROW_INSET, paddingRight: METRICS.PAD_X }}
-        className={`flex h-full w-full items-center text-left ${
+        className={`ring-inside flex h-full w-full items-center text-left ${
           linked ? "bg-linked text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
         }`}
       >

@@ -1,68 +1,162 @@
 @import "tailwindcss";
 
 /*
- * Theme. The root element carries data-theme = system | light | dark, set
- * before first paint by the inline script in the root layout.
+ * Theme. The root element carries data-theme = light | dark, dark unless a
+ * stored choice says otherwise, set before first paint by the inline script in
+ * the root layout.
  *
  * Each colour token is written once with light-dark(), and color-scheme on
- * the root decides which half applies. "system" leaves both schemes open so
- * the OS picks; a forced value narrows it to one, which is why forcing light
- * wins over a dark OS. Native controls and scrollbars follow the same switch.
+ * the root decides which half applies. Native controls and scrollbars follow
+ * the same switch.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 }
 :root[data-theme="light"] {
   color-scheme: light;
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
 
-/* Tailwind's dark: variant follows the same rule instead of the bare media query. */
+/* Tailwind's dark: variant follows the attribute instead of the OS. */
 @custom-variant dark {
   &:where([data-theme="dark"], [data-theme="dark"] *) {
     @slot;
   }
-  @media (prefers-color-scheme: dark) {
-    &:where([data-theme="system"], [data-theme="system"] *) {
-      @slot;
-    }
-  }
 }
 
 @theme {
-  /* Surfaces, borders and text are greyscale. Colour is reserved for meaning. */
-  --color-canvas: light-dark(#fafafa, #0d0e10);
-  --color-panel: light-dark(#ffffff, #151619);
-  --color-raised: light-dark(#eeeef0, #22242a);
-  --color-line: light-dark(#e2e2e6, #2a2c32);
-  --color-ink: light-dark(#17181b, #e3e4e8);
-  --color-ink-muted: light-dark(#696c74, #8c8f98);
+  /* Surfaces, borders and text: paper by day, slate at night. Quiet on purpose,
+     so the colours below are the ones that get noticed. */
+  --color-canvas: light-dark(#f2f3ee, #14171a);
+  --color-panel: light-dark(#fdfdfb, #1b1e22);
+  --color-raised: light-dark(#e9ebe3, #272b30);
+  --color-line: light-dark(#dbded3, #30353b);
+  --color-ink: light-dark(#1b1f1a, #eeece5);
+  --color-ink-muted: light-dark(#585d53, #a3a39b);
 
-  /* The one accent: selection and anything interactive. */
-  --color-accent: light-dark(#2563eb, #4d8bff);
+  /* The one accent, blue: the selection, and the button a screen is asking
+     for. The second is for words written on a surface filled with it. */
+  --color-accent: light-dark(#0a5fc0, #66b5ff);
+  --color-on-accent: light-dark(#ffffff, #04182c);
   /* What the pointer is on in the detail pane, found on the map. Strong
      enough to see on a row at any zoom, and solid, so lines passing under a
      node don't show through it. */
-  --color-linked: color-mix(in oklab, var(--color-accent) 40%, var(--color-panel));
+  --color-linked: color-mix(in oklab, var(--color-accent) 35%, var(--color-panel));
 
   /* Something stopped and needs a person to look at it. Nothing else is red. */
-  --color-fail: light-dark(#c4302b, #f2685f);
+  --color-fail: light-dark(#b42318, #ff8474);
 
   /* Direction, on a selection's lines: what imports it, and what it imports. */
-  --color-incoming: light-dark(#15803d, #4ade80);
-  --color-outgoing: light-dark(#b45309, #fbbf24);
+  --color-incoming: light-dark(#17743a, #62d18c);
+  --color-outgoing: light-dark(#9a4f08, #f2b65a);
   /* A line nothing has singled out: there, but quieter than any label. */
-  --color-wire: light-dark(#c3c5cc, #41444c);
+  --color-wire: light-dark(#b4b8aa, #4a4f55);
 
   /* Kind of file: a framework's primary categories, in rail order, then
      every other role. Hues kept clear of the accent, direction and failure. */
-  --color-kind-1: light-dark(#7c3aed, #a78bfa);
-  --color-kind-2: light-dark(#0891b2, #22d3ee);
-  --color-kind-3: light-dark(#db2777, #f472b6);
-  --color-kind-4: light-dark(#65a30d, #a3e635);
-  --color-kind-other: light-dark(#78716c, #a8a29e);
+  --color-kind-1: light-dark(#a0522d, #e39a78);
+  --color-kind-2: light-dark(#0b7f89, #42c5cf);
+  --color-kind-3: light-dark(#7a45c2, #b895ff);
+  --color-kind-4: light-dark(#6f7a0c, #bccb4a);
+  --color-kind-other: light-dark(#7d7b70, #a09d92);
+
+  /* How many files elsewhere import a folder, in the five steps lib/map/tint.ts
+     sets: low ground to high. Every one takes ink at 4.5 to 1 or better. */
+  --color-tint-0: light-dark(#fdfdfb, #1b1e22);
+  --color-tint-1: light-dark(#e2eefc, #1d2b3c);
+  --color-tint-2: light-dark(#c9e0f9, #223a57);
+  --color-tint-3: light-dark(#aacdf5, #284a72);
+  --color-tint-4: light-dark(#88b7ee, #2c5788);
+
+
+  /* Two heights off the page: something resting on it, and a window over it. */
+  --shadow-rest: 0 1px 2px light-dark(rgb(40 45 30 / 0.07), rgb(0 0 0 / 0.3));
+  --shadow-window:
+    0 1px 2px light-dark(rgb(40 45 30 / 0.08), rgb(0 0 0 / 0.4)),
+    0 24px 56px -16px light-dark(rgb(40 45 30 / 0.28), rgb(0 0 0 / 0.75));
+
+  /* One curve for every hover and press. Colour only; nothing travels. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 140ms;
+  --default-transition-timing-function: var(--ease-out);
+}
+
+@layer base {
+  a,
+  button,
+  input,
+  textarea {
+    transition-property: color, background-color, border-color;
+    transition-duration: var(--default-transition-duration);
+    transition-timing-function: var(--default-transition-timing-function);
+  }
+
+  ::placeholder {
+    color: var(--color-ink-muted);
+  }
+
+  /* Panes scroll beside each other, so their bars are thin. The page's own
+     keeps its full width. */
+  :root {
+    scrollbar-color: color-mix(in oklab, var(--color-ink-muted) 60%, transparent) transparent;
+  }
+  body * {
+    scrollbar-width: thin;
+  }
+
+  /* The same ring everywhere, so tabbing always shows where you are. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* The outline drawn inside the element, for a row that runs to the edge of a
+   scrolling list and would have it cut off. */
+@utility ring-inside {
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* The landing page's drawings building up, once each. A part with .step waits
+   its turn after its drawing is seen; .wipe is drawn left to right. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes wipe {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px 0 -4px 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 600ms var(--ease-out) backwards;
+  }
+  [data-seen="no"] :is(.step, .wipe) {
+    opacity: 0;
+  }
+  [data-seen="yes"] .step {
+    animation: rise 420ms var(--ease-out) backwards;
+    animation-delay: calc(var(--turn, 0) * 160ms);
+  }
+  [data-seen="yes"] .wipe {
+    animation: wipe 600ms var(--ease-out) backwards;
+    animation-delay: calc(var(--turn, 0) * 160ms);
+  }
+}
+
+/* Changing theme: the browser's own crossfade is off, so the old page stays put
+   while components/theme.tsx grows a circle of the new one over it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* React Flow declares its own colour-scheme, which follows the OS even when a
@@ -96,6 +190,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-national-park);
+  --font-mono: var(--font-jetbrains-mono);
+  /* Paths and code are shown as they're typed, never joined into ligatures. */
+  --font-mono--font-feature-settings: "calt" 0;
 }

@@ -1,12 +1,14 @@
 "use client";
 
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect } from "react";
+import { MoonIcon, SunIcon } from "./icons";
 
-// The theme lives on the root element as data-theme = system | light | dark.
-// globals.css keys every colour token off that attribute. The forced choices
-// are stored in localStorage; "system" is the absence of a stored choice.
+// The theme lives on the root element as data-theme = light | dark.
+// globals.css keys every colour token off that attribute. It starts dark, the
+// way a tool someone stares at for an hour should, and the button stores the
+// other choice.
 
-const THEMES = ["system", "light", "dark"] as const;
+const THEMES = ["light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
 
 const STORAGE_KEY = "theme";
@@ -18,9 +20,9 @@ function isTheme(value: unknown): value is Theme {
 function storedTheme(): Theme {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
-    return isTheme(value) ? value : "system";
+    return isTheme(value) ? value : "dark";
   } catch {
-    return "system";
+    return "dark";
   }
 }
 
@@ -48,68 +50,63 @@ export function ThemeScript() {
   );
 }
 
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function currentTheme(): Theme {
-  const value = document.documentElement.dataset.theme;
-  return isTheme(value) ? value : "system";
+function isDark(): boolean {
+  return document.documentElement.dataset.theme !== "light";
 }
 
 function setTheme(theme: Theme) {
   try {
-    if (theme === "system") localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, theme);
+    localStorage.setItem(STORAGE_KEY, theme);
   } catch {
     // Storage unavailable: the choice still applies, it just won't survive a reload.
   }
   applyTheme(theme);
-  listeners.forEach((listener) => listener());
 }
 
-// The highlighted option is styled from the root attribute rather than React
-// state, so it is already right on first paint instead of switching after
-// hydration. React state only drives aria-pressed.
-const OPTIONS: { value: Theme; label: string; selected: string }[] = [
-  {
-    value: "system",
-    label: "System",
-    selected: "in-data-[theme=system]:bg-raised in-data-[theme=system]:text-ink",
-  },
-  {
-    value: "light",
-    label: "Light",
-    selected: "in-data-[theme=light]:bg-raised in-data-[theme=light]:text-ink",
-  },
-  {
-    value: "dark",
-    label: "Dark",
-    selected: "in-data-[theme=dark]:bg-raised in-data-[theme=dark]:text-ink",
-  },
-];
+/** Switches the theme, the new one growing from the button until it covers the screen. */
+function switchFrom(button: HTMLButtonElement) {
+  const next: Theme = isDark() ? "light" : "dark";
+  // An older browser, or someone who has asked for less motion, gets a plain switch.
+  if (!("startViewTransition" in document) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setTheme(next);
+    return;
+  }
 
+  const box = button.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  // As far as the corner furthest away.
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+
+  document.startViewTransition(() => setTheme(next)).ready.then(
+    () => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: "cubic-bezier(0.65, 0, 0.35, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    },
+    // Cut short by another press or a hidden tab. The theme has changed either way.
+    () => {},
+  );
+}
+
+// Which icon shows is decided in CSS from the root attribute, so it's already
+// right on first paint instead of switching after hydration.
 export function ThemeControl() {
-  const theme = useSyncExternalStore(subscribe, currentTheme, () => "system");
-
   return (
-    <div role="group" aria-label="Theme" className="flex h-6 items-center rounded border border-line p-px">
-      {OPTIONS.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={theme === option.value}
-          onClick={() => setTheme(option.value)}
-          className={`h-full rounded-sm px-1.5 text-[11px] text-ink-muted hover:text-ink ${option.selected}`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      aria-label="Switch between light and dark"
+      title="Switch between light and dark"
+      onClick={(event) => switchFrom(event.currentTarget)}
+      className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-panel hover:bg-raised"
+    >
+      <span className="dark:hidden">
+        <MoonIcon />
+      </span>
+      <span className="hidden dark:block">
+        <SunIcon />
+      </span>
+    </button>
   );
 }

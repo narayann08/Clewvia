@@ -3,6 +3,7 @@ import { AnalysisTable } from "@/components/analyses/analysis-table";
 import { StartForm } from "@/components/analyses/start-form";
 import { ANALYSIS_LIST_LIMIT, listAnalyses } from "@/lib/analyses";
 import { requestingOrgId } from "@/lib/database";
+import { PAGE } from "@/components/page";
 
 // Reading the token and the rows is per-request, and there is no useful page
 // without them, so this route renders on the server with the list already in
@@ -19,16 +20,16 @@ export default async function DashboardPage() {
   const orgName = sessionClaims?.org_name;
 
   return (
-    <div>
+    <main className={`${PAGE} overflow-y-auto`}>
       <AnalysisTable
         analyses={analyses}
         readAt={readAt}
         orgId={orgId}
-        title={orgName ?? "Analyses"}
+        workspace={orgName ?? null}
         limited={analyses.length === ANALYSIS_LIST_LIMIT ? `Showing the ${ANALYSIS_LIST_LIMIT} most recent.` : null}
       >
         <StartForm />
       </AnalysisTable>
-    </div>
+    </main>
   );
 }

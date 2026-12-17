@@ -9,6 +9,7 @@ import {
   type LookupStep,
 } from "@/lib/agent/events";
 import type { Places } from "@/lib/explain/format";
+import { FILLED, OUTLINED } from "@/components/button";
 import { Body, type MapLinks } from "./explanation";
 
 // Asking the agent about this map. Every lookup it makes is listed as it
@@ -194,7 +195,7 @@ export function AskPanel({
         className="min-h-0 flex-1 overflow-y-auto"
       >
         {turns.length === 0 && (
-          <p className="px-3 py-2 text-[11px] leading-4 text-ink-muted">
+          <p className="px-4 py-3 text-[13px] leading-5 text-ink-muted">
             Ask where something is, what a file depends on, or what a change could reach. Answers come from this map:
             paths, roles, imports and routes. It doesn&apos;t know what the code inside a file does.
           </p>
@@ -209,9 +210,9 @@ export function AskPanel({
           e.preventDefault();
           send();
         }}
-        className="shrink-0 border-t border-line px-3 py-2"
+        className="shrink-0 border-t border-line px-4 py-3"
       >
-        <p className="truncate pb-1 text-[11px] leading-4 text-ink-muted" title={selected?.path}>
+        <p className="truncate pb-2 text-[12px] leading-4 text-ink-muted" title={selected?.path}>
           {selected === null ? (
             "Nothing selected on the map."
           ) : (
@@ -233,28 +234,20 @@ export function AskPanel({
             e.preventDefault();
             send();
           }}
-          className="block w-full resize-none rounded-sm border border-line bg-canvas px-2 py-1 text-xs leading-[18px] placeholder:text-ink-muted"
+          className="block w-full resize-none rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] leading-5"
         />
-        <div className="flex items-center gap-2 pt-1.5 text-xs">
+        <div className="flex items-center gap-2 pt-2 text-[13px]">
           {running ? (
-            <button
-              type="button"
-              onClick={conversation.stop}
-              className="h-6 rounded-sm border border-line bg-raised px-2"
-            >
+            <button type="button" onClick={conversation.stop} className={OUTLINED}>
               Stop
             </button>
           ) : (
-            <button
-              type="submit"
-              disabled={question === ""}
-              className="h-6 rounded-sm border border-line bg-raised px-2 disabled:text-ink-muted"
-            >
+            <button type="submit" disabled={question === ""} className={FILLED}>
               Ask
             </button>
           )}
           {turns.length > 0 && (
-            <button type="button" onClick={conversation.startAgain} className="ml-auto text-ink-muted hover:text-ink">
+            <button type="button" onClick={conversation.startAgain} className="ml-auto rounded-sm text-ink-muted hover:text-ink">
               New conversation
             </button>
           )}
@@ -270,15 +263,15 @@ function TurnView({ turn, places, links }: { turn: Turn; places: Places; links: 
   // Between one lookup coming back and the next thing the model says.
   const thinking = isRunning(turn) && said === null && steps.every((s) => s.result !== null);
   return (
-    <section className="border-b border-line px-3 py-2 text-xs">
-      <p className="leading-[18px] font-medium break-words whitespace-pre-wrap">{turn.question}</p>
+    <section className="border-b border-line px-4 py-3 text-[13px]">
+      <p className="leading-5 font-medium break-words whitespace-pre-wrap">{turn.question}</p>
       {turn.selected !== null && (
-        <p className="text-[11px] leading-4 break-all text-ink-muted">
+        <p className="pt-1 text-[12px] leading-4 break-all text-ink-muted">
           with <span className="font-mono">{nameOf(turn.selected)}</span> selected
         </p>
       )}
       {(steps.length > 0 || thinking) && (
-        <ol className="mt-1.5 space-y-0.5 border-l border-line pl-2 text-[11px] leading-4 text-ink-muted">
+        <ol className="mt-2 space-y-1 border-l border-line pl-3 text-[12px] leading-4 text-ink-muted">
           {steps.map((step) => (
             <li key={step.id} className="break-words">
               <StepLabel step={step} places={places} links={links} />
@@ -296,7 +289,7 @@ function TurnView({ turn, places, links }: { turn: Turn; places: Places; links: 
       )}
       {said !== null && <Body body={said} places={places} links={links} />}
       {ended !== null && (
-        <p className={`pt-2 break-words ${ended.failed ? "text-fail" : "text-ink-muted"}`}>{ended.text}</p>
+        <p className={`pt-3 break-words ${ended.failed ? "text-fail" : "text-ink-muted"}`}>{ended.text}</p>
       )}
     </section>
   );
@@ -311,7 +304,7 @@ function StepLabel({ step, places, links }: { step: Step; places: Places; links:
       onClick={() => links.select(about)}
       onPointerEnter={() => links.hover(about)}
       onPointerLeave={() => links.hover(null)}
-      className={`inline rounded-[2px] text-left font-mono break-all text-accent underline decoration-line underline-offset-2 hover:bg-raised ${
+      className={`inline rounded-sm text-left font-mono break-all text-accent underline decoration-line underline-offset-2 hover:bg-raised ${
         links.hovered(about) ? "bg-raised" : ""
       }`}
     >

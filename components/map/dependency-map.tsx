@@ -13,6 +13,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { layoutView, type MapLayout } from "@/lib/map/layout";
 import type { Framework } from "@/parser/adapters/taxonomy";
 import { handleId, lightUp, MORE_ROW, type MapView, type Selection, type Tone } from "@/lib/map/view";
+import { LEGEND_HEIGHT } from "./legend";
 import { LoopEdge, WireEdge, type LoopFlowEdge, type WireFlowEdge } from "./edges";
 import {
   FolderNodeView,
@@ -28,6 +29,8 @@ import {
 const nodeTypes = { folder: FolderNodeView, panel: PanelNodeView } satisfies NodeTypes;
 const edgeTypes = { wire: WireEdge, loop: LoopEdge } satisfies EdgeTypes;
 
+/** The smallest a narrow screen starts at. Zooming further out by hand still works. */
+const NARROW_ZOOM = 0.8;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2;
 // Pixels: React Flow 13 reads a bare number as px, not as a fraction.
@@ -115,7 +118,10 @@ function Canvas({ framework, view, selection, groupOf, lens, matched, actions, l
     (bounds: MapLayout["bounds"], maxZoom: number) => {
       const el = wrapper.current;
       if (el === null) return;
-      void setViewport(getViewportForBounds(bounds, el.clientWidth, el.clientHeight, MIN_ZOOM, maxZoom, FIT_PADDING));
+      const height = el.clientHeight - LEGEND_HEIGHT;
+      // On a phone a whole map is too small to read, so it starts closer and is dragged.
+      const floor = el.clientWidth < 600 ? Math.min(NARROW_ZOOM, maxZoom) : MIN_ZOOM;
+      void setViewport(getViewportForBounds(bounds, el.clientWidth, height, floor, maxZoom, FIT_PADDING));
     },
     [setViewport],
   );

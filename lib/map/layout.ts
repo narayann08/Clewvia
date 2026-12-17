@@ -7,7 +7,7 @@ import { nextPage, pageSpan, PANEL_ROWS, type MapNode, type MapView, type PanelN
 // always draws the same picture.
 
 // Labels are monospace, so a label's width is its length times one advance.
-// Geist Mono's advance is 0.6em.
+// JetBrains Mono's advance is 0.6em.
 const NODE_FONT = 12;
 const ROW_FONT = 11;
 const advance = (px: number) => px * 0.6;

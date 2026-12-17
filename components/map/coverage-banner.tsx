@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { Gaps } from "@/lib/map/coverage";
 import type { NotExtractedReason } from "@/lib/pipeline/archive";
 import type { UnresolvedReason } from "@/parser/contract";
+import { LooseEndIcon } from "@/components/icons";
 
 // Above the map whenever the map is missing something. Closed, it is one line
 // that still gives the figure, so a map that is partly drawn can never pass
@@ -48,15 +49,16 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
   ].filter((part) => part !== false);
 
   return (
-    <div className="border-b border-line bg-raised text-xs">
-      <div className="flex h-7 items-center gap-2 px-3">
-        <span className="font-semibold">Partial map</span>
+    <div className="border-b border-line bg-raised text-[13px]">
+      <div className="flex h-10 items-center gap-2 px-4">
+        {notFollowed > 0 && <LooseEndIcon />}
+        <span className="shrink-0 font-medium">Partial map</span>
         <span className="min-w-0 truncate text-ink-muted">
           {gaps.percent === null ? (
             "no imports inside the repository to follow"
           ) : (
             <>
-              <span className="font-semibold text-ink tabular-nums">{gaps.percent}%</span> of the{" "}
+              <span className="font-medium text-ink tabular-nums">{gaps.percent}%</span> of the{" "}
               {count.format(gaps.inside)} imports inside the repository followed to a file
             </>
           )}
@@ -66,13 +68,13 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="ml-auto shrink-0 text-accent hover:underline"
+          className="ml-auto shrink-0 rounded-sm text-accent hover:underline"
         >
           {open ? "Hide" : "Why"}
         </button>
       </div>
       {open && (
-        <div className="max-h-72 overflow-y-auto border-t border-line px-3 py-2">
+        <div className="max-h-72 overflow-y-auto border-t border-line px-4 pt-3 pb-1 leading-5">
           {gaps.unresolved.length > 0 && (
             <Group title="Imports the parser couldn't follow" total={gaps.unresolved.length}>
               {[...groupBy(gaps.unresolved, (u) => u.reason)].map(([reason, imports]) => (
@@ -81,12 +83,12 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
                     <span className="tabular-nums">{count.format(imports.length)}</span> {UNRESOLVED[reason]}
                   </p>
                   {imports.slice(0, EXAMPLES).map((u) => (
-                    <p key={`${u.from}:${u.line}:${u.specifier}`} className="pl-3 font-mono text-ink-muted">
+                    <p key={`${u.from}:${u.line}:${u.specifier}`} className="pl-4 font-mono text-[12px] break-all text-ink-muted">
                       {u.from}:{u.line} {u.specifier}
                     </p>
                   ))}
                   {imports.length > EXAMPLES && (
-                    <p className="pl-3 text-ink-muted">and {count.format(imports.length - EXAMPLES)} more</p>
+                    <p className="pl-4 text-ink-muted">and {count.format(imports.length - EXAMPLES)} more</p>
                   )}
                 </li>
               ))}
@@ -101,7 +103,7 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
             <Group title="Files not read" total={gaps.unreadFiles.length}>
               {gaps.unreadFiles.slice(0, LISTED).map((f) => (
                 <li key={f.path}>
-                  <span className="font-mono">{f.path}</span> <span className="text-ink-muted">{f.detail}</span>
+                  <span className="font-mono text-[12px]">{f.path}</span> <span className="text-ink-muted">{f.detail}</span>
                 </li>
               ))}
               {gaps.unreadFiles.length > LISTED && (
@@ -117,12 +119,12 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
                     <span className="tabular-nums">{count.format(entries.length)}</span> {NOT_EXTRACTED[reason]}
                   </p>
                   {entries.slice(0, EXAMPLES).map((n) => (
-                    <p key={n.path} className="pl-3 text-ink-muted">
-                      <span className="font-mono">{n.path}</span> {n.detail}
+                    <p key={n.path} className="pl-4 text-ink-muted">
+                      <span className="font-mono text-[12px]">{n.path}</span> {n.detail}
                     </p>
                   ))}
                   {entries.length > EXAMPLES && (
-                    <p className="pl-3 text-ink-muted">and {count.format(entries.length - EXAMPLES)} more</p>
+                    <p className="pl-4 text-ink-muted">and {count.format(entries.length - EXAMPLES)} more</p>
                   )}
                 </li>
               ))}
@@ -136,8 +138,8 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
 
 function Group({ title, total, children }: { title: string; total: number; children: ReactNode }) {
   return (
-    <section className="pb-2">
-      <h3 className="font-semibold">
+    <section className="pb-3">
+      <h3 className="pb-1 font-medium">
         {title} <span className="font-normal text-ink-muted tabular-nums">{count.format(total)}</span>
       </h3>
       <ul>{children}</ul>

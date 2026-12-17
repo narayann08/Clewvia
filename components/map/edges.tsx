@@ -10,10 +10,10 @@ export type LoopFlowEdge = Edge<{ tone: EdgeTone }, "loop">;
 // Colour only once something is selected, and then only for direction.
 const STROKE: Record<EdgeTone, CSSProperties> = {
   rest: { stroke: "var(--color-wire)" },
-  into: { stroke: "var(--color-incoming)" },
-  "out-of": { stroke: "var(--color-outgoing)" },
-  within: { stroke: "var(--color-ink-muted)" },
-  dim: { stroke: "var(--color-wire)", opacity: 0.25 },
+  into: { stroke: "var(--color-incoming)", strokeWidth: 1.75 },
+  "out-of": { stroke: "var(--color-outgoing)", strokeWidth: 1.75 },
+  within: { stroke: "var(--color-ink-muted)", strokeWidth: 1.75 },
+  dim: { stroke: "var(--color-wire)", opacity: 0.4 },
 };
 
 export function WireEdge({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, data }: EdgeProps<WireFlowEdge>) {

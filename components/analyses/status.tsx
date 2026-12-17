@@ -51,7 +51,7 @@ export function StageTrack({ state, stage }: { state: RunState; stage: Stage }) 
   return (
     <span aria-hidden className="flex gap-0.5">
       {STAGES.map((name, index) => (
-        <span key={name} className={`h-1.5 w-4 rounded-[1px] ${segmentTone(state, index, reached)}`} />
+        <span key={name} className={`h-1.5 w-4 rounded-xs ${segmentTone(state, index, reached)}`} />
       ))}
     </span>
   );

@@ -84,26 +84,26 @@ export function RunView({
   const reached = STAGES.indexOf(progress.stage);
 
   return (
-    <div className="max-w-2xl px-3 py-3">
-      <h1 className="font-mono text-sm font-semibold">{repository}</h1>
-      <p className="text-xs text-ink-muted">Started {exactTime(startedAt)}</p>
+    <div className="mx-auto max-w-2xl px-6 pt-10 pb-12">
+      <h1 className="font-mono text-xl leading-7 font-medium wrap-anywhere">{repository}</h1>
+      <p className="pt-1 leading-6 text-ink-muted tabular-nums">Started {exactTime(startedAt)}</p>
 
-      <ol className="mt-3 rounded-sm border border-line">
+      <ol className="mt-8 divide-y divide-line rounded-xl border border-line bg-panel">
         {STAGES.map((stage, index) => {
           const done = state === "complete" || index < reached;
           const current = !done && index === reached;
           return (
-            <li key={stage} className="flex min-h-7 items-baseline gap-2.5 border-b border-line px-2 py-1 last:border-b-0">
+            <li key={stage} className="flex min-h-12 items-baseline gap-4 px-5 py-3.5 leading-5">
               <span
                 aria-hidden
-                className={`h-1.5 w-4 shrink-0 self-center rounded-[1px] ${
+                className={`h-1.5 w-4 shrink-0 self-center rounded-xs ${
                   done ? STATE_MARK.complete : current ? STATE_MARK[state] : "bg-line"
                 }`}
               />
-              <span className={`w-12 shrink-0 ${done || current ? "text-ink" : "text-ink-muted"}`}>
+              <span className={`w-20 shrink-0 ${current ? "font-medium" : done ? "" : "text-ink-muted"}`}>
                 {STAGE_NAME[stage]}
               </span>
-              <span className="min-w-0 text-xs break-words text-ink-muted">
+              <span className="min-w-0 text-[13px] break-words text-ink-muted">
                 {said[stage] ?? (current && state === "running" ? `${STAGE_VERB[stage]}…` : null)}
               </span>
             </li>
@@ -112,27 +112,27 @@ export function RunView({
       </ol>
 
       {state === "failed" && (
-        <p className="mt-3 text-fail">
+        <p className="pt-6 leading-6 text-fail">
           Failed while {STAGE_VERB[progress.stage]}: {progress.message ?? "no reason was recorded."}
         </p>
       )}
       {state === "stale" && (
-        <p className="mt-3 text-fail">
+        <p className="pt-6 leading-6 text-fail">
           Still marked {STAGE_VERB[progress.stage]} more than {STALE_AFTER_MS / 60_000} minutes after it started. A
           run that size takes less, so the process running it has most likely stopped.
         </p>
       )}
       {(state === "failed" || state === "stale") && (
-        <div className="mt-2">
+        <div className="pt-4">
           <RerunButton analysisId={analysisId} />
         </div>
       )}
 
-      <p className={`mt-3 text-xs ${connection.state === "down" ? "text-fail" : "text-ink-muted"}`}>
+      <p className={`pt-4 text-[13px] leading-5 ${connection.state === "down" ? "text-fail" : "text-ink-muted"}`}>
         {connectionText(connection)}
       </p>
       {catchUpFailure !== null && (
-        <p className="text-xs text-fail">Couldn&apos;t read where the run is now: {catchUpFailure}</p>
+        <p className="text-[13px] leading-5 text-fail">Couldn&apos;t read where the run is now: {catchUpFailure}</p>
       )}
     </div>
   );

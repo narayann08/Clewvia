@@ -1,12 +1,14 @@
 import { SignUp } from "@clerk/nextjs";
 import { Suspense } from "react";
+import { FormLoading, WayIn } from "@/components/way-in";
 
 export default function SignUpPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center">
+    <WayIn>
+      <FormLoading what="sign-up" />
       <Suspense>
         <SignUp />
       </Suspense>
-    </div>
+    </WayIn>
   );
 }

@@ -1,295 +1,431 @@
-import type { ReactNode } from "react";
+import type { CSSProperties } from "react";
+import { categoryName, categoryOf, swatchClass } from "@/lib/map/categories";
+import { shortestUniqueLabels } from "@/lib/map/labels";
+import { incomingLabel, outgoingLabel } from "@/lib/map/layout";
+import { reach } from "@/lib/map/reach";
+import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
+import { ASKED, EXPLAINED } from "./answers";
+import { Path, Swatch } from "./app-window";
+import { FRAMEWORK } from "./sample";
+import { files } from "./sample-graph";
+import { around, folding, neighbours, roleOf, SELECTED } from "./sample-view";
 
-// The landing page's drawings. They are drawn in the map's own shapes and
-// colour tokens, so they follow the theme with it. Names are bars, never
-// words: a drawing with a file name in it is a claim about somebody's code.
+// The landing page's smaller drawings, in the map's own shapes and colour
+// tokens, so they follow the theme with it. The maps are computed from the same
+// stored result as the hero, Ask and Explain show what the app really answered
+// about it (answers.ts), and the resolving one is code anyone can paste.
 
-function Figure({ width, height, description, children }: {
-  width: number;
+/** When a part of a drawing shows, counted in turns after it's first seen. */
+const after = (turn: number) => ({ "--turn": turn }) as CSSProperties;
+
+/** A curve across a gap of any width: the svg stretches sideways and the line keeps its weight. */
+function Strands({
+  height,
+  lines,
+  turn = 0,
+}: {
   height: number;
-  description: string;
-  children: ReactNode;
+  lines: { from: number; to: number; tone: string }[];
+  turn?: number;
 }) {
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={description}
-      fill="none"
-      className="mx-auto h-auto w-full max-w-[600px]"
-    >
-      {children}
+    <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" fill="none" className="wipe w-full overflow-visible" style={{ height, ...after(turn) }}>
+      {lines.map(({ from, to, tone }) => (
+        <path
+          key={`${from} ${to} ${tone}`}
+          d={`M0 ${from}C50 ${from} 50 ${to} 100 ${to}`}
+          strokeWidth="1.5"
+          vectorEffect="non-scaling-stroke"
+          className={tone}
+        />
+      ))}
     </svg>
   );
 }
 
-type Point = readonly [x: number, y: number];
+/** The files a given number of imports from the start, one way or the other. */
+function ring(direction: "dependents" | "dependencies", steps: number): string[] {
+  return reach(neighbours, SELECTED, direction)
+    .filter((file) => file.steps === steps)
+    .map((file) => file.path);
+}
 
-const WIRE = {
-  rest: "stroke-wire",
-  incoming: "stroke-incoming",
-  outgoing: "stroke-outgoing",
-} as const;
+// Read left to right, the way the map runs: what imports the file, the file,
+// what it imports.
+const RINGS = [
+  { name: "Two imports away", tone: "stroke-incoming", paths: ring("dependents", 2) },
+  { name: "One import away", tone: "stroke-incoming", paths: ring("dependents", 1) },
+  { name: "The file", tone: "", paths: [SELECTED] },
+  { name: "One import away", tone: "stroke-outgoing", paths: ring("dependencies", 1) },
+  { name: "Two imports away", tone: "stroke-outgoing", paths: ring("dependencies", 2) },
+] as const;
 
-/** Leaves to the right and arrives from the left, with the same curve as the map's. */
-function Wire({ from: [x1, y1], to: [x2, y2], tone = "rest" }: { from: Point; to: Point; tone?: keyof typeof WIRE }) {
-  const middle = (x1 + x2) / 2;
-  return (
-    <path
-      d={`M ${x1} ${y1} C ${middle} ${y1}, ${middle} ${y2}, ${x2} ${y2}`}
-      strokeWidth={tone === "rest" ? 1 : 1.5}
-      className={WIRE[tone]}
-    />
+const labels = shortestUniqueLabels(RINGS.flatMap((r) => r.paths));
+const labelOf = (path: string) => labels.get(path) ?? path;
+
+const PITCH = 44;
+const BOX = 32;
+const HEIGHT = Math.max(...RINGS.map((r) => r.paths.length)) * PITCH;
+/** The middle of one name in a column, the column centred on the tallest. */
+const centre = (count: number, index: number) => HEIGHT / 2 + (index - (count - 1) / 2) * PITCH;
+
+/** The imports between one column and the next. A file's imports within its own column aren't drawn. */
+function between(left: (typeof RINGS)[number], right: (typeof RINGS)[number]) {
+  return left.paths.flatMap((source, i) =>
+    right.paths.flatMap((target, j) =>
+      neighbours.get(source)?.imports.includes(target)
+        ? [{ from: centre(left.paths.length, i), to: centre(right.paths.length, j), tone: left.tone || right.tone }]
+        : [],
+    ),
   );
 }
 
-/** A name, at the length a name might be. */
-function Bar({ x, y, width, quiet = false }: { x: number; y: number; width: number; quiet?: boolean }) {
-  return <rect x={x} y={y - 2} width={width} height={4} rx={1} className={quiet ? "fill-wire" : "fill-ink-muted"} />;
-}
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-const left = (box: Box): Point => [box.x, box.y + box.height / 2];
-const right = (box: Box): Point => [box.x + box.width, box.y + box.height / 2];
-
-function Folder({ box }: { box: Box }) {
-  const middle = box.y + box.height / 2;
-  return (
-    <g>
-      <rect {...box} rx={3} className="fill-panel stroke-line" />
-      <Bar x={box.x + 10} y={middle - 6} width={box.width * 0.55} />
-      <Bar x={box.x + 10} y={middle + 7} width={box.width * 0.35} quiet />
-    </g>
-  );
-}
-
-const SWATCH = {
-  1: "fill-kind-1",
-  2: "fill-kind-2",
-  3: "fill-kind-3",
-  4: "fill-kind-4",
-  other: "fill-kind-other",
-} as const;
-type Kind = keyof typeof SWATCH;
-
-function Swatch({ x, y, kind }: { x: number; y: number; kind: Kind }) {
-  return <rect x={x} y={y - 3} width={6} height={6} rx={1} className={SWATCH[kind]} />;
-}
-
-const HERO = {
-  importers: [
-    { x: 1, y: 46, width: 112, height: 48 },
-    { x: 1, y: 158, width: 112, height: 64 },
-    { x: 1, y: 292, width: 112, height: 44 },
-    { x: 1, y: 412, width: 112, height: 56 },
-  ],
-  top: { x: 216, y: 1, width: 168, height: 48 },
-  panel: { x: 216, y: 106, width: 168, height: 224 },
-  bottom: { x: 216, y: 396, width: 168, height: 76 },
-  imported: [
-    { x: 487, y: 58, width: 112, height: 56 },
-    { x: 487, y: 184, width: 112, height: 44 },
-    { x: 487, y: 290, width: 112, height: 88 },
-    { x: 487, y: 448, width: 112, height: 40 },
-  ],
-} as const;
-
-const ROWS: readonly { kind: Kind; name: number }[] = [
-  { kind: 1, name: 78 },
-  { kind: 1, name: 104 },
-  { kind: 2, name: 62 },
-  { kind: 3, name: 92 },
-  { kind: 2, name: 112 },
-  { kind: "other", name: 70 },
-  { kind: 3, name: 54 },
-  { kind: 4, name: 98 },
-  { kind: "other", name: 82 },
-];
-const SELECTED = 3;
-const ROW = 20;
-const HEADER = 40;
-const rowMiddle = (row: number) => HERO.panel.y + HEADER + row * ROW + ROW / 2;
-
-/** The map with one folder open and one of its files selected. */
-export function MapFigure() {
-  const { importers, top, panel, bottom, imported } = HERO;
-  const into = (row: number): Point => [panel.x, rowMiddle(row)];
-  const outOf = (row: number): Point => [panel.x + panel.width, rowMiddle(row)];
-  return (
-    <Figure
-      width={600}
-      height={490}
-      description="A map of folders joined by lines. One folder is open, a file in it is selected, and the lines into and out of that file are coloured."
-    >
-      <Wire from={right(importers[0])} to={left(top)} />
-      <Wire from={right(importers[1])} to={left(top)} />
-      <Wire from={right(importers[2])} to={left(bottom)} />
-      <Wire from={right(importers[3])} to={left(bottom)} />
-      <Wire from={right(importers[3])} to={into(7)} />
-      <Wire from={right(top)} to={left(imported[0])} />
-      <Wire from={right(top)} to={left(imported[1])} />
-      <Wire from={outOf(7)} to={left(imported[2])} />
-      <Wire from={right(bottom)} to={left(imported[2])} />
-      <Wire from={right(bottom)} to={left(imported[3])} />
-      {importers.slice(0, 3).map((box) => (
-        <Wire key={box.y} from={right(box)} to={into(SELECTED)} tone="incoming" />
-      ))}
-      {imported.slice(0, 3).map((box) => (
-        <Wire key={box.y} from={outOf(SELECTED)} to={left(box)} tone="outgoing" />
-      ))}
-
-      {[...importers, top, bottom, ...imported].map((box) => (
-        <Folder key={`${box.x} ${box.y}`} box={box} />
-      ))}
-
-      <rect {...panel} rx={3} className="fill-panel stroke-line" />
-      <Bar x={panel.x + 10} y={panel.y + 14} width={88} />
-      <Bar x={panel.x + 10} y={panel.y + 27} width={56} quiet />
-      <path d={`M ${panel.x} ${panel.y + HEADER} h ${panel.width}`} className="stroke-line" />
-      <rect
-        x={panel.x + 0.5}
-        y={rowMiddle(SELECTED) - ROW / 2}
-        width={panel.width - 1}
-        height={ROW}
-        className="fill-accent/15 stroke-accent"
-      />
-      {ROWS.map(({ kind, name }, row) => (
-        <g key={row}>
-          <Swatch x={panel.x + 10} y={rowMiddle(row)} kind={kind} />
-          <Bar x={panel.x + 24} y={rowMiddle(row)} width={name} quiet={row !== SELECTED} />
-        </g>
-      ))}
-    </Figure>
-  );
-}
-
-const CHIP = { width: 88, height: 28 };
-const chip = (column: number, y: number): Box => ({ x: 1 + column * 127.5, y, ...CHIP });
-
-// Columns run the way imports do: two steps of importers, the file, two steps of imports.
-const START = chip(2, 186);
-const NEAR_IN = [chip(1, 76), chip(1, 186), chip(1, 296)];
-const FAR_IN = [chip(0, 26), chip(0, 106), chip(0, 206), chip(0, 336)];
-const NEAR_OUT = [chip(3, 126), chip(3, 246)];
-const FAR_OUT = [chip(4, 66), chip(4, 176), chip(4, 296)];
-
-function FileChip({ box, kind, name, selected = false }: { box: Box; kind: Kind; name: number; selected?: boolean }) {
-  const middle = box.y + box.height / 2;
-  return (
-    <g>
-      <rect {...box} rx={3} className={selected ? "fill-panel stroke-accent" : "fill-panel stroke-line"} />
-      {selected && <rect {...box} rx={3} className="fill-accent/15" />}
-      <Swatch x={box.x + 10} y={middle} kind={kind} />
-      <Bar x={box.x + 24} y={middle} width={name} quiet={!selected} />
-    </g>
-  );
-}
-
-/** One file, with what reaches it and what it reaches, two imports out each way. */
+/** One file of the hero's repository, with everything up to two imports from it either way. */
 export function ReachFigure() {
   return (
-    <Figure
-      width={600}
-      height={390}
-      description="One file in the middle. Two steps of files that import it are on the left, and two steps of files it imports are on the right."
-    >
-      <Wire from={right(FAR_IN[0])} to={left(NEAR_IN[0])} tone="incoming" />
-      <Wire from={right(FAR_IN[1])} to={left(NEAR_IN[0])} tone="incoming" />
-      <Wire from={right(FAR_IN[2])} to={left(NEAR_IN[1])} tone="incoming" />
-      <Wire from={right(FAR_IN[3])} to={left(NEAR_IN[2])} tone="incoming" />
-      {NEAR_IN.map((box) => (
-        <Wire key={box.y} from={right(box)} to={left(START)} tone="incoming" />
-      ))}
-      {NEAR_OUT.map((box) => (
-        <Wire key={box.y} from={right(START)} to={left(box)} tone="outgoing" />
-      ))}
-      <Wire from={right(NEAR_OUT[0])} to={left(FAR_OUT[0])} tone="outgoing" />
-      <Wire from={right(NEAR_OUT[0])} to={left(FAR_OUT[1])} tone="outgoing" />
-      <Wire from={right(NEAR_OUT[1])} to={left(FAR_OUT[2])} tone="outgoing" />
+    <figure aria-label={`Everything up to two imports from ${SELECTED}, either way`}>
+      {/* Across, where five columns of names fit. */}
+      <div
+        className="hidden lg:grid"
+        style={{ gridTemplateColumns: `160px${" minmax(0,1fr) 160px".repeat(RINGS.length - 1)}` }}
+      >
+        <p className="col-span-4 pb-1 font-medium text-incoming">Blast radius</p>
+        {/* Over the first column it covers, as the other is. */}
+        <p className="col-span-3 col-start-7 pb-1 font-medium text-outgoing">Dependency chain</p>
+        {RINGS.map((r, i) => {
+          const next = RINGS[i + 1];
+          return [
+            <div key={`names ${i}`} className="step" style={after(Math.abs(i - 2) * 2)}>
+              <p className="pb-2 text-[13px] text-ink-muted">{r.name}</p>
+              <ul className="relative" style={{ height: HEIGHT }}>
+                {r.paths.map((path, j) => (
+                  <li
+                    key={path}
+                    title={path}
+                    className={`absolute inset-x-0 flex items-center rounded-lg px-3 font-mono text-[12px] ${
+                      path === SELECTED ? "bg-accent text-on-accent" : "border border-line bg-panel"
+                    }`}
+                    style={{ top: centre(r.paths.length, j) - BOX / 2, height: BOX }}
+                  >
+                    <span className="truncate">{labelOf(path)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>,
+            next !== undefined && (
+              <div key={`lines ${i}`} aria-hidden className="self-end">
+                <Strands height={HEIGHT} lines={between(r, next)} turn={Math.abs(i - 1.5) * 2} />
+              </div>
+            ),
+          ];
+        })}
+      </div>
 
-      <FileChip box={FAR_IN[0]} kind={1} name={44} />
-      <FileChip box={FAR_IN[1]} kind={1} name={34} />
-      <FileChip box={FAR_IN[2]} kind={2} name={50} />
-      <FileChip box={FAR_IN[3]} kind={1} name={38} />
-      <FileChip box={NEAR_IN[0]} kind={3} name={40} />
-      <FileChip box={NEAR_IN[1]} kind={3} name={52} />
-      <FileChip box={NEAR_IN[2]} kind={2} name={32} />
-      <FileChip box={START} kind={3} name={46} selected />
-      <FileChip box={NEAR_OUT[0]} kind="other" name={50} />
-      <FileChip box={NEAR_OUT[1]} kind={4} name={36} />
-      <FileChip box={FAR_OUT[0]} kind="other" name={32} />
-      <FileChip box={FAR_OUT[1]} kind={4} name={48} />
-      <FileChip box={FAR_OUT[2]} kind="other" name={42} />
-    </Figure>
+      {/* Down, where they don't: the same five groups in the same order. */}
+      <ol className="space-y-4 lg:hidden">
+        {RINGS.map((r, i) => (
+          <li
+            key={i}
+            className={`border-l-2 pl-4 ${i < 2 ? "border-incoming" : i === 2 ? "border-accent" : "border-outgoing"}`}
+          >
+            <p className="pb-1 text-sm text-ink-muted">
+              {i === 2 ? r.name : `${i < 2 ? "Blast radius" : "Dependency chain"}, ${r.name.toLowerCase()}`}
+            </p>
+            <ul className="space-y-1 font-mono text-[13px]">
+              {r.paths.map((path) => (
+                <li key={path} className="wrap-anywhere">
+                  {labelOf(path)}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </figure>
   );
 }
 
-const SOURCE: Box = { x: 1, y: 1, width: 250, height: 368 };
-const LINE = 22;
-const lineMiddle = (line: number) => SOURCE.y + 30 + line * LINE;
+const INSET = "rounded-xl border border-line bg-canvas text-[13px] leading-5";
 
-const IMPORTS = [148, 186, 120, 164];
-/** Which import leads nowhere. */
-const UNRESOLVED = 2;
-/** The code under the imports: how far each line is indented and how long it is. */
-const CODE: readonly (readonly [indent: number, width: number] | null)[] = [
-  null,
-  [0, 132],
-  [16, 150],
-  [16, 96],
-  [32, 128],
-  [32, 84],
-  [16, 40],
-  null,
-  [16, 172],
-  [16, 110],
-  [0, 24],
-];
-const TARGETS: readonly { line: number; box: Box; kind: Kind; name: number }[] = [
-  { line: 0, box: { x: 441, y: 12, width: 158, height: 36 }, kind: 2, name: 84 },
-  { line: 1, box: { x: 441, y: 98, width: 158, height: 36 }, kind: 4, name: 106 },
-  { line: 3, box: { x: 441, y: 268, width: 158, height: 36 }, kind: "other", name: 66 },
-];
+/** Text the model wrote, with the paths it put in backticks set the way the app links them. */
+function Written({ text }: { text: string }) {
+  return text.split("`").map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="font-mono text-[12px] text-accent underline decoration-line underline-offset-2">
+        {/* A long path may break after a slash, never inside a name. */}
+        {part.split("/").map((piece, j) => (
+          <span key={j}>
+            {j > 0 && (
+              <>
+                /<wbr />
+              </>
+            )}
+            {piece}
+          </span>
+        ))}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
-/** A file's import lines, each followed to a file, but for one that isn't. */
-export function ResolveFigure() {
-  const edge = SOURCE.x + SOURCE.width;
+/** The top of the details pane, with one of its two tabs on. */
+function PaneTop({ on }: { on: "Details" | "Ask" }) {
   return (
-    <Figure
-      width={600}
-      height={370}
-      description="A source file with four imports. Three are followed to files. The fourth stops short, with no file at its end."
-    >
-      {TARGETS.map(({ line, box }) => (
-        <Wire key={line} from={[edge, lineMiddle(line)]} to={left(box)} tone="outgoing" />
-      ))}
-      <path
-        d={`M ${edge} ${lineMiddle(UNRESOLVED)} C ${edge + 60} ${lineMiddle(UNRESOLVED)}, ${edge + 60} 136, ${edge + 118} 136`}
-        strokeWidth={1.5}
-        strokeDasharray="4 4"
-        className="stroke-ink-muted"
-      />
-      <path d={`M ${edge + 124} 130 v 12`} strokeWidth={1.5} className="stroke-ink-muted" />
+    <div className="flex h-12 items-center border-b border-line px-4">
+      <div className={`${TRAY} w-full`}>
+        {(["Details", "Ask"] as const).map((tab) => (
+          <span key={tab} className={`${CHOICE} ${tab === on ? CHOICE_ON : CHOICE_OFF} flex-1`}>
+            {tab}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-      <rect {...SOURCE} rx={3} className="fill-panel stroke-line" />
-      {IMPORTS.map((width, line) => (
-        <Bar key={line} x={SOURCE.x + 20} y={lineMiddle(line)} width={width} />
-      ))}
-      {CODE.map(
-        (line, i) =>
-          line !== null && (
-            <Bar key={i} x={SOURCE.x + 20 + line[0]} y={lineMiddle(IMPORTS.length + i)} width={line[1]} quiet />
-          ),
-      )}
-      {TARGETS.map(({ line, box, kind, name }) => (
-        <FileChip key={line} box={box} kind={kind} name={name} />
-      ))}
-    </Figure>
+const PANE = "overflow-hidden rounded-2xl border border-line bg-panel text-[13px] leading-5 shadow-window";
+
+/** The details pane on one file's Explanation tab: what the model was handed, then what it wrote. */
+export function ExplainPanel() {
+  const { imports, importedBy } = around(EXPLAINED.path);
+  const given = [
+    { name: "Its source", note: `${EXPLAINED.lines} lines`, tone: "text-ink-muted" },
+    { name: "What it imports", note: outgoingLabel(imports.length), tone: "text-outgoing" },
+    { name: "What imports it", note: incomingLabel(importedBy.length), tone: "text-incoming" },
+  ];
+  return (
+    <figure className={PANE} aria-label={`The explanation written for ${EXPLAINED.path}`}>
+      <PaneTop on="Details" />
+      <p className="flex items-center gap-2 px-4 pt-3 pb-1 font-mono font-medium">
+        <Swatch path={EXPLAINED.path} />
+        {EXPLAINED.path}
+      </p>
+      <div className="flex h-9 gap-4 border-b border-line px-4 font-medium">
+        <span className="flex items-center text-ink-muted">Structure</span>
+        <span className="-mb-px flex items-center border-b-2 border-accent">Explanation</span>
+      </div>
+      <dl className="step grid grid-cols-3 border-b border-line" style={after(0)}>
+        {given.map(({ name, note, tone }) => (
+          <div key={name} className="border-line px-4 py-3 not-last:border-r">
+            <dt className="text-[12px] text-ink-muted">{name}</dt>
+            <dd className={`tabular-nums ${tone}`}>{note}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="space-y-3 px-4 py-4">
+        {EXPLAINED.body.map((paragraph, i) => (
+          <p key={i} className="step" style={after(1 + i)}>
+            <Written text={paragraph} />
+          </p>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+/** The Ask tab with one finished exchange: the question, the lookup it led to, and the answer. */
+export function AskPanel() {
+  return (
+    <figure className={PANE} aria-label={`Ask, answering: ${ASKED.question}`}>
+      <PaneTop on="Ask" />
+      <div className="px-4 py-4">
+        <p className="font-medium">{ASKED.question}</p>
+        <ol className="step mt-2 border-l border-line pl-3 text-[12px] leading-4 text-ink-muted" style={after(1)}>
+          <li>
+            Searched paths for <span className="font-mono">{ASKED.searched}</span>
+            <span className="text-ink">: {ASKED.found} files</span>
+          </li>
+        </ol>
+        <div className="step pt-3" style={after(2)}>
+          <p>
+            <Written text={ASKED.lead} />
+          </p>
+          <ul className="list-disc space-y-1 pt-2 pl-5 marker:text-ink-muted">
+            {ASKED.files.map(({ path, note }, i) => (
+              <li key={path} className="step" style={after(3 + i / 2)}>
+                <Written text={`\`${path}\``} /> <span className="text-ink-muted">({note})</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-line px-4 py-3">
+        <p className="pb-2 text-[12px] leading-4 text-ink-muted">Nothing selected on the map.</p>
+        <p className="rounded-lg border border-line bg-canvas px-3 py-2 text-ink-muted">Where is authentication handled?</p>
+      </div>
+    </figure>
+  );
+}
+
+// One of each thing the parser reads. The last has no file to point at until
+// it runs, and the reason is the one the parser gives for it.
+const SOURCE = [
+  { code: 'import { router } from "./routes"', file: "routes/index.ts" },
+  { code: 'export * from "./errors"', file: "errors.ts" },
+  { code: 'const db = require("./db")', file: "db.ts" },
+  { code: "await import(`./locales/${lang}`)", file: null },
+] as const;
+const REASON = "The module specifier isn't a literal string";
+
+const ROW = 32;
+const FILE_PITCH = 56;
+const CODE_TOP = 52;
+const RESOLVE_HEIGHT = 232;
+const codeY = (i: number) => CODE_TOP + ROW / 2 + i * ROW;
+const fileY = (i: number) => 24 + i * FILE_PITCH;
+
+/** Four imports: three tied to the file they name, and one left as a loose end. */
+export function ResolveFigure() {
+  return (
+    <figure>
+      <figcaption className="pb-4 font-mono text-[12px] text-ink-muted sm:pb-2">src/app.ts</figcaption>
+
+      <div
+        className="hidden grid-cols-[auto_minmax(40px,1fr)_auto] sm:grid"
+        style={{ height: RESOLVE_HEIGHT }}
+        role="img"
+        aria-label={`Four imports in src/app.ts. ${SOURCE.flatMap((s) => (s.file === null ? [] : [`${s.code} runs to ${s.file}.`])).join(" ")} ${SOURCE[3].code} stops short. ${REASON}.`}
+      >
+        <ul style={{ paddingTop: CODE_TOP }}>
+          {SOURCE.map(({ code, file }) => (
+            <li
+              key={code}
+              className={`flex items-center pr-2 font-mono text-[12px] whitespace-pre ${file === null ? "text-ink-muted" : ""}`}
+              style={{ height: ROW }}
+            >
+              {code}
+            </li>
+          ))}
+        </ul>
+        <div className="relative">
+          <Strands
+            height={RESOLVE_HEIGHT}
+            lines={SOURCE.flatMap(({ file }, i) =>
+              file === null ? [] : [{ from: codeY(i), to: fileY(i), tone: "stroke-ink-muted" }],
+            )}
+          />
+          {/* The loose end: it sets off like the others and stops. */}
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            fill="none"
+            className="absolute left-0 w-1/2 overflow-visible"
+            style={{ top: codeY(3), height: fileY(3) - codeY(3) }}
+          >
+            <path
+              d="M0 0C60 0 40 100 100 100"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+              className="stroke-ink-muted"
+            />
+          </svg>
+          <span
+            className="absolute left-1/2 size-2 -translate-y-1/2 rounded-full border-[1.5px] border-ink-muted"
+            style={{ top: fileY(3) }}
+          />
+        </div>
+        <ul className="relative w-36">
+          {SOURCE.map(({ code, file }, i) =>
+            file === null ? (
+              <li key={code} className="absolute inset-x-0 -translate-y-2.5 text-[13px] leading-5" style={{ top: fileY(i) }}>
+                {REASON}
+              </li>
+            ) : (
+              <li
+                key={code}
+                className="absolute inset-x-0 flex items-center rounded-lg border border-line bg-panel px-3 font-mono text-[12px]"
+                style={{ top: fileY(i) - BOX / 2, height: BOX }}
+              >
+                {file}
+              </li>
+            ),
+          )}
+        </ul>
+      </div>
+
+      {/* On a phone, each import with where it went underneath. */}
+      <ul className="space-y-4 text-[13px] sm:hidden">
+        {SOURCE.map(({ code, file }) => (
+          <li key={code}>
+            <p className="font-mono text-[12px] wrap-anywhere">{code}</p>
+            <p className="pt-1 text-ink-muted">
+              {file === null ? `Not followed. ${REASON}` : <>Runs to <span className="font-mono text-[12px]">{file}</span></>}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+const MOST = 6;
+const DEPENDED = files
+  .map((f) => ({ path: f.path, by: around(f.path).importedBy.length }))
+  .sort((a, b) => b.by - a.by || a.path.localeCompare(b.path))
+  .slice(0, MOST);
+const TOP = DEPENDED[0]?.by ?? 1;
+
+/** The list the details pane opens on, with each count drawn as a length. */
+export function DependedFigure() {
+  return (
+    <figure className={INSET}>
+      <figcaption className="flex justify-between border-b border-line px-4 py-3">
+        <span className="font-medium">Most depended on</span>
+        <span className="text-ink-muted">imported by</span>
+      </figcaption>
+      <ol className="px-4 py-2">
+        {DEPENDED.map(({ path, by }, i) => (
+          <li key={path} className="grid grid-cols-[minmax(0,1fr)_56px_32px] items-center gap-3 py-1">
+            <Path path={path} />
+            <span aria-hidden className="wipe block" style={after(i)}>
+              <span className="block h-1.5 rounded-full bg-incoming" style={{ width: `${(by / TOP) * 100}%` }} />
+            </span>
+            <span className="text-right tabular-nums text-incoming">{incomingLabel(by)}</span>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
+const KINDS = [...Map.groupBy(files, (f) => categoryOf(f.role))]
+  .map(([category, group]) => ({ category, count: group.length }))
+  .sort((a, b) => b.count - a.count);
+const LIT = categoryOf(roleOf(SELECTED));
+/** The folders that light when that kind is picked, and how much of each. */
+const HOLDING = folding.groups.flatMap((group) => {
+  const lit = group.files.filter((path) => categoryOf(roleOf(path)) === LIT).length;
+  return lit === 0 ? [] : [{ folder: group.folder, lit, of: group.files.length }];
+});
+
+/** The rail beside the map with one kind picked, and where that kind lives. */
+export function KindsFigure() {
+  return (
+    <figure className={`${INSET} grid sm:grid-cols-2`}>
+      <ul className="border-line p-2 max-sm:border-b sm:border-r">
+        {KINDS.map(({ category, count }) => (
+          <li
+            key={category}
+            className={`flex h-7 items-center gap-2 rounded-md px-2 ${category === LIT ? "bg-accent/15" : ""}`}
+          >
+            <span className={`size-2 rounded-xs ${swatchClass(FRAMEWORK, category)}`} />
+            <span className="flex-1 truncate">{categoryName(category)}</span>
+            <span className="tabular-nums text-ink-muted">{count}</span>
+          </li>
+        ))}
+      </ul>
+      <ul className="content-center space-y-2 p-4">
+        {HOLDING.map(({ folder, lit, of }, i) => (
+          <li key={folder} className="step rounded-lg border border-ink/40 bg-panel px-3 py-2" style={after(i)}>
+            <p className="truncate font-mono text-[12px] font-medium">{folder}/</p>
+            <p className="tabular-nums text-ink-muted">
+              {lit} of {of} files
+            </p>
+          </li>
+        ))}
+      </ul>
+    </figure>
   );
 }

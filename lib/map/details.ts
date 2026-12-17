@@ -43,7 +43,10 @@ export interface Neighbours {
  * kind, so a file imported two ways is still one neighbour, and the lengths
  * are the parser's fan-out and fan-in.
  */
-export function neighbourIndex(files: readonly ParsedFile[], edges: readonly Edge[]): Map<string, Neighbours> {
+export function neighbourIndex(
+  files: readonly Pick<ParsedFile, "path">[],
+  edges: readonly Pick<Edge, "source" | "target">[],
+): Map<string, Neighbours> {
   const imports = new Map(files.map((f) => [f.path, new Set<string>()]));
   const importedBy = new Map(files.map((f) => [f.path, new Set<string>()]));
   for (const edge of edges) {
