@@ -52,10 +52,19 @@ export function AnalysisTable({
   // that already say what it said.
   const [askedAfter, setAskedAfter] = useState(0);
   const [rowsSeen, setRowsSeen] = useState(analyses);
+  // Rows that weren't there the last time the rows were read, which fade in.
+  // None on first load: the page arrives whole.
+  const [arrived, setArrived] = useState<ReadonlySet<string>>(() => new Set());
   if (rowsSeen !== analyses) {
+    const before = new Set(rowsSeen.map((a) => a.id));
+    setArrived(new Set(analyses.filter((a) => !before.has(a.id)).map((a) => a.id)));
     setRowsSeen(analyses);
     setHeard((current) => new Map([...current].filter(([, h]) => h.n > askedAfter)));
   }
+  // The last message heard about each analysis, kept past a reread so the row
+  // it lit finishes fading. Its parity picks the animation's name, so each new
+  // message restarts it.
+  const [lastHeard, setLastHeard] = useState<ReadonlyMap<string, number>>(() => new Map());
 
   function readRowsAgain() {
     setAskedAfter(arrivals.current);
@@ -71,6 +80,7 @@ export function AnalysisTable({
       arrivals.current += 1;
       const n = arrivals.current;
       setHeard((current) => new Map(current).set(analysis, { progress, n }));
+      setLastHeard((current) => new Map(current).set(analysis, n));
 
       const shown = analyses.find((a) => a.id === analysis);
       const sameRun = shown !== undefined && shown.status === "running" && progress.status === "running" && progress.stage !== "fetch";
@@ -92,6 +102,12 @@ export function AnalysisTable({
     const state = live === undefined && isStale(item.status, item.started_at, readAt) ? "stale" : progress.status;
     return { item, progress, state };
   });
+
+  function motionOf(id: string): string {
+    if (arrived.has(id)) return "arrive";
+    const n = lastHeard.get(id);
+    return n === undefined ? "" : n % 2 === 0 ? "changed-a" : "changed-b";
+  }
 
   const counts = new Map<RunState, number>();
   for (const { state } of rows) counts.set(state, (counts.get(state) ?? 0) + 1);
@@ -132,7 +148,7 @@ export function AnalysisTable({
               </tr>
             ) : (
               rows.map(({ item, progress, state }) => (
-                <tr key={item.id} className="align-top hover:bg-raised/50">
+                <tr key={item.id} className={`align-top transition-colors hover:bg-raised/50 ${motionOf(item.id)}`}>
                   <td className="px-5 py-3 wrap-anywhere max-md:px-3">
                     <Link href={`/analyses/${item.id}`} className="rounded-sm font-mono text-[13px] hover:text-accent">
                       <span className="text-ink-muted">{item.project.owner}/</span>
@@ -146,7 +162,7 @@ export function AnalysisTable({
                   <td className="px-5 py-3 whitespace-nowrap max-md:px-3 max-md:whitespace-normal">
                     <span className="flex items-center gap-3 max-md:flex-col max-md:items-start max-md:gap-1.5">
                       <StageTrack state={state} stage={progress.stage} />
-                      <span className={LABEL_TONE[state]}>{stateLabel(state, progress.stage)}</span>
+                      <span className={`transition-colors duration-300 ${LABEL_TONE[state]}`}>{stateLabel(state, progress.stage)}</span>
                     </span>
                   </td>
                   <td className="px-5 py-3 font-mono text-[12px] text-ink-muted max-md:hidden">

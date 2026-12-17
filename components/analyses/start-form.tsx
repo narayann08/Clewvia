@@ -35,7 +35,7 @@ export function StartForm() {
         </button>
       </div>
       {state.error !== null && (
-        <p id="repository-error" className="pt-2 leading-5 text-fail">
+        <p id="repository-error" className="arrive pt-2 leading-5 text-fail">
           {state.error}
         </p>
       )}

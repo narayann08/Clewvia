@@ -4,14 +4,20 @@ import { AppWindow } from "@/components/landing/app-window";
 import {
   AskPanel,
   DependedFigure,
+  EvalsFigure,
   ExplainPanel,
   KindsFigure,
+  ModelWrote,
+  ParserFound,
+  ParsedFigure,
+  PullRequestFigure,
   ReachFigure,
   ResolveFigure,
 } from "@/components/landing/figures";
 import { RepositoryForm } from "@/components/landing/repository-form";
 import { Reveal } from "@/components/landing/reveal";
 import {
+  ArrowIcon,
   CodeIcon,
   DownloadIcon,
   FileIcon,
@@ -46,6 +52,8 @@ const SIDES = [
   {
     name: "The parser",
     says: "Draws the map",
+    example: "Reads every import, and lists what it found for each file.",
+    figure: <ParserFound />,
     facts: [
       { Icon: TiedIcon, text: "Every line is an import it followed to a file that's really there" },
       { Icon: LooseEndIcon, text: "An import it can't follow gets no line. It's counted, with the reason" },
@@ -55,6 +63,8 @@ const SIDES = [
   {
     name: "The AI",
     says: "Reads the map",
+    example: "Is handed that list with the source, and writes from it.",
+    figure: <ModelWrote />,
     facts: [
       { Icon: SpeechIcon, text: "Explains a file from its source and the files really around it" },
       { Icon: ListIcon, text: "Answers questions by looking things up on the map, and shows each lookup" },
@@ -140,7 +150,7 @@ function Section({ id, children }: { id: string; children: ReactNode }) {
 function Intro({ label, title, children }: { label: string; title: ReactNode; children?: ReactNode }) {
   return (
     <div className="max-w-[720px]">
-      <p className="text-[15px] font-medium text-accent">{label}</p>
+      <p className="text-[15px] font-medium text-ink-muted">{label}</p>
       <h2 className={`pt-3 ${HEADING}`}>{title}</h2>
       {children && <p className={`max-w-[60ch] pt-5 ${TEXT}`}>{children}</p>}
     </div>
@@ -173,7 +183,7 @@ function Feature({
       }`}
     >
       <div className={flip ? "lg:order-2" : ""}>
-        <p className="text-[15px] font-medium text-accent">{label}</p>
+        <p className="text-[15px] font-medium text-ink-muted">{label}</p>
         <h3 className="pt-3 text-[clamp(1.625rem,1.2rem+1.4vw,2.25rem)] leading-[1.12] font-semibold tracking-[-0.015em] text-balance">
           {title}
         </h3>
@@ -181,7 +191,7 @@ function Feature({
         <ul className="space-y-2 pt-6">
           {points.map((point) => (
             <li key={point} className="flex gap-3 leading-6">
-              <span aria-hidden className="mt-2.5 h-px w-4 shrink-0 bg-accent" />
+              <span aria-hidden className="mt-3 h-px w-4 shrink-0 bg-ink-muted/60" />
               {point}
             </li>
           ))}
@@ -199,17 +209,36 @@ export default function LandingPage() {
 
       <main>
         <section className="overflow-hidden">
-          <div className="mx-auto max-w-[1000px] px-6 pt-20 text-center md:pt-28">
-            <h1 className="rise text-[clamp(2.75rem,1.2rem+4.8vw,5.25rem)] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">
+          <div className="mx-auto max-w-[1000px] px-6 pt-16 text-center md:pt-24">
+            {/* The newest thing it does, one click from the top. */}
+            <a
+              href="#pull-requests"
+              className="rise inline-flex h-8 items-center gap-2 rounded-full border border-line bg-panel px-3.5 text-[13px] font-medium text-ink-muted transition-colors hover:text-ink"
+            >
+              <span aria-hidden className="size-1.5 rounded-full bg-incoming" />
+              {/* One flex item, so the gap doesn't open before the colon. */}
+              <span>
+                Now with pull requests<span className="max-sm:hidden">: see what a change reaches</span>
+              </span>
+              <ArrowIcon />
+            </a>
+            <h1 className="rise pt-6 text-[clamp(2.75rem,1.1rem+5vw,4.75rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">
               See the shape of code <span className="block text-accent">you didn&apos;t write</span>
             </h1>
-            <p className="rise mx-auto max-w-[36em] pt-6 text-[18px] leading-relaxed text-ink-muted [animation-delay:80ms]">
+            <p className="rise mx-auto max-w-[38em] pt-6 text-[18px] leading-relaxed text-ink-muted [animation-delay:80ms]">
               Paste a public TypeScript or JavaScript repository. A parser turns its imports into a map you can open folder
               by folder, then AI explains any file and answers your questions, using only what the parser found.
             </p>
             <div className="rise mx-auto max-w-[660px] pt-8 text-left [animation-delay:160ms]">
               <RepositoryForm centred />
             </div>
+            <a
+              href="#map"
+              className="rise mt-2 inline-flex h-8 items-center gap-1.5 font-medium text-ink-muted transition-colors [animation-delay:160ms] hover:text-ink"
+            >
+              See a sample map
+              <ArrowIcon className="size-4 rotate-90" />
+            </a>
           </div>
           <div id="map" className={`${COLUMN} rise scroll-mt-20 pt-10 pb-20 md:pb-28 [animation-delay:240ms]`}>
             <AppWindow />
@@ -221,17 +250,27 @@ export default function LandingPage() {
             Asked to describe a codebase, a model fills gaps with something plausible. Here it doesn&apos;t get the
             chance: every line comes from an import the parser followed, and the AI works on top of that map, held to it.
           </Intro>
-          <div className="mt-12 grid gap-4 md:grid-cols-2">
-            {SIDES.map((side) => (
-              <div key={side.name} className={`${CARD} p-6 md:p-8`}>
+          {/* One file, followed across the hand-off: left is what the parser
+              found, right is what the model wrote when given only that. */}
+          <div className={`${CARD} relative mt-12 grid grid-cols-[minmax(0,1fr)] lg:grid-cols-2`}>
+            <span
+              aria-hidden
+              className="absolute top-1/2 left-1/2 z-1 hidden size-10 -translate-1/2 items-center justify-center rounded-full border border-line bg-panel text-ink-muted lg:flex"
+            >
+              <ArrowIcon />
+            </span>
+            {SIDES.map((side, i) => (
+              <div key={side.name} className={`p-6 md:p-8 ${i > 0 ? "border-line max-lg:border-t lg:border-l" : ""}`}>
                 <p className="flex items-baseline justify-between gap-4">
                   <span className={CARD_HEADING}>{side.name}</span>
                   <span className="font-mono text-[12px] text-ink-muted">{side.says}</span>
                 </p>
+                <p className={`pt-2 pb-6 ${TEXT}`}>{side.example}</p>
+                <Reveal>{side.figure}</Reveal>
                 <ul className="mt-6 divide-y divide-line border-t border-line">
                   {side.facts.map(({ Icon, text }) => (
                     <li key={text} className="flex gap-3 py-4 leading-6 last:pb-0">
-                      <Icon className="mt-1 size-4 shrink-0 text-accent" />
+                      <Icon className="mt-1 size-4 shrink-0 text-ink-muted" />
                       {text}
                     </li>
                   ))}
@@ -311,6 +350,23 @@ export default function LandingPage() {
           </div>
         </Section>
 
+        <Section id="pull-requests">
+          <Intro label="Pull requests" title="Paste a pull request and see what it reaches">
+            Give the map one of the repository&apos;s pull requests, by number or link. The files it changes are marked,
+            and every file importing them, up to two imports away, is lit. A changed file the map doesn&apos;t have is
+            listed with the reason, never placed.
+          </Intro>
+          <div className="mt-12">
+            <Reveal>
+              <PullRequestFigure />
+            </Reveal>
+          </div>
+          <p className={`max-w-[64ch] pt-6 ${TEXT}`}>
+            The reach comes from the map as analysed, not from the diff. When the pull request is based on another commit,
+            the page says so, with both. Ask can look it up too, and Explain writes what it changes in plain words.
+          </p>
+        </Section>
+
         <Section id="how">
           <Intro label="How it works" title="From a repository address to a map in four steps" />
           <ol className="mt-12 grid border-t border-line sm:grid-cols-2 lg:grid-cols-4">
@@ -318,7 +374,7 @@ export default function LandingPage() {
               <li key={name} className="border-line py-6 max-lg:border-b sm:pr-8 lg:not-first:border-l lg:not-first:pl-8">
                 <p className="flex items-center gap-3">
                   <span className="font-mono text-[12px] text-ink-muted">0{i + 1}</span>
-                  <Icon className="size-4 text-accent" />
+                  <Icon className="size-4 text-ink-muted" />
                   <span className="text-lg font-semibold">{name}</span>
                 </p>
                 <p className={`pt-3 ${TEXT}`}>{text}</p>
@@ -374,12 +430,27 @@ export default function LandingPage() {
           </ul>
         </Section>
 
+        <Section id="numbers">
+          <Intro label="Numbers" title="Seven public repositories, parsed and counted">
+            Each repository is pinned to one commit, so running it again gives the same counts. The model&apos;s side is
+            checked by evals, run on the models the app uses. Every figure is one run, copied as it came out.
+          </Intro>
+          <div className="mt-12 grid items-start gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
+            <Reveal>
+              <ParsedFigure />
+            </Reveal>
+            <Reveal>
+              <EvalsFigure />
+            </Reveal>
+          </div>
+        </Section>
+
         <Section id="limits">
           <Intro label="Limits" title="What it won&apos;t do" />
           <dl className="mt-12 grid gap-x-16 border-t border-line md:grid-cols-2">
             {REFUSALS.map(({ Icon, name, text }) => (
               <div key={name} className="flex gap-4 border-b border-line py-6">
-                <Icon className="mt-1 size-4 shrink-0 text-accent" />
+                <Icon className="mt-1 size-4 shrink-0 text-ink-muted" />
                 <div>
                   <dt className="text-lg leading-7 font-semibold">{name}</dt>
                   <dd className={`pt-1 ${TEXT}`}>{text}</dd>

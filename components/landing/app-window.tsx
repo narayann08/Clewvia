@@ -245,6 +245,11 @@ export function AppWindow() {
       className="overflow-hidden rounded-2xl border border-line bg-panel shadow-window"
     >
       <div className="flex h-13 items-center gap-4 border-b border-line px-4">
+        <span aria-hidden className="flex gap-1.5">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="size-2.5 rounded-full bg-ink/15" />
+          ))}
+        </span>
         <span className={`${TRAY} max-sm:hidden`}>
           <span className={`${CHOICE} ${CHOICE_ON}`}>Map</span>
           <span className={`${CHOICE} ${CHOICE_OFF}`}>Routes</span>

@@ -51,7 +51,8 @@ export function StageTrack({ state, stage }: { state: RunState; stage: Stage }) 
   return (
     <span aria-hidden className="flex gap-0.5">
       {STAGES.map((name, index) => (
-        <span key={name} className={`h-1.5 w-4 rounded-xs ${segmentTone(state, index, reached)}`} />
+        // A stage that finishes fills in rather than flipping.
+        <span key={name} className={`h-1.5 w-4 rounded-xs transition-colors duration-300 ${segmentTone(state, index, reached)}`} />
       ))}
     </span>
   );

@@ -12,7 +12,9 @@ export const COLUMN = "mx-auto w-full max-w-[1188px] px-6";
 export const SECTIONS = [
   { href: "#different", name: "Why it's different" },
   { href: "#ask", name: "Ask and explain" },
+  { href: "#pull-requests", name: "Pull requests" },
   { href: "#how", name: "How it works" },
+  { href: "#numbers", name: "Numbers" },
   { href: "#limits", name: "What it won't do" },
 ];
 
@@ -25,30 +27,30 @@ const LEGAL = [
 export function SiteHeader({ sections = [] }: { sections?: typeof SECTIONS }) {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-canvas/95 backdrop-blur-sm">
-      <div className={`${COLUMN} grid h-16 grid-cols-[1fr_auto] items-center gap-3 lg:grid-cols-[1fr_auto_1fr]`}>
+      <div className={`${COLUMN} grid h-16 grid-cols-[1fr_auto] items-center gap-3 xl:grid-cols-[1fr_auto_1fr]`}>
         <Link href="/" className="w-fit rounded-md">
           <Logo />
         </Link>
         {sections.length > 0 ? (
-          <nav aria-label="On this page" className="hidden items-center rounded-xl border border-line bg-panel p-1 lg:flex">
+          <nav aria-label="On this page" className="hidden items-center rounded-xl border border-line bg-panel p-1 xl:flex">
             {sections.map((section) => (
               <a
                 key={section.href}
                 href={section.href}
-                className="flex h-8 items-center rounded-lg px-3.5 font-medium text-ink-muted hover:bg-raised hover:text-ink"
+                className="flex h-8 items-center rounded-lg px-3 font-medium whitespace-nowrap text-ink-muted hover:bg-raised hover:text-ink"
               >
                 {section.name}
               </a>
             ))}
           </nav>
         ) : (
-          <span className="max-lg:hidden" />
+          <span className="max-xl:hidden" />
         )}
         <div className="flex items-center justify-end gap-2">
           <ThemeControl />
           <Link
             href="/sign-in"
-            className="flex h-9 items-center rounded-lg px-3 font-medium text-ink-muted hover:text-ink max-sm:hidden"
+            className="flex h-9 items-center rounded-lg px-3 font-medium whitespace-nowrap text-ink-muted hover:text-ink max-sm:hidden"
           >
             Sign in
           </Link>
@@ -95,9 +97,6 @@ export function SiteFooter({ sections = [] }: { sections?: typeof SECTIONS }) {
         </div>
         {sections.length > 0 && <FooterLinks title="On this page" links={sections} />}
         <FooterLinks title="Legal" links={LEGAL} />
-      </div>
-      <div className={`${COLUMN} border-t border-line py-6 text-[13px] text-ink-muted`}>
-        A dependency map of a public GitHub repository
       </div>
     </footer>
   );

@@ -1,8 +1,10 @@
 // The buttons, so every one in the app is the same object. The filled one is
 // for the single thing a screen is asking for; the rest are outlined.
 
+// Pressed, a button gives a little under the finger: the one movement a click
+// makes, so it's felt as taken even before anything answers.
 const BUTTON =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap";
+  "inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap motion-safe:active:not-disabled:scale-[0.97]";
 
 export const FILLED = `${BUTTON} bg-accent text-on-accent hover:bg-accent/90 disabled:bg-raised disabled:text-ink-muted`;
 export const OUTLINED = `${BUTTON} border border-line bg-panel text-ink hover:bg-raised disabled:bg-transparent disabled:text-ink-muted`;

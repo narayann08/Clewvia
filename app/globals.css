@@ -9,11 +9,14 @@
  * the root decides which half applies. Native controls and scrollbars follow
  * the same switch.
  */
+/* "only": the page draws both themes itself, so a phone browser's forced dark
+   mode (Chrome's "Darken websites", Samsung Internet) must leave it alone.
+   Without it, light was repainted dark on those phones. */
 :root {
-  color-scheme: dark;
+  color-scheme: only dark;
 }
 :root[data-theme="light"] {
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 /* Tailwind's dark: variant follows the attribute instead of the OS. */
@@ -85,7 +88,8 @@
   button,
   input,
   textarea {
-    transition-property: color, background-color, border-color;
+    /* scale only for a button's press; nothing else here sets one. */
+    transition-property: color, background-color, border-color, scale;
     transition-duration: var(--default-transition-duration);
     transition-timing-function: var(--default-transition-timing-function);
   }
@@ -149,6 +153,35 @@
     animation: wipe 600ms var(--ease-out) backwards;
     animation-delay: calc(var(--turn, 0) * 160ms);
   }
+}
+
+/* The dashboard answering a change it was told about. A row whose run just
+   moved on is lit for a moment and fades back, so the eye finds which one it
+   was; colour only, nothing travels. Two names, so the next change restarts it.
+   A row that has just appeared fades in. Neither runs when the page loads. */
+@keyframes changed-a {
+  from {
+    background-color: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  }
+}
+@keyframes changed-b {
+  from {
+    background-color: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+.changed-a {
+  animation: changed-a 1400ms var(--ease-out);
+}
+.changed-b {
+  animation: changed-b 1400ms var(--ease-out);
+}
+.arrive {
+  animation: arrive 320ms var(--ease-out) backwards;
 }
 
 /* Changing theme: the browser's own crossfade is off, so the old page stays put

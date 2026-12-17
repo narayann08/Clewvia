@@ -2,10 +2,13 @@ import type { CSSProperties } from "react";
 import { categoryName, categoryOf, swatchClass } from "@/lib/map/categories";
 import { shortestUniqueLabels } from "@/lib/map/labels";
 import { incomingLabel, outgoingLabel } from "@/lib/map/layout";
+import { reachOfChanges } from "@/lib/map/pull-request";
 import { reach } from "@/lib/map/reach";
 import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
 import { ASKED, EXPLAINED } from "./answers";
 import { Path, Swatch } from "./app-window";
+import { EVALS, MACHINE, PARSED } from "./numbers";
+import { PULL_REQUEST } from "./pull-request";
 import { FRAMEWORK } from "./sample";
 import { files } from "./sample-graph";
 import { around, folding, neighbours, roleOf, SELECTED } from "./sample-view";
@@ -426,6 +429,234 @@ export function KindsFigure() {
           </li>
         ))}
       </ul>
+    </figure>
+  );
+}
+
+// A pull request, laid out the way the map runs: what imports the files it
+// changes on the left, the changed files on the right. Worked out by the app's
+// own reachOfChanges, over the same sample as everything else here.
+const CHANGED = PULL_REQUEST.changes.map((c) => c.path);
+const REACHED = reachOfChanges(neighbours, CHANGED);
+const atSteps = (steps: number) => REACHED.filter((r) => r.steps === steps).map((r) => r.path);
+const PR_COLUMNS = [
+  { name: "Two imports away", paths: atSteps(2) },
+  { name: "One import away", paths: atSteps(1) },
+  { name: "Changed", paths: CHANGED },
+];
+const prLabels = shortestUniqueLabels(PR_COLUMNS.flatMap((c) => c.paths));
+const PR_HEIGHT = Math.max(...PR_COLUMNS.map((c) => c.paths.length)) * PITCH;
+const prCentre = (count: number, index: number) => PR_HEIGHT / 2 + (index - (count - 1) / 2) * PITCH;
+
+/** The imports from one column into the next. */
+function imports(left: readonly string[], right: readonly string[]) {
+  return left.flatMap((source, i) =>
+    right.flatMap((target, j) =>
+      neighbours.get(source)?.imports.includes(target)
+        ? [{ from: prCentre(left.length, i), to: prCentre(right.length, j), tone: "stroke-incoming" }]
+        : [],
+    ),
+  );
+}
+
+/** The details pane with a pull request shown: its files, then everything they reach. */
+export function PullRequestFigure() {
+  return (
+    <figure
+      className={`${INSET} grid lg:grid-cols-[minmax(0,1fr)_320px]`}
+      aria-label={`Pull request #${PULL_REQUEST.number} changes ${CHANGED.length} files. ${REACHED.length} files import them, up to two imports away.`}
+    >
+      <div
+        aria-hidden
+        // Centred as one block in the height the list beside it sets, so each
+        // column of lines stays level with the names it joins.
+        className="hidden content-center p-6 lg:grid"
+        style={{ gridTemplateColumns: "180px minmax(0,1fr) 180px minmax(0,1fr) 180px" }}
+      >
+        {PR_COLUMNS.map((column, i) => {
+          const next = PR_COLUMNS[i + 1];
+          return [
+            <div key={`names ${i}`} className="step self-start" style={after((PR_COLUMNS.length - 1 - i) * 2)}>
+              <p className="pb-2 text-[13px] text-ink-muted">{column.name}</p>
+              <ul className="relative" style={{ height: PR_HEIGHT }}>
+                {column.paths.map((path, j) => (
+                  <li
+                    key={path}
+                    title={path}
+                    className={`absolute inset-x-0 flex items-center rounded-lg px-3 font-mono text-[12px] ${
+                      next === undefined ? "bg-accent text-on-accent" : "border border-line bg-panel"
+                    }`}
+                    style={{ top: prCentre(column.paths.length, j) - BOX / 2, height: BOX }}
+                  >
+                    <span className="truncate">{prLabels.get(path) ?? path}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>,
+            next !== undefined && (
+              <div key={`lines ${i}`} className="self-end">
+                <Strands height={PR_HEIGHT} lines={imports(column.paths, next.paths)} turn={(PR_COLUMNS.length - 2 - i) * 2 + 1} />
+              </div>
+            ),
+          ];
+        })}
+      </div>
+
+      <div className="border-line bg-panel max-lg:rounded-xl lg:rounded-r-xl lg:border-l">
+        <div className="border-b border-line px-4 py-3">
+          <p className="font-medium">
+            <span className="font-mono text-accent">#{PULL_REQUEST.number}</span>
+          </p>
+          <p className="pt-1 text-[12px] leading-4 text-ink-muted">
+            {PULL_REQUEST.state}. Based on <span className="font-mono">{PULL_REQUEST.baseSha.slice(0, 7)}</span>, the
+            commit the map was read from.
+          </p>
+        </div>
+        <p className="flex h-10 items-center gap-2 px-4 font-medium">
+          Changed files <span className="font-normal text-ink-muted tabular-nums">{CHANGED.length}</span>
+        </p>
+        <ul className="pb-2">
+          {PULL_REQUEST.changes.map((change) => (
+            <li key={change.path} className="flex h-7 items-center gap-2 px-4">
+              <Path path={change.path} />
+              <span className="ml-auto text-ink-muted">{change.status}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="flex h-10 items-center gap-2 border-t border-line px-4 font-medium">
+          Import the changed files <span className="font-normal text-ink-muted tabular-nums">{REACHED.length}</span>
+          <span className="ml-auto text-[12px] font-normal text-ink-muted">steps</span>
+        </p>
+        <ul className="pb-3">
+          {REACHED.map(({ path, steps }) => (
+            <li key={path} className="flex h-7 items-center gap-2 px-4">
+              <Path path={path} />
+              <span className="ml-auto text-incoming tabular-nums">{steps}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </figure>
+  );
+}
+
+const count = new Intl.NumberFormat("en-US");
+const seconds = (s: number) => `${s.toFixed(2)} s`;
+
+/** The README's parsing table: what the parser found in each pinned repository, and how long it took. */
+export function ParsedFigure() {
+  return (
+    <figure className={INSET}>
+      <table className="w-full text-left">
+        <thead className="text-[12px] text-ink-muted">
+          <tr className="border-b border-line">
+            <th className="px-4 py-3 font-normal">Repository</th>
+            <th className="px-4 py-3 font-normal max-md:hidden">Framework</th>
+            <th className="px-4 py-3 text-right font-normal">Files</th>
+            <th className="px-4 py-3 font-normal max-sm:hidden">Imports followed</th>
+            <th className="px-4 py-3 text-right font-normal">Median</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PARSED.map((row, i) => (
+            <tr key={row.repository} className="border-line not-last:border-b">
+              <td className="max-w-0 px-4 py-2.5 font-mono text-[12px] md:w-[38%]">
+                <span className="block wrap-anywhere sm:truncate" title={row.repository}>
+                  {row.repository}
+                </span>
+              </td>
+              <td className="px-4 py-2.5 text-ink-muted max-md:hidden">{row.adapter}</td>
+              <td className="px-4 py-2.5 text-right tabular-nums">{count.format(row.files)}</td>
+              <td className="px-4 py-2.5 max-sm:hidden">
+                <span className="flex items-center gap-3">
+                  <span aria-hidden className="wipe block h-1.5 w-24 shrink-0 rounded-full bg-line" style={after(i / 2)}>
+                    <span className="block h-full rounded-full bg-accent" style={{ width: `${(row.followed / row.inside) * 100}%` }} />
+                  </span>
+                  <span className="tabular-nums whitespace-nowrap">
+                    {count.format(row.followed)} <span className="text-ink-muted">of {count.format(row.inside)}</span>
+                  </span>
+                </span>
+              </td>
+              <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">{seconds(row.seconds)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <figcaption className="border-t border-line px-4 py-3 text-[12px] leading-4 text-ink-muted">
+        Each time is the median of 5 parses on {MACHINE}, and covers reading the files, not downloading them. An import
+        not followed is one the map leaves out and counts, with its reason.
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The evals, one line each, including the one that didn't finish. */
+export function EvalsFigure() {
+  return (
+    <figure className={INSET}>
+      <dl>
+        {EVALS.map((e) => (
+          <div key={e.name} className="border-line px-4 py-3 not-last:border-b">
+            <dt className="text-[12px] text-ink-muted">{e.name}</dt>
+            <dd className="pt-1 leading-5">
+              <span className="font-medium tabular-nums">{e.result}</span> <span className="text-ink-muted">{e.note}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
+  );
+}
+// The hand-off, on one real file: what the parser found for it, and what the
+// model wrote when it was handed that. The files the model names are the ones
+// the parser listed, because those are the only ones it was given.
+const HANDED = around(EXPLAINED.path);
+
+/** What the parser found for the explained file: no model involved. */
+export function ParserFound() {
+  return (
+    <figure className={`${INSET} p-4`} aria-label={`What the parser found for ${EXPLAINED.path}`}>
+      <p className="flex items-center gap-2 font-mono text-[12px] font-medium">
+        <Swatch path={EXPLAINED.path} />
+        {EXPLAINED.path}
+      </p>
+      <dl className="mt-3 grid grid-cols-3 border-y border-line py-2">
+        {[
+          { name: "Lines", value: String(EXPLAINED.lines), tone: "" },
+          { name: "Imports", value: outgoingLabel(HANDED.imports.length), tone: "text-outgoing" },
+          { name: "Imported by", value: incomingLabel(HANDED.importedBy.length), tone: "text-incoming" },
+        ].map(({ name, value, tone }) => (
+          <div key={name}>
+            <dt className="text-[12px] text-ink-muted">{name}</dt>
+            <dd className={`tabular-nums ${tone}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="pt-2">
+        {HANDED.importedBy.map((path, i) => (
+          <li key={path} className="step flex h-7 items-center gap-2" style={after(i)}>
+            <span aria-hidden className="h-px w-3 shrink-0 bg-incoming" />
+            <Path path={path} />
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+/** The paragraph the model wrote about those neighbours, as the app stored it. */
+export function ModelWrote() {
+  const paragraph = EXPLAINED.body.find((p) => HANDED.importedBy.every((path) => p.includes(`\`${path}\``)));
+  if (paragraph === undefined) throw new Error(`No paragraph of ${EXPLAINED.path}'s explanation names its importers`);
+  return (
+    <figure className={`${INSET} p-4`} aria-label={`From the explanation written for ${EXPLAINED.path}`}>
+      <p className="step" style={after(1)}>
+        <Written text={paragraph} />
+      </p>
+      <figcaption className="mt-3 border-t border-line pt-2 text-[12px] leading-4 text-ink-muted">
+        From the explanation of <span className="font-mono">{EXPLAINED.path}</span>. Each path in it was on the list it
+        was handed.
+      </figcaption>
     </figure>
   );
 }
