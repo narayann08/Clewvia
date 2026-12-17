@@ -44,9 +44,11 @@ function main(): void {
 
 function print(result: ParseResult): void {
   const { files, edges, coverage } = result;
-  const line = (label: string, text: string) => console.log(`${label.padEnd(14)}${text}`);
-  const sub = (label: string, text: string) => console.log(`  ${label.padEnd(17)} ${text}`);
-  const example = (text: string) => console.log(`      ${text}`);
+  // Paths, specifiers and route patterns come from the repository, and a
+  // control character in one would be obeyed by the terminal, not shown.
+  const line = (label: string, text: string) => console.log(printable(`${label.padEnd(14)}${text}`));
+  const sub = (label: string, text: string) => console.log(printable(`  ${label.padEnd(17)} ${text}`));
+  const example = (text: string) => console.log(printable(`      ${text}`));
 
   line("adapter", result.adapter);
 
@@ -148,6 +150,11 @@ function print(result: ParseResult): void {
   for (const config of coverage.configs) {
     sub(config.path, config.problems.length === 0 ? "ok" : config.problems.join("; "));
   }
+}
+
+/** Control characters written out as escapes, so they show instead of acting. */
+function printable(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {

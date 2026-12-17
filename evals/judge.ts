@@ -1,6 +1,6 @@
 import { traceable } from "langsmith/traceable";
 import { contentKey } from "@/lib/ai/cache";
-import { ai } from "@/lib/ai/client";
+import { ai, checkAnsweredBy } from "@/lib/ai/client";
 import { tracing } from "@/lib/ai/tracing";
 import { explanations as cache } from "./cache";
 
@@ -66,6 +66,7 @@ export function judge(subject: string, shown: string, body: string): Promise<Ver
         ],
         response_format: { type: "json_schema", json_schema: { name: "verdict", schema: SCHEMA } },
       });
+      checkAnsweredBy(model, completion.model);
       const content = completion.choices[0]?.message.content;
       if (!content) throw new Error("The judge gave no answer");
       const verdict = readVerdict(content);

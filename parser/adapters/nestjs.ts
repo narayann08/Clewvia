@@ -471,7 +471,9 @@ function readVersioning(options: ts.Expression | undefined, nestName: NestName):
       }
       case "defaultVersion": {
         const read = readVersions(value, nestName);
-        if (read === null) return unread;
+        if (read === null) {
+          return { ok: false, detail: "the default version isn't a literal version read here, and a version can come in front of every route" };
+        }
         defaultVersion = read;
         break;
       }
@@ -482,13 +484,17 @@ function readVersioning(options: ts.Expression | undefined, nestName: NestName):
   return unread;
 }
 
-/** '1', ['1', '2'], VERSION_NEUTRAL, or a list mixing them. Null when any of it isn't literal. */
+/**
+ * '1', ['1', '2'], VERSION_NEUTRAL, or a list mixing them. Null when any of
+ * it isn't literal, and for a version that is only an empty string: what Nest
+ * puts in the path for that isn't settled here.
+ */
 function readVersions(node: ts.Expression, nestName: NestName): Version[] | null {
   const one = (n: ts.Expression): Version | undefined =>
     literalString(n) ?? (nestName(n) === "VERSION_NEUTRAL" ? null : undefined);
   if (!ts.isArrayLiteralExpression(node)) {
     const version = one(node);
-    return version === undefined ? null : [version];
+    return version === undefined || version === "" ? null : [version];
   }
   const versions: Version[] = [];
   for (const element of node.elements) {
@@ -695,7 +701,7 @@ function readController(tree: ts.SourceFile, args: readonly ts.Expression[], nes
       const read = readVersions(property.initializer, nestName);
       version =
         read === null
-          ? { ok: false, detail: "the controller's version isn't literal, and under URI versioning it comes in front of its routes" }
+          ? { ok: false, detail: "the controller's version isn't a literal version read here, and under URI versioning it comes in front of its routes" }
           : { ok: true, value: read };
     }
   }

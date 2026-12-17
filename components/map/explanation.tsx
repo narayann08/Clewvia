@@ -56,6 +56,7 @@ export function Explanation({
   held,
   ask,
   analysisId,
+  runId,
   places,
   links,
   tracing,
@@ -64,6 +65,7 @@ export function Explanation({
   held: Held;
   ask(): void;
   analysisId: string;
+  runId: string;
   places: Places;
   links: MapLinks;
   tracing: boolean;
@@ -84,7 +86,7 @@ export function Explanation({
       {error !== null && <p className="pt-3 break-words text-fail">{error}</p>}
       {explained !== null && (
         <>
-          <Staleness freshness={explained.freshness} analysisId={analysisId} />
+          <Staleness freshness={explained.freshness} analysisId={analysisId} runId={runId} />
           <Body body={explained.body} places={places} links={links} />
           <p className="pt-3 text-[12px] leading-4 text-ink-muted">
             Written by <span className="font-mono">{explained.model}</span>
@@ -104,7 +106,7 @@ export function Explanation({
 }
 
 /** Says when the repository has moved on from what was explained. Says nothing when it hasn't. */
-function Staleness({ freshness, analysisId }: { freshness: Freshness; analysisId: string }) {
+function Staleness({ freshness, analysisId, runId }: { freshness: Freshness; analysisId: string; runId: string }) {
   if (freshness.state === "current") return null;
   if (freshness.state === "unknown") {
     return (
@@ -126,7 +128,7 @@ function Staleness({ freshness, analysisId }: { freshness: Freshness; analysisId
           <>This explanation may be stale: the repository has moved on to {commit} since it was analysed.</>
         )}
       </p>
-      <RerunButton analysisId={analysisId} label="Re-analyse" />
+      <RerunButton analysisId={analysisId} runId={runId} label="Re-analyse" />
     </div>
   );
 }

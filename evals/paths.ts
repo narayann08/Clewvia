@@ -1,5 +1,6 @@
 // pnpm eval:paths [--days <n>]       check recent real explanations for paths the model made up
 // pnpm eval:paths --splice <name>    put a made-up filename into a real one, and check it's caught
+// pnpm eval:paths --drop <part>       take the answer or what the model was shown out of a real trace, and check it stops
 
 import { run, TRAFFIC_PROJECT } from "./setup";
 import { parseArgs } from "node:util";
@@ -18,12 +19,37 @@ interface Answered {
   shown: string;
 }
 
+/** One fresh explanation's trace as it was read, any part of it possibly missing. */
+interface Traced {
+  runId: string | undefined;
+  subject: unknown;
+  at: string;
+  body: unknown;
+  shown: string | undefined;
+}
+
+const PARTS = ["answer", "shown"] as const;
+type Part = (typeof PARTS)[number];
+
+/** A trace with everything the check needs, or what it lacks. */
+function readTraced(t: Traced): Answered | string {
+  const lacks = [
+    ...(typeof t.body === "string" ? [] : ["the answer"]),
+    ...(t.shown === undefined ? ["what the model was shown"] : []),
+    ...(typeof t.subject === "string" ? [] : ["the subject"]),
+  ];
+  if (t.runId === undefined || typeof t.body !== "string" || typeof t.subject !== "string" || t.shown === undefined) {
+    const name = typeof t.subject === "string" ? t.subject : "(no subject)";
+    return `${name}, run ${t.runId ?? "(no id)"}: its trace lacks ${lacks.length > 0 ? lacks.join(" and ") : "a run id"}, so it can't be checked`;
+  }
+  return { runId: t.runId, subject: t.subject, at: t.at, body: t.body, shown: t.shown };
+}
+
 /**
  * Fresh explanations from the app's own traces, newest first. One served from
  * the cache has no message in its trace, and repeats an answer already here.
- * Incomplete are the runs whose trace can't be checked.
  */
-async function recent(client: Client, projectId: string, days: number): Promise<{ answered: Answered[]; cached: number; incomplete: string[] }> {
+async function recent(client: Client, projectId: string, days: number): Promise<{ traced: Traced[]; cached: number }> {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   const query = { project_ids: [projectId], min_start_time: since, has_error: false, page_size: 100 };
 
@@ -33,8 +59,7 @@ async function recent(client: Client, projectId: string, days: number): Promise<
     for (const parent of call.parent_run_ids ?? []) if (shown !== null) shownIn.set(parent, shown);
   }
 
-  const answered: Answered[] = [];
-  const incomplete: string[] = [];
+  const traced: Traced[] = [];
   let cached = 0;
   const filter = `in(name, ${JSON.stringify(NAMES)})`;
   for await (const r of client.runs.query({ ...query, filter, selects: ["ID", "INPUTS", "OUTPUTS", "START_TIME"] })) {
@@ -42,17 +67,16 @@ async function recent(client: Client, projectId: string, days: number): Promise<
       cached++;
       continue;
     }
-    const body = field(r.outputs, "body");
-    const subject = field(r.inputs, "subject");
-    const shown = r.id === undefined ? undefined : shownIn.get(r.id);
-    if (r.id === undefined || typeof body !== "string" || typeof subject !== "string" || shown === undefined) {
-      incomplete.push(`${typeof subject === "string" ? subject : "(no subject)"}, run ${r.id ?? "(no id)"}: its trace lacks the answer or what the model was shown`);
-      continue;
-    }
-    answered.push({ runId: r.id, subject, at: r.start_time ?? "", body, shown });
+    traced.push({
+      runId: r.id,
+      subject: field(r.inputs, "subject"),
+      at: r.start_time ?? "",
+      body: field(r.outputs, "body"),
+      shown: r.id === undefined ? undefined : shownIn.get(r.id),
+    });
   }
-  answered.sort((a, b) => b.at.localeCompare(a.at));
-  return { answered, cached, incomplete };
+  traced.sort((a, b) => b.at.localeCompare(a.at));
+  return { traced, cached };
 }
 
 function field(value: unknown, key: string): unknown {
@@ -70,13 +94,20 @@ function userMessage(inputs: unknown): string | null {
 }
 
 run(async () => {
-  const { values } = parseArgs({ options: { days: { type: "string", default: "30" }, splice: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { days: { type: "string", default: "30" }, splice: { type: "string" }, drop: { type: "string" } },
+  });
   const days = Number(values.days);
   if (!Number.isInteger(days) || days < 1) throw new Error("--days takes a whole number of days.");
+  const drop = values.drop;
+  if (drop !== undefined && !isPart(drop)) throw new Error(`--drop takes ${PARTS.join(" or ")}.`);
 
   const client = new Client();
   const project = await client.readProject({ projectName: TRAFFIC_PROJECT });
-  const { answered, cached, incomplete } = await recent(client, project.id, days);
+  const { traced, cached } = await recent(client, project.id, days);
+  const read = traced.map(readTraced);
+  const answered = read.filter((r): r is Answered => typeof r !== "string");
+  const incomplete = read.filter((r): r is string => typeof r === "string");
   const latest = answered[0];
   if (latest === undefined) {
     if (incomplete.length > 0) throw new Error(`Nothing could be checked:\n  ${incomplete.join("\n  ")}`);
@@ -85,6 +116,10 @@ run(async () => {
 
   if (values.splice !== undefined) {
     splice(latest, values.splice);
+    return;
+  }
+  if (drop !== undefined) {
+    dropPart(latest, drop);
     return;
   }
 
@@ -112,6 +147,22 @@ run(async () => {
   if (problems.length > 0) throw new Error(`${problems.length} not checked or not recorded:\n  ${problems.join("\n  ")}`);
   console.log("Each score is on its run in LangSmith, as no_invented_paths.");
 });
+
+function isPart(value: string): value is Part {
+  return PARTS.some((p) => p === value);
+}
+
+/**
+ * Takes one part out of a copy of a real trace and reads it as a trace is
+ * read, which has to refuse it. Records nothing.
+ */
+function dropPart(latest: Answered, part: Part): never {
+  const copy: Traced = { ...latest, ...(part === "answer" ? { body: undefined } : { shown: undefined }) };
+  const read = readTraced(copy);
+  if (typeof read !== "string") throw new Error(`NOT CAUGHT: ${latest.subject} without its ${part} was read as checkable.`);
+  const taken = part === "answer" ? "its answer" : "what the model was shown";
+  throw new Error(`1 not checked (forced, by taking out ${taken}):\n  ${read}`);
+}
 
 /** Changes a copy, and records nothing. */
 function splice({ subject, body, shown }: Answered, name: string): void {

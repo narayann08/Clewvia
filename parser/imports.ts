@@ -113,6 +113,9 @@ function isTypeOnly(node: ts.Node): boolean {
     ts.isIndexSignatureDeclaration(node) ||
     ts.isInterfaceDeclaration(node) ||
     ts.isTypeAliasDeclaration(node) ||
+    // `import type { X as require }`, or `import { type X as require }`: a
+    // type, nothing at runtime. A type-only clause covers what's inside it.
+    ((ts.isImportClause(node) || ts.isImportSpecifier(node) || ts.isImportEqualsDeclaration(node)) && node.isTypeOnly) ||
     ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node)) &&
       node.body === undefined)
   );
@@ -180,3 +183,4 @@ function bindsRequire(node: ts.Node): boolean {
   }
   return node.name !== undefined && ts.isIdentifier(node.name) && node.name.text === "require";
 }
+

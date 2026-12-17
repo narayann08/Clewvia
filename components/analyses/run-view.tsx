@@ -22,12 +22,15 @@ import { exactTime, STATE_MARK, type RunState } from "./status";
 // completes turns into its map.
 export function RunView({
   analysisId,
+  runId,
   repository,
   initial,
   stale,
   startedAt,
 }: {
   analysisId: string;
+  /** The run this page shows. */
+  runId: string;
   /** owner/name. */
   repository: string;
   initial: Progress;
@@ -124,7 +127,7 @@ export function RunView({
       )}
       {(state === "failed" || state === "stale") && (
         <div className="pt-4">
-          <RerunButton analysisId={analysisId} />
+          <RerunButton analysisId={analysisId} runId={runId} />
         </div>
       )}
 

@@ -203,9 +203,28 @@ function routeTable(graph: StoredGraph): LookupAnswer {
   }
   return ok({
     lookedFor: true,
-    ...first(routes, MOST.routes, (r) => r),
-    notFullyWorkedOut: first(coverage.routesNotExtracted, MOST.gaps, (r) => r),
+    ...firstWithin(routes, MOST.routes, ROUTE_CHARS, (r) => r),
+    notFullyWorkedOut: firstWithin(coverage.routesNotExtracted, MOST.gaps, GAP_CHARS, (r) => r),
   });
+}
+
+// A route's pattern can be any length, so two hundred of them can run past
+// the 60,000 characters the agent reads of an answer, and the whole lookup
+// would fail. These keep the route table's answer well inside it.
+const ROUTE_CHARS = 40_000;
+const GAP_CHARS = 10_000;
+
+/** Like first, but also stops before the items shown pass a number of characters. */
+function firstWithin<T, U>(list: readonly T[], most: number, chars: number, show: (item: T) => U) {
+  const items: U[] = [];
+  let used = 0;
+  for (const item of list.slice(0, most)) {
+    const shown = show(item);
+    used += JSON.stringify(shown).length + 1;
+    if (used > chars) break;
+    items.push(shown);
+  }
+  return { total: list.length, shown: items.length, items };
 }
 
 /** What a file's list of neighbours can't show: what loads it without an import, and the imports nobody could follow. */

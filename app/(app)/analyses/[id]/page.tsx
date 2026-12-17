@@ -23,6 +23,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
     return (
       <Explorer
         analysisId={analysis.id}
+        runId={analysis.run_id}
         repository={repository}
         commit={analysis.commit_sha}
         adapter={graph.result.adapter}
@@ -47,7 +48,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
             This analysis was stored before roles and routes were read, so it has no map this version can show. Run it
             again to read the repository now.
           </p>
-          <RerunButton analysisId={analysis.id} />
+          <RerunButton analysisId={analysis.id} runId={analysis.run_id} />
         </div>
       </main>
     );
@@ -58,6 +59,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
     <main key={analysis.run_id} className={`${PAGE} overflow-y-auto`}>
       <RunView
         analysisId={analysis.id}
+        runId={analysis.run_id}
         repository={repository}
         initial={{
           status: analysis.status,

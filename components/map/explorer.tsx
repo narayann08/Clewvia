@@ -45,6 +45,8 @@ interface Shown {
 
 export interface ExplorerProps {
   analysisId: string;
+  /** The run that drew this map. */
+  runId: string;
   /** The commit the map was read from. */
   commit: string;
   /** owner/name. */
@@ -71,6 +73,7 @@ export interface ExplorerProps {
 // a lens, so one component holds all three.
 export function Explorer({
   analysisId,
+  runId,
   commit,
   repository,
   adapter,
@@ -231,7 +234,7 @@ export function Explorer({
           onLeave={leavePullRequest}
         />
         <div className="ml-auto shrink-0">
-          <RerunButton analysisId={analysisId} />
+          <RerunButton analysisId={analysisId} runId={runId} />
         </div>
       </div>
       <main className={`${PAGE} grid grid-cols-[208px_minmax(0,1fr)_336px] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)_minmax(0,0.8fr)]`}>
@@ -279,6 +282,7 @@ export function Explorer({
         </div>
         <DetailPane
           analysisId={analysisId}
+          runId={runId}
           commit={commit}
           labelled={labelled}
           labelling={labelling}

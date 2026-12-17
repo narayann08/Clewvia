@@ -185,6 +185,10 @@ export function createResolver(root: string, walk: Walk) {
         : external(`${scheme[1]}:`, "scheme");
     }
 
+    // Node's require() never reads a tsconfig, and gives its own module for
+    // a built-in's name even when an alias would find a file called that.
+    if (kind === "require" && isBuiltin(specifier)) return external(specifier, "node-builtin");
+
     // Path aliases, baseUrl, package exports, #imports, and anything installed.
     const resolvedFile = viaTypeScript(specifier, fromAbs, config, kind);
     if (resolvedFile) return classifyResolvedFile(resolvedFile, specifier);

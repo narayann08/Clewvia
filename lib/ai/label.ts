@@ -2,7 +2,7 @@ import { traceable } from "langsmith/traceable";
 import { FRAMEWORK_NAME, MODEL_ROLES, type Framework } from "@/parser/adapters/taxonomy";
 import type { Label, Labelling } from "../labels";
 import { contentKey, type LabelAnswer, type LabelCache } from "./cache";
-import { ai, MODELS } from "./client";
+import { ai, checkAnsweredBy, MODELS } from "./client";
 import { describeFailure } from "./failure";
 import { tracing } from "./tracing";
 
@@ -62,17 +62,27 @@ interface Keyed extends UnnamedFile {
   key: string;
 }
 
-/** Never throws: a file that got no answer stays unclassified, and the account returned says why. */
+/**
+ * Never throws: a file that got no answer stays unclassified, and the account
+ * returned says why.
+ *
+ * replaced says whether the run this is for has been replaced since. It's
+ * asked before each batch, so a replaced run stops at its next batch rather
+ * than labelling for a run nobody will see, and what's already waiting on
+ * the model is called off.
+ */
 export async function labelFiles(
   framework: Framework,
   files: readonly UnnamedFile[],
   cache: LabelCache,
+  replaced: () => Promise<boolean>,
 ): Promise<{ labels: Label[]; labelling: Labelling }> {
   const keyed = files.map((f) => ({ ...f, key: contentKey([INSTRUCTIONS, framework, f.path, f.hash]) }));
   const batches: Keyed[][] = [];
   for (let i = 0; i < keyed.length; i += BATCH) batches.push(keyed.slice(i, i + BATCH));
 
-  const signal = AbortSignal.timeout(TIME_LIMIT);
+  const stop = new AbortController();
+  const signal = AbortSignal.any([AbortSignal.timeout(TIME_LIMIT), stop.signal]);
   const answers = new Map<string, LabelAnswer>();
   let failures = 0;
   let failure: string | null = null;
@@ -84,8 +94,13 @@ export async function labelFiles(
   };
   const work = async () => {
     for (;;) {
+      if (stop.signal.aborted) return;
       const batch = batches[next++];
       if (batch === undefined) return;
+      if (await replaced()) {
+        stop.abort();
+        return;
+      }
       // Past either limit the model isn't asked, but what's cached is still read.
       const mayAsk = failures < MAX_FAILURES && !signal.aborted;
       try {
@@ -183,6 +198,7 @@ async function ask(
     },
     { signal },
   );
+  checkAnsweredBy(MODELS.label, completion.model);
   const content = completion.choices[0]?.message.content;
   if (!content) throw new Error("The model returned no labels");
   return readAnswer(content, files);

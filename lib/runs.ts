@@ -65,14 +65,19 @@ async function findAnalysis(db: Db, owner: string, name: string): Promise<string
   return data?.id ?? null;
 }
 
+/** The run a page asked to restart is no longer the analysis's current one. */
+export const MOVED_ON = "moved-on";
+
 /**
  * Sets an analysis back to the start under a new run id, so a run still going
- * stops writing to it. Null when there is no such analysis to see.
+ * stops writing to it. Only the run the page was showing is restarted: if
+ * someone has run it again since, that newer run is left alone. Null when
+ * there is no such analysis to see.
  *
  * Its stored graph stays until the new run stores one in its place, but
  * nothing shows it in the meantime: it is only read for a complete analysis.
  */
-export async function restartAnalysis(analysisId: string): Promise<Run | null> {
+export async function restartAnalysis(analysisId: string, runId: string): Promise<Run | typeof MOVED_ON | null> {
   const db = await createDatabaseClient();
   const { data, error } = await db
     .from("analyses")
@@ -91,10 +96,16 @@ export async function restartAnalysis(analysisId: string): Promise<Run | null> {
       labelling: null,
     })
     .eq("id", analysisId)
+    .eq("run_id", runId)
     .select("id, run_id, org_id, project:projects(owner, name)")
     .maybeSingle();
   if (error) throw new Error(`Starting the analysis again failed: ${error.message}`);
-  if (data === null) return null;
+  if (data === null) {
+    // Nothing changed. Either the page is out of date, or the analysis isn't one to see.
+    const { data: seen, error: seenError } = await db.from("analyses").select("id").eq("id", analysisId).maybeSingle();
+    if (seenError) throw new Error(`Looking for the analysis failed: ${seenError.message}`);
+    return seen === null ? null : MOVED_ON;
+  }
   return {
     analysisId: data.id,
     runId: data.run_id,

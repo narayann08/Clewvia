@@ -10,7 +10,7 @@ import type { Progress } from "@/lib/progress";
 import { PullRequestError, type PullRequest } from "@/lib/pull-request/github";
 import { explainPullRequest, openPullRequest, type ExplainedPullRequest } from "@/lib/pull-requests";
 import { parseRepositoryAddress } from "@/lib/repository-address";
-import { openAnalysis, restartAnalysis } from "@/lib/runs";
+import { MOVED_ON, openAnalysis, restartAnalysis } from "@/lib/runs";
 
 // A run happens after the response, in this same process: the person is sent
 // to the analysis straight away and watches it there. There's no queue, so a
@@ -35,12 +35,21 @@ export async function startAnalysis(_previous: StartState, form: FormData): Prom
   redirect(`/analyses/${id}`);
 }
 
-/** Runs an analysis again, from the start. Returns why it couldn't, or goes to it. */
-export async function rerunAnalysis(_previous: string | null, form: FormData): Promise<string | null> {
+/** Why Run again didn't start anything. */
+export type RerunState = { error: string } | { movedOn: true } | null;
+
+/**
+ * Runs an analysis again, from the start, if the run the page was showing is
+ * still its current one. Returns why it couldn't, or goes to it.
+ */
+export async function rerunAnalysis(_previous: RerunState, form: FormData): Promise<RerunState> {
   const analysisId = form.get("analysis");
-  if (!isAnalysisId(analysisId)) return "That isn't an analysis.";
-  const run = await restartAnalysis(analysisId);
-  if (run === null) return "This analysis isn't one this organization can see.";
+  const runId = form.get("run");
+  // A run id has the same shape as an analysis id.
+  if (!isAnalysisId(analysisId) || !isAnalysisId(runId)) return { error: "That isn't an analysis." };
+  const run = await restartAnalysis(analysisId, runId);
+  if (run === null) return { error: "This analysis isn't one this organization can see." };
+  if (run === MOVED_ON) return { movedOn: true };
   after(() => runAnalysis(run));
   redirect(`/analyses/${run.analysisId}`);
 }

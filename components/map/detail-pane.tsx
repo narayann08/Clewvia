@@ -77,6 +77,8 @@ function usePathLinks(): PaneLinks {
 
 export interface DetailPaneProps extends PathLinks {
   analysisId: string;
+  /** The run that drew the map. */
+  runId: string;
   commit: string;
   labelled: string[];
   labelling: Labelling | null;
@@ -105,6 +107,7 @@ export interface ShownPullRequest {
 
 export function DetailPane({
   analysisId,
+  runId,
   commit,
   labelled,
   labelling,
@@ -164,6 +167,7 @@ export function DetailPane({
       held={explanations.held(subject)}
       ask={() => explanations.ask(subject)}
       analysisId={analysisId}
+      runId={runId}
       places={places}
       links={mapLinks}
       tracing={tracing}

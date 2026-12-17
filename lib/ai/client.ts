@@ -17,6 +17,18 @@ export const MODELS = {
   label: "gemini-3.5-flash-lite",
 } as const;
 
+/**
+ * Checks the model that answered is the one asked for. The name asked for is
+ * the one kept with the answer, in its cache key and on the explanation, so an
+ * answer from another can't be used under it. Checked on 2026-12-17: Gemini
+ * answers as the exact name asked for, so this only fails if that changes.
+ */
+export function checkAnsweredBy(asked: string, answered: string): void {
+  if (answered !== asked) {
+    throw new Error(`${asked} was asked, but ${answered} answered, and the answer would be kept under the wrong name`);
+  }
+}
+
 export const ai = wrapOpenAI(
   new OpenAI({
     apiKey: env.geminiApiKey,

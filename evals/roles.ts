@@ -56,7 +56,7 @@ run(async () => {
     files.sort((a, b) => compareStrings(a.path, b.path));
 
     // The app's own classifier. The convention's role isn't among what it's given.
-    const { labels, labelling } = await labelFiles(result.adapter, files, cache);
+    const { labels, labelling } = await labelFiles(result.adapter, files, cache, async () => false);
     if (labelling.labelled + labelling.declined < labelling.asked) {
       throw new Error(`${name}: not every file was answered, so there's no score. ${labelling.failure ?? ""}. What was answered is kept; run this again to carry on.`);
     }

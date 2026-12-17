@@ -105,7 +105,28 @@ async function label(
   if (unnamed.length > 0) {
     await enter(writer, run, "parse", `Labelling ${count.format(unnamed.length)} files no convention names`);
   }
-  return labelFiles(result.adapter, unnamed, labelCache(writer, run.orgId));
+  return labelFiles(result.adapter, unnamed, labelCache(writer, run.orgId), () => isReplaced(writer, run));
+}
+
+/**
+ * Whether the analysis has been started again since this run began. Asked
+ * between batches of labelling, the one stage long enough to matter. A check
+ * that fails says no: labelling carries on, and storing still refuses a run
+ * that isn't current.
+ */
+async function isReplaced(writer: ServerWriter, run: Run): Promise<boolean> {
+  const { data, error } = await writer
+    .from("analyses")
+    .select("id")
+    .eq("id", run.analysisId)
+    .eq("run_id", run.runId)
+    .eq("status", "running")
+    .maybeSingle();
+  if (error) {
+    console.error(`Analysis ${run.analysisId}: couldn't check whether this run was replaced:`, error);
+    return false;
+  }
+  return data === null;
 }
 
 /** A run that has been replaced by a newer one, or set back by someone else. It stops without writing. */

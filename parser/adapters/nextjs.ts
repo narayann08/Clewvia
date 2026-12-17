@@ -83,6 +83,8 @@ const INTERCEPTING = /^\(\.{1,3}\)/;
 
 const CONFIG_NAME = /^next\.config\.[cm]?[jt]s$/;
 
+const SPLIT_ROUTERS = "app/ and pages/ are in different folders, one at the root and one under src/, and Next refuses to start like that";
+
 export const nextjs: Adapter = {
   name: "nextjs",
 
@@ -91,13 +93,15 @@ export const nextjs: Adapter = {
   read(root, sources, skipped) {
     const config = readNextConfig(sources, skipped);
     const extensions = config.pageExtensions;
-    // Next ignores src/app and src/pages when either app or pages is at the
-    // root, so it's one place or the other for both. The root files, such as
-    // middleware, sit beside them.
-    const inSrc =
-      !isDirectory(`${root}/app`) &&
-      !isDirectory(`${root}/pages`) &&
-      (isDirectory(`${root}/src/app`) || isDirectory(`${root}/src/pages`));
+    // Next looks for app and pages each at the root first, then under src/,
+    // and refuses to start when the two it finds aren't in the same folder.
+    // The root files, such as middleware, sit beside them.
+    const rootApp = isDirectory(`${root}/app`);
+    const rootPages = isDirectory(`${root}/pages`);
+    const srcApp = isDirectory(`${root}/src/app`);
+    const srcPages = isDirectory(`${root}/src/pages`);
+    const split = (rootApp && !rootPages && srcPages) || (rootPages && !rootApp && srcApp);
+    const inSrc = !rootApp && !rootPages && (srcApp || srcPages);
     const base = inSrc ? "src/" : "";
     const appDir = `${base}app`;
     const pagesDir = `${base}pages`;
@@ -131,7 +135,9 @@ export const nextjs: Adapter = {
         entries.add(path);
         if (place.role !== null) roles.set(path, place.role);
         if (place.unsettled !== undefined) gaps.push({ file: path, line: null, detail: place.unsettled });
-        if (place.route !== undefined) {
+        if (place.route !== undefined && split) {
+          gaps.push({ file: path, line: null, detail: SPLIT_ROUTERS });
+        } else if (place.route !== undefined) {
           const found = routesOf(source, place.route, config);
           // Loops, not spreads: a spread of a very long list overflows the call stack.
           for (const route of found.routes) routes.push(route);
@@ -347,6 +353,8 @@ function exportedNames(file: ts.SourceFile): { names: ExportedName[]; wildcards:
     const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
     if (!modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
     if (modifiers.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) continue;
+    // `export declare function GET()` is erased: it handles nothing at runtime.
+    if (modifiers.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)) continue;
     if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) {
       add(statement.name, statement.name.text);
     } else if (ts.isVariableStatement(statement)) {
@@ -464,9 +472,16 @@ function exportedConfig(tree: ts.SourceFile): Followed {
   const visit = (node: ts.Node): void => {
     if (ts.isExportAssignment(node)) {
       found.push({ ok: true, value: node.expression });
-    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-      if (isModuleExports(node.left)) found.push({ ok: true, value: node.right });
-      else if (ts.isPropertyAccessExpression(node.left) || ts.isElementAccessExpression(node.left)) {
+    } else if (ts.isBinaryExpression(node) && isAssignment(node.operatorToken.kind)) {
+      const plain = node.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+      if (isModuleExports(node.left)) {
+        // Only a statement of its own at the top of the file certainly runs,
+        // and only once. One inside a function or a condition may not.
+        const topLevel = ts.isExpressionStatement(node.parent) && ts.isSourceFile(node.parent.parent);
+        if (!plain) unfollowed(node, "adds to module.exports rather than setting it, which isn't followed");
+        else if (!topLevel) unfollowed(node, "sets module.exports somewhere that may not run, which isn't followed");
+        else found.push({ ok: true, value: node.right });
+      } else if (ts.isPropertyAccessExpression(node.left) || ts.isElementAccessExpression(node.left)) {
         const target = node.left.expression;
         if (isModuleExports(target) || (ts.isIdentifier(target) && target.text === "exports")) {
           unfollowed(node, "sets part of its export on its own, which isn't followed");
@@ -483,6 +498,9 @@ function exportedConfig(tree: ts.SourceFile): Followed {
   };
   visit(tree);
   if (found.length === 0) return { ok: false, line: null, detail: "exports no config that's found here" };
+  // Something that can't be followed says why, rather than being counted as one more export.
+  const unread = found.find((f) => !f.ok);
+  if (unread !== undefined) return unread;
   if (found.length > 1) return { ok: false, line: null, detail: `exports its config ${found.length} times` };
   return found[0];
 }
@@ -494,6 +512,11 @@ function isModuleExports(node: ts.Expression): boolean {
     node.expression.text === "module" &&
     node.name.text === "exports"
   );
+}
+
+/** `=` and every compound form of it, `+=` to `??=`. */
+function isAssignment(kind: ts.SyntaxKind): boolean {
+  return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
 }
 
 function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
@@ -562,7 +585,13 @@ function configReader(tree: ts.SourceFile, found: Map<Key, Site[]>) {
         if (name === null) return { line: lineOf(tree, property), detail: "names a setting with a computed key, which isn't followed" };
         if (ts.isPropertyAssignment(property)) site(name, property.initializer, property);
         else if (ts.isShorthandPropertyAssignment(property)) {
-          // { basePath }: the value of a name declared at the top of the file.
+          // { basePath }: the value of a name declared at the top of the
+          // file, unless a function or block around it declares its own,
+          // such as a parameter, whose value isn't known here.
+          if (declaredInside(property.name)) {
+            site(name, null, property);
+            continue;
+          }
           consumed.add(property.name);
           followed.add(name);
           site(name, topLevelInitializer(name), property);

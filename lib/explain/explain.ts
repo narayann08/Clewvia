@@ -1,6 +1,6 @@
 import { traceable } from "langsmith/traceable";
 import type { ExplanationCache } from "../ai/cache";
-import { ai, MODELS } from "../ai/client";
+import { ai, checkAnsweredBy, MODELS } from "../ai/client";
 import { tracing } from "../ai/tracing";
 import type { RepositoryName } from "../repository-address";
 import { readSource } from "./github";
@@ -88,6 +88,7 @@ async function ask(instructions: string, shown: string, model: string): Promise<
       if (signal.aborted) throw new Error(`Gemini didn't answer within ${TIME_LIMIT / 1000} seconds. Try again.`);
       throw error;
     });
+  checkAnsweredBy(model, completion.model);
   const choice = completion.choices[0];
   const body = choice?.message.content?.trim();
   // Half an answer would be kept, and served from then on.

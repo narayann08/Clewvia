@@ -21,8 +21,12 @@ export const explanations: ExplanationCache = {
     return existsSync(file) ? readFileSync(file, "utf8") : null;
   },
   async write(key, model, body) {
-    mkdirSync(DIRECTORY, { recursive: true });
-    writeFileSync(fileOf(key, model), body);
+    try {
+      mkdirSync(DIRECTORY, { recursive: true });
+      writeFileSync(fileOf(key, model), body);
+    } catch (error) {
+      throw new Error(`keeping it in ${DIRECTORY} failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   },
 };
 
