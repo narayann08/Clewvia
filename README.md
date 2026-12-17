@@ -32,6 +32,64 @@ Where the map or an answer can be wrong, and why it's left that way.
 - **Every organization shares one Gemini key**, and so its daily limit. The
   evals use it too.
 
+## Numbers
+
+Every figure here came out of one run, copied as printed. They describe what
+the parser found in each repository, not how good that repository's code is.
+
+### Parsing
+
+```bash
+pnpm timing                     # every repository below
+pnpm timing pmndrs/zustand      # one or more of them
+```
+
+Each repository is pinned to the commit its default branch was at on
+2026-12-17, so the counts never change. Running it again gives the same counts;
+a change in one means the parser changed. The app analyses a repository's
+current head, so a row matches the app for as long as that repository hasn't
+moved on: the commit is on the run's page.
+
+**Files** are the map's nodes. **Imports inside** are the imports that point
+into the repository, and **Followed** and **Not followed** split them the way
+the map's coverage banner does. **Routes** are the routes on the map, and
+**Left out** are route declarations the adapter saw but whose method or full
+path the code doesn't settle. The Express adapter doesn't read routes at all,
+so it shows 0 for both. Time covers choosing the files and parsing them, the
+same two steps the app runs, not downloading.
+
+Last run on 2026-12-17: an Intel Core i3-1220P laptop (12 threads, 16 GB),
+Windows 11, Node 22.14.0. Each time is the median of 5 parses, with the
+fastest and slowest beside it. Times depend on the machine and what else it's
+doing: across earlier runs that day, bluesky-social/social-app's median ranged
+from 5.06s to 11.27s.
+
+| Repository                        | Commit  | Adapter | Files | Imports inside | Followed | Not followed | Routes | Left out | Median s |    Range s |
+| --------------------------------- | ------- | ------- | ----: | -------------: | -------: | -----------: | -----: | -------: | -------: | ---------: |
+| hagopj13/node-express-boilerplate | 179ae84 | express |    50 |            108 |      108 |            0 |      0 |        0 |     0.15 |  0.10–0.33 |
+| sahat/hackathon-starter           | 8bfdc1a | express |    57 |             63 |       62 |            1 |      0 |        0 |     0.30 |  0.27–0.44 |
+| parse-community/parse-server      | f8dea76 | express |   379 |          1,178 |      600 |          578 |      0 |        0 |     2.51 |  2.36–3.53 |
+| brocoders/nestjs-boilerplate      | 9620f15 | nestjs  |   173 |            429 |      429 |            0 |      0 |       24 |     0.36 |  0.28–0.41 |
+| shadcn-ui/taxonomy                | 298a885 | nextjs  |   131 |            283 |      276 |            7 |     22 |        1 |     0.25 |  0.23–0.30 |
+| pmndrs/zustand                    | e76346b | react   |    52 |             90 |       89 |            1 |      0 |        0 |     0.21 |  0.19–0.26 |
+| bluesky-social/social-app         | 9ff9fe7 | react   | 2,509 |         14,365 |   13,600 |          765 |      0 |        0 |     9.22 | 5.17–10.73 |
+
+### Evals
+
+Each run once on 2026-12-17, against Clewvia at commit 261187f (this phase
+added no code they run). They use the models the app uses. They spend the
+shared Gemini key's daily limit, so they aren't run on every push, and the
+figures below are copied in by hand. Answers are kept in `temp/evals` under the
+prompt, the file's text and the model, so a changed prompt is asked afresh;
+where a run used a kept answer, its output says so.
+
+| Eval | Command | Model | Result |
+| --- | --- | --- | --- |
+| Role accuracy | `pnpm eval:roles` | gemini-3.5-flash-lite | 66 of 69 files given their convention's role (95.7%), across 5 repositories |
+| Invented paths | `pnpm eval:paths` | gemini-3.5-flash (checks the app's own explanations; no model call) | 9 of 9 explanations from the last 30 days name no path the model wasn't shown |
+| Explanation prompt | `pnpm eval:prompts` | gemini-3.5-flash, judged by gemini-3.1-flash-lite | Didn't finish: Gemini took over 60 seconds on one explanation, so no result |
+| Ask's agent | `pnpm eval:agent` | gemini-3.5-flash-lite | 6 of 7 answers pass; it hedged on "where are payments handled?" |
+
 ## Setup
 
 ```bash
