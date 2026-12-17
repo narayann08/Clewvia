@@ -56,7 +56,7 @@ export function useConversation(analysisId: string, commit: string) {
     writing,
     setWriting,
     running: asking,
-    async ask(question: string, selected: AskBody["selected"]) {
+    async ask(question: string, selected: AskBody["selected"], pullRequest: number | null) {
       if (running.current !== null) return;
       const stop = new AbortController();
       running.current = stop;
@@ -70,7 +70,7 @@ export function useConversation(analysisId: string, commit: string) {
       setWriting("");
 
       try {
-        const body: AskBody = { analysisId, commit, question, selected, thread: thread.current };
+        const body: AskBody = { analysisId, commit, question, selected, pullRequest, thread: thread.current };
         const response = await fetch("/api/ask", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -159,11 +159,14 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<AskEvent
 export function AskPanel({
   conversation,
   selected,
+  pullRequest,
   places,
   links,
 }: {
   conversation: Conversation;
   selected: AskBody["selected"];
+  /** The pull request shown on the map, which "this pull request" means. */
+  pullRequest: number | null;
   places: Places;
   links: MapLinks;
 }) {
@@ -179,7 +182,7 @@ export function AskPanel({
   const send = () => {
     if (question === "" || running) return;
     atBottom.current = true;
-    void conversation.ask(question, selected);
+    void conversation.ask(question, selected, pullRequest);
   };
 
   return (
@@ -218,6 +221,12 @@ export function AskPanel({
           ) : (
             <>
               Selected: <span className="font-mono text-ink">{nameOf(selected)}</span>
+            </>
+          )}
+          {pullRequest !== null && (
+            <>
+              {" "}
+              Pull request <span className="font-mono text-ink">#{pullRequest}</span> shown.
             </>
           )}
         </p>
@@ -330,6 +339,8 @@ function StepLabel({ step, places, links }: { step: Step; places: Places; links:
       );
     case "list_routes":
       return "Read the route table";
+    case "pull_request_reach":
+      return <>Placed pull request {path} on the map, and followed what imports its files</>;
   }
 }
 

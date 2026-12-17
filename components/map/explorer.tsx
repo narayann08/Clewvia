@@ -5,7 +5,9 @@ import { EXTRACTS_ROUTES, type Framework } from "@/parser/adapters/taxonomy";
 import type { Coverage, Edge, ParsedFile, Route } from "@/parser/contract";
 import { categoryOf, countCategories, swatchClass, type CategoryId } from "@/lib/map/categories";
 import { findGaps } from "@/lib/map/coverage";
+import { neighbourIndex } from "@/lib/map/details";
 import { foldFolders } from "@/lib/map/fold";
+import { placeChanges, reachOfChanges } from "@/lib/map/pull-request";
 import {
   buildView,
   groupFans,
@@ -14,8 +16,10 @@ import {
   linkedEndpoint,
   pageOf,
   type Hover,
+  type Marked,
   type Selection,
 } from "@/lib/map/view";
+import type { PullRequest } from "@/lib/pull-request/github";
 import type { Labelling } from "@/lib/labels";
 import type { NotExtracted } from "@/lib/pipeline/archive";
 import { RerunButton } from "@/components/analyses/rerun-button";
@@ -25,12 +29,19 @@ import { CoverageBanner } from "./coverage-banner";
 import { DependencyMap } from "./dependency-map";
 import { DetailPane } from "./detail-pane";
 import { Legend } from "./legend";
+import { PullRequestField } from "./pull-request";
 import type { MapActions } from "./nodes";
 import { Rail } from "./rail";
 import { RouteTable } from "./route-table";
 
 /** What the centre column shows. */
 type Centre = "map" | "routes";
+
+/** A pull request on the map, and how the map was before it, to put back when it's left. */
+interface Shown {
+  pullRequest: PullRequest;
+  before: { open: ReadonlyMap<string, number>; selection: Selection; lens: CategoryId | null; centre: Centre };
+}
 
 export interface ExplorerProps {
   analysisId: string;
@@ -94,6 +105,32 @@ export function Explorer({
 
   const view = useMemo(() => buildView(files, edges, folding, fans, open), [files, edges, folding, fans, open]);
 
+  // A pull request's files, placed by the functions the server uses for its
+  // explanation and for Ask, over the same stored graph.
+  const [shown, setShown] = useState<Shown | null>(null);
+  const neighbours = useMemo(() => neighbourIndex(files, edges), [files, edges]);
+  const placed = useMemo(
+    () => (shown === null ? null : placeChanges(files, coverage, notExtracted, shown.pullRequest.changes)),
+    [shown, files, coverage, notExtracted],
+  );
+  const reached = useMemo(
+    () =>
+      placed === null
+        ? null
+        : reachOfChanges(
+            neighbours,
+            placed.drawn.map((d) => d.path),
+          ),
+    [placed, neighbours],
+  );
+  const marked = useMemo<Marked | null>(
+    () =>
+      placed === null || reached === null
+        ? null
+        : { changed: new Set(placed.drawn.map((d) => d.path)), reached: new Map(reached.map((r) => [r.path, r.steps])) },
+    [placed, reached],
+  );
+
   const categories = useMemo(() => countCategories(adapter, files.map((f) => f.role), true), [adapter, files]);
   const roleOf = useMemo(() => new Map(files.map((f) => [f.path, f.role])), [files]);
   const [centre, setCentre] = useState<Centre>("map");
@@ -156,6 +193,26 @@ export function Explorer({
     [groupOf, rowOf],
   );
 
+  // Showing a pull request lets go of the selection, so the map shows the
+  // pull request. Leaving puts back exactly what was there when the first
+  // one was shown: open folders, pages, selection, lens and tab.
+  const showPullRequest = (pullRequest: PullRequest) => {
+    setHover(null);
+    setShown((current) => ({ pullRequest, before: current?.before ?? { open, selection, lens, centre } }));
+    setSelection(null);
+    setCentre("map");
+  };
+  const leavePullRequest = () => {
+    if (shown === null) return;
+    const { before } = shown;
+    setHover(null);
+    setOpen(before.open);
+    setSelection(before.selection);
+    setLens(before.lens);
+    setCentre(before.centre);
+    setShown(null);
+  };
+
   return (
     <>
       <div className={PAGE_BAR}>
@@ -166,6 +223,13 @@ export function Explorer({
           {commit.slice(0, 7)}
         </span>
         <CentreTabs centre={centre} show={setCentre} routes={EXTRACTS_ROUTES[adapter] ? routes.length : null} />
+        <PullRequestField
+          analysisId={analysisId}
+          commit={commit}
+          shown={shown?.pullRequest.number ?? null}
+          onShow={showPullRequest}
+          onLeave={leavePullRequest}
+        />
         <div className="ml-auto shrink-0">
           <RerunButton analysisId={analysisId} />
         </div>
@@ -195,6 +259,7 @@ export function Explorer({
                 matched={matched}
                 actions={actions}
                 linked={linkedEndpoint(hover, view)}
+                marked={marked}
               />
               <Legend />
             </div>
@@ -230,6 +295,11 @@ export function Explorer({
           select={actions.selectFile}
           openFolder={actions.open}
           hover={(path) => setHover(path === null ? null : { kind: "file", path })}
+          pullRequest={
+            shown === null || placed === null || reached === null
+              ? null
+              : { pullRequest: shown.pullRequest, placed, reached }
+          }
         />
       </main>
     </>

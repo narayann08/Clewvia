@@ -46,17 +46,21 @@ const MOST_PATH_CHARS = 1000;
 
 /** Types don't hold across the network. Null for anything the panel wouldn't have sent. */
 function readBody(value: unknown): AskBody | null {
-  const { analysisId, commit, question, selected, thread } = fields(value);
+  const { analysisId, commit, question, selected, pullRequest, thread } = fields(value);
   if (!isAnalysisId(analysisId) || typeof commit !== "string" || typeof question !== "string") return null;
   const asked = question.trim();
   if (asked === "" || asked.length > MOST_QUESTION_CHARS) return null;
   // It goes into the agent's address.
   if (thread !== null && (typeof thread !== "string" || !THREAD.test(thread))) return null;
-  if (selected === null) return { analysisId, commit, question: asked, selected, thread };
+  // It goes into the question.
+  if (pullRequest !== null && !(typeof pullRequest === "number" && Number.isSafeInteger(pullRequest) && pullRequest >= 1)) {
+    return null;
+  }
+  if (selected === null) return { analysisId, commit, question: asked, selected, pullRequest, thread };
   const { kind, path } = fields(selected);
   if ((kind !== "file" && kind !== "folder") || typeof path !== "string") return null;
   if (path === "" || path.length > MOST_PATH_CHARS || /[\r\n]/.test(path)) return null;
-  return { analysisId, commit, question: asked, selected: { kind, path }, thread };
+  return { analysisId, commit, question: asked, selected: { kind, path }, pullRequest, thread };
 }
 
 function fields(value: unknown): Record<string, unknown> {

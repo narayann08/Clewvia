@@ -30,7 +30,7 @@ const PLUMBING: readonly RegExp[] = [
   /\b(?:language|AI) model\b/i,
 ];
 
-const LOOKUP_NAMES = /\b(?:summarise_repository|find_files|list_files_by_role|get_neighbours|walk_imports|list_routes)\b/;
+const LOOKUP_NAMES = /\b(?:summarise_repository|find_files|list_files_by_role|get_neighbours|walk_imports|list_routes|pull_request_reach)\b/;
 
 const VERDICTS: readonly RegExp[] = [
   /\bwell[- ](?:structured|organi[sz]ed|designed|written|tested|maintained)\b/i,

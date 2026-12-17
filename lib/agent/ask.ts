@@ -41,10 +41,11 @@ export async function* ask(body: AskBody, signal: AbortSignal): AsyncGenerator<A
 
   const selected =
     body.selected === null ? "" : `\n\nSelected on the map: the ${body.selected.kind} \`${body.selected.path}\``;
+  const shown = body.pullRequest === null ? "" : `\n\nShown on the map: pull request #${body.pullRequest}`;
   const limit = AbortSignal.timeout(RUN_MS);
   const until = AbortSignal.any([signal, limit]);
   try {
-    const response = await call(`/threads/${thread}/runs/stream`, until, questionRun(body.question + selected, credential));
+    const response = await call(`/threads/${thread}/runs/stream`, until, questionRun(body.question + selected + shown, credential));
     if (response.status === 404) throw new AskError(LOST, true);
     if (!response.ok || response.body === null) throw await refused(response);
 

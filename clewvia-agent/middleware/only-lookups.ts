@@ -6,7 +6,7 @@ import { lookups } from "../tools/lookups";
 const allowed = new Set<unknown>(lookups.map((lookup) => lookup.name));
 
 /**
- * Leaves the agent its six lookups and nothing else.
+ * Leaves the agent its seven lookups and nothing else.
  *
  * Deep Agents always adds a planner, a filesystem and sub-agents. Besides not
  * being needed, a call to one of them would appear as a step above an answer

@@ -8,7 +8,10 @@ import { neighbourIndex, summarise, type Neighbours } from "@/lib/map/details";
 import type { Subject } from "@/lib/explanations";
 import type { Folding } from "@/lib/map/fold";
 import { findInsights, INSIGHT_SENTENCE, OVERSIZED_LINES, type ImportCycle, type Insights } from "@/lib/map/insights";
+import type { Placed, Reached } from "@/lib/map/pull-request";
 import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
+import type { PullRequest } from "@/lib/pull-request/github";
+import { describeNotDrawn, describeStatus } from "@/lib/pull-request/words";
 import type { Selection } from "@/lib/map/view";
 import type { Labelling } from "@/lib/labels";
 import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
@@ -16,6 +19,7 @@ import { ChevronIcon } from "@/components/icons";
 import { AskPanel, useConversation } from "./ask";
 import { Explanation, useExplanations } from "./explanation";
 import { FanCount } from "./fan-count";
+import { PullRequestExplanation, usePullRequestExplanations } from "./pull-request";
 
 // The right-hand column. With nothing selected it summarises the repository,
 // which is the pane's resting state; with something selected it describes
@@ -89,6 +93,14 @@ export interface DetailPaneProps extends PathLinks {
   routesNotExtracted: RouteGap[];
   folding: Folding;
   selection: Selection;
+  /** The pull request on the map, placed, and its reach. */
+  pullRequest: ShownPullRequest | null;
+}
+
+export interface ShownPullRequest {
+  pullRequest: PullRequest;
+  placed: Placed;
+  reached: Reached[];
 }
 
 export function DetailPane({
@@ -109,6 +121,7 @@ export function DetailPane({
   hovered,
   select,
   hover,
+  pullRequest,
 }: DetailPaneProps) {
   // Both held here rather than in what they show, so they outlast the
   // selection: someone comparing explanations across files keeps the tab.
@@ -121,6 +134,8 @@ export function DetailPane({
   const [insightsOpen, setInsightsOpen] = useState(false);
 
   const explanations = useExplanations(analysisId, commit);
+  const pullRequestExplanations = usePullRequestExplanations(analysisId, commit);
+  const [allReached, setAllReached] = useState(false);
 
   // Asking is a mode of the whole pane rather than a tab: a question is about
   // the map, not about whatever happens to be selected.
@@ -156,7 +171,29 @@ export function DetailPane({
   );
 
   let body: ReactNode;
-  if (selection === null) {
+  if (selection === null && pullRequest !== null) {
+    const { number, headSha } = pullRequest.pullRequest;
+    body = (
+      <PullRequestBody
+        shown={pullRequest}
+        mapCommit={commit}
+        tab={tab}
+        onTab={setTab}
+        allReached={allReached}
+        onAllReached={() => setAllReached(true)}
+        explanation={
+          <PullRequestExplanation
+            held={pullRequestExplanations.held(number)}
+            headSha={headSha}
+            ask={() => pullRequestExplanations.ask(number, headSha)}
+            places={places}
+            links={mapLinks}
+            tracing={tracing}
+          />
+        }
+      />
+    );
+  } else if (selection === null) {
     const imported = allImported ? summary.imported : summary.imported.slice(0, FIRST_LISTED);
     const unimported = allUnimported ? summary.unimported : summary.unimported.slice(0, FIRST_LISTED);
     body = (
@@ -344,6 +381,7 @@ export function DetailPane({
                   ? selection
                   : { kind: "folder", path: selection.folder }
             }
+            pullRequest={pullRequest?.pullRequest.number ?? null}
             places={places}
             links={mapLinks}
           />
@@ -390,6 +428,132 @@ function Selected({
         {tab === "structure" ? structure : explanation}
       </div>
     </>
+  );
+}
+
+/** Reached files listed before the rest are asked for. */
+const FIRST_REACHED = 50;
+
+/** A pull request: which commit, what it changes, what isn't drawn and why, and what imports the changes. */
+function PullRequestBody({
+  shown: { pullRequest, placed, reached },
+  mapCommit,
+  tab,
+  onTab,
+  allReached,
+  onAllReached,
+  explanation,
+}: {
+  shown: ShownPullRequest;
+  mapCommit: string;
+  tab: Tab;
+  onTab(tab: Tab): void;
+  allReached: boolean;
+  onAllReached(): void;
+  explanation: ReactNode;
+}) {
+  const { number, title, url, state, baseSha, total, changes } = pullRequest;
+  const leftOut = total - changes.length;
+  const listed = allReached ? reached : reached.slice(0, FIRST_REACHED);
+  const short = (sha: string) => <span className="font-mono">{sha.slice(0, 7)}</span>;
+  return (
+    <Selected
+      heading={
+        <>
+          <h2 className="text-[13px] leading-5 font-medium break-words">
+            <a href={url} target="_blank" rel="noreferrer" className="font-mono text-accent hover:underline">
+              #{number}
+            </a>{" "}
+            {title}
+          </h2>
+          <p className="pt-1 text-[12px] leading-4 text-ink-muted">
+            {state === "open" ? "Open" : state === "merged" ? "Merged" : "Closed"}.{" "}
+            {baseSha === mapCommit ? (
+              <>Based on {short(baseSha)}, the commit the map was read from.</>
+            ) : (
+              <>
+                The map is the repository at {short(mapCommit)}; this pull request is based on {short(baseSha)}. What
+                it reaches is worked out on the map as analysed.
+              </>
+            )}
+          </p>
+        </>
+      }
+      tab={tab}
+      onTab={onTab}
+      explanation={explanation}
+      structure={
+        <>
+          <Section title="Changed files" total={total}>
+            {leftOut > 0 && (
+              <Note>
+                Only the first {count.format(changes.length)} are read, so {count.format(leftOut)} are left out of
+                everything here.
+              </Note>
+            )}
+            <ul className="text-[12px]">
+              {placed.drawn.map(({ change, path }) => (
+                <ChangedRow key={change.path} path={path} status={describeStatus(change)} />
+              ))}
+            </ul>
+          </Section>
+          {placed.notDrawn.length > 0 && (
+            <Section title="Not on the map" total={placed.notDrawn.length}>
+              <Note>Listed, not drawn, and not counted in what&apos;s reached.</Note>
+              <ul className="text-[12px]">
+                {placed.notDrawn.map(({ change, reason }) => (
+                  <li key={change.path} className="px-4 py-1 leading-4">
+                    <span className="font-mono break-all">{change.path}</span>
+                    <span className="block text-ink-muted">
+                      {describeStatus(change)}; {describeNotDrawn(reason)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          <Section title="Import the changed files" total={reached.length} unit="steps">
+            <Note>
+              Every file that imports a changed file, up to {REACH_DEPTH} imports away, on the map as analysed. Changed
+              files aren&apos;t counted again, and an import the pull request adds isn&apos;t on the map.
+            </Note>
+            <PathList
+              paths={listed.map((r) => [r.path, r.steps])}
+              empty="No file on the map imports a changed file."
+              more={reached.length - listed.length}
+              onMore={onAllReached}
+            />
+          </Section>
+        </>
+      }
+    />
+  );
+}
+
+/** A changed file on the map, and what happened to it. */
+function ChangedRow({ path, status }: { path: string; status: string }) {
+  const { hovered, select, hover, swatch } = usePathLinks();
+  const slash = path.lastIndexOf("/");
+  return (
+    <li>
+      <button
+        type="button"
+        title={path}
+        onClick={() => select(path)}
+        onPointerEnter={() => hover(path)}
+        onPointerLeave={() => hover(null)}
+        className={`ring-inside flex h-7 w-full items-center gap-2 px-4 text-left ${hovered(path) ? "bg-raised" : "hover:bg-raised"}`}
+      >
+        <span aria-hidden className={`size-2 shrink-0 rounded-xs ${swatch(path)}`} />
+        <span className="flex min-w-0 font-mono">
+          <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
+          <span className="min-w-0 truncate">{path.slice(slash + 1)}</span>
+        </span>
+        <span className="ml-auto min-w-0 shrink truncate pl-2 text-ink-muted" title={status}>
+          {status}
+        </span>
+      </button>
+    </li>
   );
 }
 

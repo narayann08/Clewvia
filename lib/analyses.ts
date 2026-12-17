@@ -7,6 +7,7 @@ import { createAgentDatabaseClient, createDatabaseClient } from "./database";
 import { applyLabels, readLabelling, type Labelling } from "./labels";
 import { readNotExtracted, type NotExtracted } from "./pipeline/archive";
 import type { Progress } from "./progress";
+import type { RepositoryName } from "./repository-address";
 
 // No organization filter anywhere here: the policies return only the caller's
 // organization's rows. If another organization's row ever appears, the bug is
@@ -115,15 +116,26 @@ export async function readAnalysis(id: string) {
  * the policies leave it a single row to find, and none at all for a credential
  * that isn't good. Null then; its graph is null when it has none stored.
  */
-export async function readAgentAnalysis(credential: string): Promise<{ graph: StoredGraph | null } | null> {
+export async function readAgentAnalysis(credential: string): Promise<AgentAnalysis | null> {
   const db = createAgentDatabaseClient(credential);
   const { data: analysis, error } = await db
     .from("analyses")
-    .select("id, status, format_version, not_extracted, labelling")
+    .select("id, status, format_version, not_extracted, labelling, commit_sha, project:projects(owner, name)")
     .maybeSingle();
   if (error) throw new Error(`Reading the agent's analysis failed: ${error.message}`);
   if (analysis === null) return null;
-  return { graph: await readGraph(db, analysis) };
+  return {
+    graph: await readGraph(db, analysis),
+    commit: analysis.commit_sha,
+    repository: { owner: analysis.project.owner, name: analysis.project.name },
+  };
+}
+
+export interface AgentAnalysis {
+  /** Null when it has none stored. */
+  graph: StoredGraph | null;
+  commit: string | null;
+  repository: RepositoryName;
 }
 
 /** Where a run is now, for a page catching up with what it missed before it was listening. */

@@ -103,7 +103,9 @@ export class Relay {
     if (typeof id !== "string" || name === undefined || this.asked.has(id)) return [];
     this.asked.set(id, name);
     const args = get(call, "args");
-    const about = text(get(args, "path")) || text(get(args, "text")) || text(get(args, "role"));
+    const number = get(args, "number");
+    const about =
+      text(get(args, "path")) || text(get(args, "text")) || text(get(args, "role")) || (typeof number === "number" ? `#${number}` : "");
     const direction = get(args, "direction");
     return [
       {
@@ -140,6 +142,13 @@ function noteOn(lookup: LookupName, result: unknown): string {
   }
   if (lookup === "list_routes") {
     return get(result, "lookedFor") === false ? "not read for this framework" : counted(get(result, "total"), "route");
+  }
+  if (lookup === "pull_request_reach") {
+    const changed = get(get(result, "changedFiles"), "total");
+    const reached = get(get(result, "reach"), "total");
+    return typeof changed === "number" && typeof reached === "number"
+      ? `${counted(changed, "file")} changed, ${counted(reached, "file")} reached`
+      : "";
   }
   return counted(get(result, "total"), "file");
 }

@@ -9,6 +9,7 @@ export const LOOKUPS = [
   "get_neighbours",
   "walk_imports",
   "list_routes",
+  "pull_request_reach",
 ] as const;
 export type LookupName = (typeof LOOKUPS)[number];
 
@@ -37,6 +38,8 @@ export interface AskBody {
   commit: string;
   question: string;
   selected: { kind: "file" | "folder"; path: string } | null;
+  /** The pull request shown on the map, if one is. */
+  pullRequest: number | null;
   thread: string | null;
 }
 

@@ -58,6 +58,16 @@ const listRoutes = tool((_: Record<string, never>, runtime: Runtime) => lookUp(r
   schema: z.object({}),
 });
 
+const pullRequestReach = tool(
+  ({ number }: { number: number }, runtime: Runtime) => lookUp(runtime, "pull-request", { number: String(number) }),
+  {
+    name: "pull_request_reach",
+    description:
+      "What one pull request of this repository touches: the files it changes, which of them are on the map (each with its role and routes), the ones that aren't and why, and every file that imports a changed file, up to two steps away, with its role and routes. Use it for any question about a pull request, such as what it touches or which of those files are routes.",
+    schema: z.object({ number: z.number().int().min(1).describe("The pull request's number, without the #.") }),
+  },
+);
+
 export const lookups = [
   summariseRepository,
   findFiles,
@@ -65,4 +75,5 @@ export const lookups = [
   getNeighbours,
   walkImports,
   listRoutes,
+  pullRequestReach,
 ];

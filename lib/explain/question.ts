@@ -12,7 +12,7 @@ import { compareStrings, type FolderGroup } from "../map/fold";
 
 export interface Question {
   /** Names the run in the traces. */
-  name: "Explain file" | "Explain folder";
+  name: "Explain file" | "Explain folder" | "Explain pull request";
   /** What's being explained, for someone reading the traces. */
   subject: string;
   /** Hash of everything the answer is made from. */
@@ -24,7 +24,7 @@ export interface Question {
   sources: readonly { path: string; limit: number | null }[];
 }
 
-const FORMAT = `Write short plain paragraphs for a narrow column. The only formatting allowed is inline code in single backticks, bullet lists starting with "- ", and **bold**. No headings, no tables, no links, no code blocks.
+export const FORMAT = `Write short plain paragraphs for a narrow column. The only formatting allowed is inline code in single backticks, bullet lists starting with "- ", and **bold**. No headings, no tables, no links, no code blocks.
 
 Whenever you name a file, write its full path exactly as it was given to you, in backticks. Never shorten a path, and never name a file you weren't given.
 
@@ -54,9 +54,9 @@ ${NOT_MISSED}
 
 ${FORMAT}`;
 
-const named = (file: ParsedFile) => `${file.path} (${categoryName(categoryOf(file.role)).toLowerCase()})`;
+export const named = (file: ParsedFile) => `${file.path} (${categoryName(categoryOf(file.role)).toLowerCase()})`;
 
-function list(items: readonly string[]): string {
+export function list(items: readonly string[]): string {
   return items.length === 0 ? "(none)" : items.map((item) => `- ${item}`).join("\n");
 }
 

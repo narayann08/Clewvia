@@ -318,8 +318,11 @@ export function lightUp(
   selection: Selection,
   groupOf: ReadonlyMap<string, string>,
   lens: ReadonlySet<string> | null,
+  marked: Marked | null = null,
 ): Lighting {
-  const lit = lightSelection(view, selection, groupOf);
+  // A pull request's lighting is what the map rests on while it's shown; a
+  // click on something shows that instead, until it's let go.
+  const lit = selection === null && marked !== null ? lightMarked(view, marked) : lightSelection(view, selection, groupOf);
   if (lens === null) return lit;
 
   const endpoints = new Set<string>();
@@ -345,6 +348,50 @@ export function lightUp(
       return nodes.has(id) || tone === "selected" ? tone : "dim";
     },
     edge: (id) => (edges.has(id) ? lit.edge(id) : "dim"),
+  };
+}
+
+/** A pull request on the map: the files it changes, and the files that import them with how many steps away each is. */
+export interface Marked {
+  changed: ReadonlySet<string>;
+  reached: ReadonlyMap<string, number>;
+}
+
+/**
+ * The changed files are drawn the way a selection is, and every file in their
+ * reach the way a selection's neighbours are. A line is lit when it's an
+ * import the walk out from the changed files followed: into a changed file,
+ * or into a file one step from one.
+ */
+function lightMarked(view: MapView, { changed, reached }: Marked): Lighting {
+  const selected = new Set<string>();
+  const selectedNodes = new Set<string>();
+  const lit = new Set<string>();
+  const litNodes = new Set<string>();
+  for (const path of changed) {
+    const e = view.endpointOf.get(path);
+    if (e === undefined) continue;
+    selected.add(endpointKey(e));
+    litNodes.add(e.node);
+    if (e.row === null) selectedNodes.add(e.node);
+  }
+  for (const path of reached.keys()) {
+    const e = view.endpointOf.get(path);
+    if (e === undefined) continue;
+    lit.add(endpointKey(e));
+    litNodes.add(e.node);
+  }
+  const walked = (source: string, target: string) =>
+    (changed.has(source) || reached.has(source)) && (changed.has(target) || reached.get(target) === 1);
+  const edges = new Set(view.edges.filter((e) => e.pairs.some(([s, t]) => walked(s, t))).map((e) => e.id));
+  return {
+    endpoint: (e) => {
+      const key = endpointKey(e);
+      return selected.has(key) ? "selected" : lit.has(key) ? "lit" : "dim";
+    },
+    node: (id) => (selectedNodes.has(id) ? "selected" : litNodes.has(id) ? "lit" : "dim"),
+    // Every lit line runs from an importer into what it imports, towards the change.
+    edge: (id) => (edges.has(id) ? "into" : "dim"),
   };
 }
 

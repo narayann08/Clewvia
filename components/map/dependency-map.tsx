@@ -12,7 +12,7 @@ import {
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { layoutView, type MapLayout } from "@/lib/map/layout";
 import type { Framework } from "@/parser/adapters/taxonomy";
-import { handleId, lightUp, MORE_ROW, type MapView, type Selection, type Tone } from "@/lib/map/view";
+import { handleId, lightUp, MORE_ROW, type MapView, type Marked, type Selection, type Tone } from "@/lib/map/view";
 import { LEGEND_HEIGHT } from "./legend";
 import { LoopEdge, WireEdge, type LoopFlowEdge, type WireFlowEdge } from "./edges";
 import {
@@ -48,6 +48,8 @@ export interface DependencyMapProps {
   actions: MapActions;
   /** The endpoint showing what the pointer is on in the detail pane. */
   linked: string | null;
+  /** A pull request's changed files and their reach, while one is shown. */
+  marked: Marked | null;
 }
 
 // Draws a view. What's open and selected is held by whoever owns the detail
@@ -60,11 +62,14 @@ export function DependencyMap(props: DependencyMapProps) {
   );
 }
 
-function Canvas({ framework, view, selection, groupOf, lens, matched, actions, linked }: DependencyMapProps) {
+function Canvas({ framework, view, selection, groupOf, lens, matched, actions, linked, marked }: DependencyMapProps) {
   // The layout reads the view alone, so picking a lens or a selection only
   // changes how strongly things are drawn, never where.
   const layout = useMemo(() => layoutView(view), [view]);
-  const lighting = useMemo(() => lightUp(view, selection, groupOf, lens), [view, selection, groupOf, lens]);
+  const lighting = useMemo(
+    () => lightUp(view, selection, groupOf, lens, marked),
+    [view, selection, groupOf, lens, marked],
+  );
 
   const nodes = useMemo(
     () =>

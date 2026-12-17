@@ -5,14 +5,17 @@ import { categoryName, categoryOf, countCategories } from "@/lib/map/categories"
 import { findGaps, type Gaps } from "@/lib/map/coverage";
 import { neighbourIndex, summarise } from "@/lib/map/details";
 import { findInsights, OVERSIZED_LINES } from "@/lib/map/insights";
+import { placeChanges, reachOfChanges } from "@/lib/map/pull-request";
 import { reach, REACH_DEPTH, type Direction } from "@/lib/map/reach";
+import type { PullRequest } from "@/lib/pull-request/github";
+import { describeNotDrawn, describeStatus } from "@/lib/pull-request/words";
 
-// The agent's six questions, answered by the functions that draw the map.
+// The agent's seven questions, answered by the functions that draw the map.
 // Pure. Nothing here works anything out about the graph: it picks the function
 // the canvas or the pane already uses, and says how much of a long list is
 // shown. A list cut short always carries its total.
 
-const MOST = { files: 50, neighbours: 100, reached: 150, routes: 200, gaps: 30, summary: 20 } as const;
+const MOST = { files: 50, neighbours: 100, reached: 150, routes: 200, gaps: 30, summary: 20, changed: 100 } as const;
 const MOST_IMPORTED = 10;
 /** An import that isn't a literal is kept as its source text, which can be any length. */
 const SPECIFIER_CHARS = 120;
@@ -135,6 +138,58 @@ function reached(graph: StoredGraph, path: string, direction: string | null): Lo
     stepsFollowed: REACH_DEPTH,
     ...first(reach(neighbourIndex(files, edges), path, direction), MOST.reached, (r) => r),
     ...caveats(graph, file),
+  });
+}
+
+/**
+ * What a pull request touches, worked out by the functions the map uses: its
+ * changed files placed on the map, and every file importing them up to the
+ * Blast radius's depth. The pull request is read by the caller; this only
+ * places it, so it stays pure.
+ */
+export function pullRequestReach(graph: StoredGraph, mapCommit: string, pullRequest: PullRequest): LookupAnswer {
+  const { files, edges, coverage, routes } = graph.result;
+  const placed = placeChanges(files, coverage, graph.notExtracted, pullRequest.changes);
+  const reached = reachOfChanges(
+    neighbourIndex(files, edges),
+    placed.drawn.map((d) => d.path),
+  );
+  const fileAt = new Map(files.map((f) => [f.path, f]));
+  const describe = describer(graph);
+  const routesOf = new Map<string, string[]>();
+  for (const r of routes) routesOf.set(r.file, [...(routesOf.get(r.file) ?? []), `${r.method} ${r.pattern}`]);
+  // Routes only where they're read: elsewhere "none" would be a guess.
+  const routesIn = (path: string) => (EXTRACTS_ROUTES[graph.result.adapter] ? (routesOf.get(path) ?? []) : "not read for this framework");
+  const onMap = (path: string) => {
+    const { role, roleFrom } = describe(found(fileAt, path));
+    return { role, roleFrom, routes: routesIn(path) };
+  };
+  const { number, title, state, baseSha, headSha, total, changes } = pullRequest;
+  return ok({
+    pullRequest: { number, title: clip(title), state },
+    commits: {
+      map: mapCommit,
+      pullRequestBase: baseSha,
+      pullRequestLatest: headSha,
+      ...(baseSha === mapCommit
+        ? {}
+        : { note: "The map is of a different commit from the pull request's base. The reach is worked out on the map as analysed." }),
+    },
+    changedFiles: { total, read: changes.length, leftOut: total - changes.length },
+    changedOnMap: first(placed.drawn, MOST.changed, ({ change, path }) => ({
+      path,
+      change: describeStatus(change),
+      ...onMap(path),
+    })),
+    changedNotOnMap: first(placed.notDrawn, MOST.changed, ({ change, reason }) => ({
+      path: change.path,
+      change: describeStatus(change),
+      why: describeNotDrawn(reason),
+    })),
+    reach: {
+      about: `Files that import a changed file, up to ${REACH_DEPTH} imports away. The changed files themselves aren't counted. Imports the pull request adds aren't on the map, so they aren't here.`,
+      ...first(reached, MOST.reached, (r) => ({ path: r.path, steps: r.steps, reaches: r.from, ...onMap(r.path) })),
+    },
   });
 }
 

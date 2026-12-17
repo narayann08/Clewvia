@@ -7,6 +7,8 @@ import { describeFailure } from "@/lib/ai/failure";
 import { ExplainError, explainSubject, type Explained, type Subject } from "@/lib/explanations";
 import { runAnalysis } from "@/lib/pipeline/run";
 import type { Progress } from "@/lib/progress";
+import { PullRequestError, type PullRequest } from "@/lib/pull-request/github";
+import { explainPullRequest, openPullRequest, type ExplainedPullRequest } from "@/lib/pull-requests";
 import { parseRepositoryAddress } from "@/lib/repository-address";
 import { openAnalysis, restartAnalysis } from "@/lib/runs";
 
@@ -64,6 +66,49 @@ export async function explainOnMap(analysisId: string, commit: string, subject: 
   } catch (error) {
     if (error instanceof ExplainError) return { error: error.message };
     console.error(`Explaining ${subject.path} failed:`, error);
+    return { error: `Explaining this failed: ${describeFailure(error)}` };
+  }
+}
+
+export type PullRequestResult = { pullRequest: PullRequest } | { error: string };
+
+/** Reads a pull request of the repository on the map, from its number or its address. */
+export async function showPullRequest(analysisId: string, commit: string, input: string): Promise<PullRequestResult> {
+  if (!isAnalysisId(analysisId) || typeof commit !== "string" || typeof input !== "string" || input.length > 500) {
+    return { error: "That isn't a pull request." };
+  }
+  try {
+    return { pullRequest: await openPullRequest(analysisId, commit, input) };
+  } catch (error) {
+    if (error instanceof PullRequestError) return { error: error.message };
+    console.error(`Reading pull request ${input} failed:`, error);
+    return { error: `Reading the pull request failed: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+export type PullRequestExplainResult = { explained: ExplainedPullRequest } | { error: string };
+
+export async function explainPullRequestOnMap(
+  analysisId: string,
+  commit: string,
+  number: number,
+  headSha: string,
+): Promise<PullRequestExplainResult> {
+  if (
+    !isAnalysisId(analysisId) ||
+    typeof commit !== "string" ||
+    !Number.isSafeInteger(number) ||
+    number < 1 ||
+    typeof headSha !== "string" ||
+    !/^[0-9a-f]{40}$/.test(headSha)
+  ) {
+    return { error: "That isn't a pull request on a map." };
+  }
+  try {
+    return { explained: await explainPullRequest(analysisId, commit, number, headSha) };
+  } catch (error) {
+    if (error instanceof PullRequestError) return { error: error.message };
+    console.error(`Explaining pull request #${number} failed:`, error);
     return { error: `Explaining this failed: ${describeFailure(error)}` };
   }
 }
