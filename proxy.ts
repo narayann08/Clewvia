@@ -6,13 +6,11 @@ import { RETURN_PARAM, returnUrl } from "@/lib/return-url";
 const LANDING_PATH = "/landing";
 
 // Paths reachable without a session: Clerk's own sign-in and sign-up pages,
-// the landing page and its privacy policy and terms, and the lookups the agent
-// calls, which nobody is signed in for. Those take a credential naming one
-// analysis, and the database policies check it.
+// and the landing page with its privacy policy and terms.
 // It's an allowlist, so a path that fails to match is treated as protected.
 // Any mismatch sends someone to sign-in rather than letting them through.
 const SIGN_IN_PATHS = ["/sign-in", "/sign-up"];
-const PUBLIC_PATHS = [...SIGN_IN_PATHS, LANDING_PATH, "/privacy", "/terms", "/api/agent"];
+const PUBLIC_PATHS = [...SIGN_IN_PATHS, LANDING_PATH, "/privacy", "/terms"];
 const ORG_SETUP_PATH = "/onboarding";
 
 function isUnder(pathname: string, path: string) {

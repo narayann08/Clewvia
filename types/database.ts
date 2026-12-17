@@ -94,6 +94,49 @@ export type Database = {
           },
         ]
       }
+      conversations: {
+        Row: {
+          analysis_id: string
+          org_id: string
+          run_id: string
+          turns: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis_id: string
+          org_id: string
+          run_id: string
+          turns: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis_id?: string
+          org_id?: string
+          run_id?: string
+          turns?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversations_org_id_analysis_id_fkey"
+            columns: ["org_id", "analysis_id"]
+            isOneToOne: false
+            referencedRelation: "analyses"
+            referencedColumns: ["org_id", "id"]
+          },
+          {
+            foreignKeyName: "conversations_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       edges: {
         Row: {
           analysis_id: string
@@ -440,10 +483,6 @@ export type Database = {
     }
     Functions: {
       analysis_graph: { Args: { p_analysis_id: string }; Returns: Json }
-      mint_agent_credential: {
-        Args: { p_analysis_id: string; p_run_id: string }
-        Returns: string
-      }
       store_analysis: {
         Args: {
           p_adapter: string

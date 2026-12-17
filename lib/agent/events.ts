@@ -1,6 +1,6 @@
 // What the browser hears while a question is being answered: one JSON object
-// a line. Written here rather than passed through, so nothing of the agent's
-// own traffic reaches the browser unless it's one of these.
+// a line. Nothing of the model's own traffic reaches the browser unless it's
+// one of these.
 
 export const LOOKUPS = [
   "summarise_repository",
@@ -13,24 +13,23 @@ export const LOOKUPS = [
 ] as const;
 export type LookupName = (typeof LOOKUPS)[number];
 
-export interface LookupStep {
+// A type, not an interface, so a conversation holding it can be stored as Json.
+export type LookupStep = {
   id: string;
   lookup: LookupName;
   /** What it was asked for: a path, a role, some text. Empty when it takes nothing. */
   about: string;
   direction: "dependents" | "dependencies" | null;
-}
+};
 
 export type AskEvent =
-  /** The conversation this question is part of, to send with the next one. */
-  | { type: "thread"; thread: string }
   | ({ type: "lookup" } & LookupStep)
   | { type: "result"; id: string; ok: boolean; note: string }
   /** The answer as it's written. A new `message` starts it again. */
   | { type: "text"; message: string; text: string }
   | { type: "answer"; text: string }
-  /** The question ended without an answer. `forget` when its conversation can't be carried on. */
-  | { type: "error"; error: string; forget?: boolean };
+  /** The question ended without an answer. */
+  | { type: "error"; error: string };
 
 export interface AskBody {
   analysisId: string;
@@ -40,7 +39,6 @@ export interface AskBody {
   selected: { kind: "file" | "folder"; path: string } | null;
   /** The pull request shown on the map, if one is. */
   pullRequest: number | null;
-  thread: string | null;
 }
 
 export const MOST_QUESTION_CHARS = 2000;

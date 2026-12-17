@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isAnalysisId, readProgressNow } from "@/lib/analyses";
 import { describeFailure } from "@/lib/ai/failure";
+import { forgetConversation } from "@/lib/conversations";
 import { ExplainError, explainSubject, type Explained, type Subject } from "@/lib/explanations";
 import { runAnalysis } from "@/lib/pipeline/run";
 import type { Progress } from "@/lib/progress";
@@ -130,4 +131,16 @@ export async function explainPullRequestOnMap(
 export async function readAnalysisProgress(analysisId: string): Promise<Progress | null> {
   if (!isAnalysisId(analysisId)) return null;
   return readProgressNow(analysisId);
+}
+
+/** "New conversation" in Ask: the one kept about this map is deleted. Returns why it couldn't be. */
+export async function startConversationAgain(analysisId: string): Promise<{ error: string } | null> {
+  if (!isAnalysisId(analysisId)) return { error: "That isn't an analysis." };
+  try {
+    await forgetConversation(analysisId);
+    return null;
+  } catch (error) {
+    console.error(error);
+    return { error: `The last conversation couldn't be cleared, so it may come back on a reload: ${describeFailure(error)}` };
+  }
 }

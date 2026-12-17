@@ -57,8 +57,8 @@ SUPABASE_SECRET_KEY=
 GEMINI_API_KEY=
 ```
 
-Explanations and labels come from Gemini, through its OpenAI-compatible
-endpoint. To trace every call in LangSmith, also set these. Without them
+Explanations, labels and Ask's answers come from Gemini, through its
+OpenAI-compatible endpoint. To trace every call in LangSmith, also set these. Without them
 everything still works, and the Explanation tab says it isn't traced.
 
 ```
@@ -95,19 +95,19 @@ pnpm eval:agent      # does the agent look things up instead of hedging, and not
   folder back afterwards.
 - Every model call checks that the model that answered is the one asked for,
   and stops if not, since the name asked for is the one kept with the answer.
-- `eval:agent` starts the agent itself, reading a pinned repository, so stop
-  yours first. The app needn't be running. It asks seven questions, about 20
-  calls of the agent's own model, and takes about five minutes. Nothing is kept:
-  each run asks again.
+- `eval:agent` runs the app's agent on a pinned repository held in memory. The
+  app needn't be running. It asks seven questions, about 20 calls of Ask's
+  model, and takes about five minutes. Nothing is kept: each run asks again.
 - The evals' own calls are traced to the `clewvia-evals` project. Their answers
   are kept in `temp/evals`; delete it to ask again.
 
-### Agent
+### Ask
 
-Ask, on the map, needs the agent running: `npm run dev` in `clewvia-agent/`. It is
-a separate project with its own packages and `.env`; see its README. Everything
-else works without it. The app looks for it on `http://127.0.0.1:2024`; set
-`AGENT_URL` in `.env.local` if it runs somewhere else, which has to be an `https` address.
+Ask runs inside the app, in the request that answers the question, so there's
+nothing else to start. Each question is one trace in LangSmith, with its model
+calls and lookups inside it. Its lookups read the analysis through the asker's
+own session, and each person's conversation about a map is kept in the
+`conversations` table, which only they can read.
 
 ### Database
 

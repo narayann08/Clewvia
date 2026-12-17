@@ -8,6 +8,8 @@ import {
   type AskEvent,
   type LookupStep,
 } from "@/lib/agent/events";
+import { startConversationAgain } from "@/app/(app)/actions";
+import type { ShownTurn } from "@/lib/agent/conversation";
 import type { Places } from "@/lib/explain/format";
 import { FILLED, OUTLINED } from "@/components/button";
 import { Body, type MapLinks } from "./explanation";
@@ -38,21 +40,26 @@ const isRunning = (turn: Turn) => turn.answer === null && turn.ended === null;
 /**
  * The conversation about this map. Held by the pane, above which side of it is
  * showing, so leaving and coming back finds it there and a question still
- * being answered carries on.
+ * being answered carries on. It starts as the server kept it, and the server
+ * keeps each answered question, so a reload finds it as it was.
  */
-export function useConversation(analysisId: string, commit: string) {
-  const [turns, setTurns] = useState<Turn[]>([]);
+export function useConversation(analysisId: string, commit: string, askedBefore: ShownTurn[]) {
+  const [turns, setTurns] = useState<Turn[]>(() =>
+    askedBefore.map((turn, i) => ({ ...turn, id: i - askedBefore.length, draft: null, ended: null })),
+  );
+  /** Why "New conversation" didn't clear what the server kept. */
+  const [notCleared, setNotCleared] = useState<string | null>(null);
   const [writing, setWriting] = useState("");
   // The request, not the answer: the answer arrives a moment before the request closes.
   const [asking, setAsking] = useState(false);
-  // Neither is drawn: the agent's name for the conversation, and how to stop the question in hand.
-  const thread = useRef<string | null>(null);
+  // Not drawn: how to stop the question in hand.
   const running = useRef<AbortController | null>(null);
 
   useEffect(() => () => running.current?.abort(), []);
 
   return {
     turns,
+    notCleared,
     writing,
     setWriting,
     running: asking,
@@ -70,7 +77,7 @@ export function useConversation(analysisId: string, commit: string) {
       setWriting("");
 
       try {
-        const body: AskBody = { analysisId, commit, question, selected, pullRequest, thread: thread.current };
+        const body: AskBody = { analysisId, commit, question, selected, pullRequest };
         const response = await fetch("/api/ask", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -84,8 +91,6 @@ export function useConversation(analysisId: string, commit: string) {
         }
         for await (const event of lines(response.body)) {
           if (stop.signal.aborted) return;
-          if (event.type === "thread") thread.current = event.thread;
-          else if (event.type === "error" && event.forget) thread.current = null;
           update((turn) => heard(turn, event));
         }
         end("The connection closed before there was an answer. Ask again.");
@@ -106,12 +111,14 @@ export function useConversation(analysisId: string, commit: string) {
         all.map((turn) => (isRunning(turn) ? { ...turn, draft: null, ended: { text: "Stopped.", failed: false } } : turn)),
       );
     },
-    startAgain() {
+    async startAgain() {
       running.current?.abort();
       running.current = null;
       setAsking(false);
-      thread.current = null;
       setTurns([]);
+      setNotCleared(null);
+      const failed = await startConversationAgain(analysisId);
+      setNotCleared(failed?.error ?? null);
     },
   };
 }
@@ -120,8 +127,6 @@ export type Conversation = ReturnType<typeof useConversation>;
 
 function heard(turn: Turn, event: AskEvent): Turn {
   switch (event.type) {
-    case "thread":
-      return turn;
     case "lookup":
       // Anything written before another lookup was on the way to it, not the answer.
       return { ...turn, draft: null, steps: [...turn.steps, { ...event, result: null }] };
@@ -170,7 +175,7 @@ export function AskPanel({
   places: Places;
   links: MapLinks;
 }) {
-  const { turns, writing, setWriting, running } = conversation;
+  const { turns, notCleared, writing, setWriting, running } = conversation;
   const log = useRef<HTMLDivElement>(null);
   // Follows the answer down only for somebody already at the bottom.
   const atBottom = useRef(true);
@@ -197,6 +202,7 @@ export function AskPanel({
         }}
         className="min-h-0 flex-1 overflow-y-auto"
       >
+        {notCleared !== null && <p className="px-4 pt-3 text-[13px] leading-5 text-fail">{notCleared}</p>}
         {turns.length === 0 && (
           <p className="px-4 py-3 text-[13px] leading-5 text-ink-muted">
             Ask where something is, what a file depends on, or what a change could reach. Answers come from this map:
@@ -256,7 +262,7 @@ export function AskPanel({
             </button>
           )}
           {turns.length > 0 && (
-            <button type="button" onClick={conversation.startAgain} className="ml-auto rounded-sm text-ink-muted hover:text-ink">
+            <button type="button" onClick={() => void conversation.startAgain()} className="ml-auto rounded-sm text-ink-muted hover:text-ink">
               New conversation
             </button>
           )}

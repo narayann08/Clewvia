@@ -15,6 +15,7 @@ import { tracing } from "./tracing";
 export const MODELS = {
   explain: "gemini-3.5-flash",
   label: "gemini-3.5-flash-lite",
+  ask: "gemini-3.5-flash-lite",
 } as const;
 
 /**

@@ -27,6 +27,7 @@ import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
 import { PAGE, PAGE_BAR } from "@/components/page";
 import { CoverageBanner } from "./coverage-banner";
 import { DependencyMap } from "./dependency-map";
+import type { ShownTurn } from "@/lib/agent/conversation";
 import { DetailPane } from "./detail-pane";
 import { Legend } from "./legend";
 import { PullRequestField } from "./pull-request";
@@ -65,6 +66,8 @@ export interface ExplorerProps {
   labelling: Labelling | null;
   /** Whether model calls are being traced. */
   tracing: boolean;
+  /** This person's conversation about this map so far. */
+  askedBefore: ShownTurn[];
 }
 
 // The analysis screen. In the app's bar, what was read and at which commit,
@@ -85,6 +88,7 @@ export function Explorer({
   labelled,
   labelling,
   tracing,
+  askedBefore,
 }: ExplorerProps) {
   const gaps = useMemo(() => findGaps(coverage, notExtracted), [coverage, notExtracted]);
   const folding = useMemo(() => foldFolders(files), [files]);
@@ -287,6 +291,7 @@ export function Explorer({
           labelled={labelled}
           labelling={labelling}
           tracing={tracing}
+          askedBefore={askedBefore}
           repository={repository}
           adapter={adapter}
           files={files}

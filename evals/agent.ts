@@ -1,13 +1,12 @@
 // pnpm eval:agent    does the agent look things up instead of hedging, and keep quiet about how it works?
 
-import { EVALS_PROJECT, run } from "./setup";
-import { traceable } from "langsmith/traceable";
+import { run } from "./setup";
+import { AnsweredUnlooked, answerQuestion } from "@/lib/agent/agent";
+import type { SavedMessage } from "@/lib/agent/conversation";
 import type { LookupName } from "@/lib/agent/events";
-import { Relay, RunFailed, serverEvents } from "@/lib/agent/relay";
-import { questionRun } from "@/lib/agent/run";
+import { lookupsFor, type LookUp, type Looked } from "@/lib/agent/tools";
 import { neighbourIndex, type Neighbours } from "@/lib/map/details";
 import { checkAnswer, checkUnreadRoutes, checkVerdict } from "./agent-checks";
-import { AGENT_URL, serveLookups, startAgent, type Looked, type LookupServer } from "./agent-server";
 import { parsePinned, type Pinned } from "./repository";
 
 // Express, whose routes the parser doesn't read. checkUnreadRoutes counts on that.
@@ -98,44 +97,40 @@ function missing(answer: string, paths: readonly string[]): string[] {
   return left.length === 0 ? [] : [`doesn't name ${left.join(", ")}`];
 }
 
+// The app's own agent, asking about a graph held in memory instead of one read
+// from the database, so nobody has to be signed in.
 run(async () => {
   const { result, notExtracted } = await parsePinned(REPOSITORY);
   const around = neighbourIndex(result.files, result.edges);
-  const server = await serveLookups({ result, labelled: [], labelling: null, notExtracted });
-  try {
-    console.log("Starting the agent. It takes about a minute.");
-    const stop = await startAgent(server.url, EVALS_PROJECT);
-    try {
-      await askAll(server, around);
-    } finally {
-      stop();
-    }
-  } finally {
-    server.stop();
-  }
+  const lookUp = lookupsFor({
+    graph: { result, labelled: [], labelling: null, notExtracted },
+    commit: REPOSITORY.commit,
+    repository: { owner: REPOSITORY.owner, name: REPOSITORY.name },
+  });
+  await askAll(lookUp, around);
 });
 
-async function askAll(server: LookupServer, around: ReadonlyMap<string, Neighbours>): Promise<void> {
+async function askAll(lookUp: LookUp, around: ReadonlyMap<string, Neighbours>): Promise<void> {
   let asked = 0;
   let passed = 0;
   for (const conversation of CONVERSATIONS) {
-    const thread = await openThread();
-    const begun = server.looked.length;
+    const history: SavedMessage[] = [];
+    // Every lookup in this conversation, in order.
+    const looked: Looked[] = [];
     let before = "";
     for (const question of conversation) {
       if (asked > 0) await new Promise((resolve) => setTimeout(resolve, APART_MS));
-      const from = server.looked.length;
+      const from = looked.length;
       const check = (answer: string): Checked => {
         // Only what was found. "Not on this map" repeats the path it was asked for, which would vouch for an invented one.
-        const shown = server.looked
-          .slice(begun)
+        const shown = looked
           .filter((l) => l.status === 200)
           .map((l) => l.body)
           .join("\n");
-        const turn: Turn = { answer, looked: server.looked.slice(from), before, around };
+        const turn: Turn = { answer, looked: looked.slice(from), before, around };
         return { failures: [...checkAnswer(answer, shown), ...checkUnreadRoutes(answer), ...question.expect(turn)], note: question.note?.(turn) ?? null };
       };
-      const { answer, steps, failures, note } = await askOne(server, { question: question.ask, thread }, check);
+      const { answer, steps, failures, note } = await askOne({ question: question.ask, history, lookUp, looked }, check);
       asked++;
       if (failures.length === 0) passed++;
       console.log(`\n${failures.length === 0 ? "pass" : "FAIL"}  ${question.ask}`);
@@ -163,65 +158,47 @@ interface Asked extends Checked {
   steps: string[];
 }
 
-/** Not cached, unlike the other evals: an answer depends on the agent's whole project, and that's what is being tested. */
-function askOne(server: LookupServer, asking: { question: string; thread: string }, check: (answer: string) => Checked): Promise<Asked> {
-  const traced = traceable(
-    async ({ question, thread }: typeof asking): Promise<Asked> => {
-      const from = server.looked.length;
-      const response = await fetch(`${AGENT_URL}/threads/${thread}/runs/stream`, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "text/event-stream" },
-        body: JSON.stringify(questionRun(question, server.credential)),
-        signal: AbortSignal.timeout(QUESTION_MS),
-      });
-      if (!response.ok || response.body === null) {
-        throw new Error(`The agent server answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
-      }
+interface Asking {
+  question: string;
+  /** The conversation so far, which this question's turn is added to. */
+  history: SavedMessage[];
+  lookUp: LookUp;
+  looked: Looked[];
+}
 
-      const relay = new Relay();
-      const steps: string[] = [];
-      let answer = "";
-      try {
-        for await (const event of serverEvents(response.body)) {
-          for (const said of relay.read(event)) {
-            if (said.type === "lookup") steps.push(describeStep(said.lookup, said.about));
-            if (said.type === "answer") answer = said.text;
-            if (said.type !== "error") continue;
-            if (steps.length > 0) throw new Error(`"${question}" wasn't answered, so there's no score. ${said.error}`);
-            // Nothing was looked up, which is the failure this is here to count.
-            return { answer, steps, failures: ["answered without looking anything up"], note: null };
-          }
-        }
-      } catch (error) {
-        throw error instanceof RunFailed ? new Error(`"${question}" wasn't answered, so there's no score. ${reason(error.message)}`) : error;
-      }
-      if (!relay.finished) throw new Error(`"${question}" wasn't answered, so there's no score.`);
-      const looked = server.looked.slice(from);
-      if (looked.length === 0 || looked.some((l) => l.status === 401)) {
-        throw new Error("The agent's lookups didn't reach the pinned repository, so there's no score.");
-      }
-      return { answer, steps, ...check(answer) };
-    },
-    { name: "Ask the agent", run_type: "chain" },
-  );
-  return traced(asking);
+/** Not cached, unlike the other evals: an answer depends on the whole agent, and that's what is being tested. */
+async function askOne({ question, history, lookUp, looked }: Asking, check: (answer: string) => Checked): Promise<Asked> {
+  const steps: string[] = [];
+  try {
+    const answered = await answerQuestion({
+      history,
+      question,
+      lookUp,
+      signal: AbortSignal.timeout(QUESTION_MS),
+      emit: (event) => {
+        if (event.type === "lookup") steps.push(describeStep(event.lookup, event.about));
+      },
+      looked: (l) => looked.push(l),
+    });
+    history.push(...answered.messages);
+    return { answer: answered.answer, steps, ...check(answered.answer) };
+  } catch (error) {
+    // Nothing was looked up, which is the failure this is here to count.
+    if (error instanceof AnsweredUnlooked) {
+      return { answer: "", steps, failures: ["answered without looking anything up"], note: null };
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`"${question}" wasn't answered, so there's no score. ${reason(message)}`);
+  }
 }
 
 /** Google's quota message is a page long. Which limit is the part worth reading. */
 function reason(message: string): string {
-  if (!/\b429\b/.test(message)) return message.slice(0, 300);
+  if (!/\b429\b|limit/.test(message)) return message.slice(0, 300);
   if (/per minute/i.test(message)) return "Google's limit of calls a minute was reached. Run this again in a minute.";
   return "Google's limit for the agent's model is used up. Run this again once it resets.";
 }
 
 function describeStep(lookup: LookupName, about: string): string {
   return about === "" ? lookup : `${lookup} ${about}`;
-}
-
-async function openThread(): Promise<string> {
-  const response = await fetch(`${AGENT_URL}/threads`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-  const thread: unknown = await response.json();
-  const id: unknown = typeof thread === "object" && thread !== null ? Reflect.get(thread, "thread_id") : undefined;
-  if (typeof id !== "string") throw new Error(`The agent server opened no conversation (status ${response.status})`);
-  return id;
 }

@@ -16,6 +16,7 @@ import type { Selection } from "@/lib/map/view";
 import type { Labelling } from "@/lib/labels";
 import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
 import { ChevronIcon } from "@/components/icons";
+import type { ShownTurn } from "@/lib/agent/conversation";
 import { AskPanel, useConversation } from "./ask";
 import { Explanation, useExplanations } from "./explanation";
 import { FanCount } from "./fan-count";
@@ -83,6 +84,8 @@ export interface DetailPaneProps extends PathLinks {
   labelled: string[];
   labelling: Labelling | null;
   tracing: boolean;
+  /** This person's conversation about this map so far. */
+  askedBefore: ShownTurn[];
   /** Opens a folder on the map and selects it. */
   openFolder(folder: string): void;
   /** owner/name. */
@@ -112,6 +115,7 @@ export function DetailPane({
   labelled,
   labelling,
   tracing,
+  askedBefore,
   openFolder,
   repository,
   adapter,
@@ -143,7 +147,7 @@ export function DetailPane({
   // Asking is a mode of the whole pane rather than a tab: a question is about
   // the map, not about whatever happens to be selected.
   const [asking, setAsking] = useState(false);
-  const conversation = useConversation(analysisId, commit);
+  const conversation = useConversation(analysisId, commit, askedBefore);
 
   const summary = useMemo(() => summarise(files), [files]);
   const byModel = useMemo(() => new Set(labelled), [labelled]);

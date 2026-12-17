@@ -58,6 +58,12 @@ const SECTIONS: LegalSection[] = [
           <strong>Explanations.</strong> When someone asks for an explanation, its text and the model that wrote it are
           kept with the workspace, so the next person to open that file reads the same words instead of asking again.
         </p>
+        <p>
+          <strong>Ask conversations.</strong> Each question you ask about a map, what was looked up for it and the
+          answer, kept so the conversation is still there when you come back. Only you can see it, not the rest of your
+          workspace. Starting a new conversation deletes it. After the repository is analysed again, the old one is no
+          longer shown, and your next question replaces it.
+        </p>
       </>
     ),
   },
@@ -107,8 +113,8 @@ const SECTIONS: LegalSection[] = [
           confirmation codes.
         </p>
         <p>
-          <strong>Supabase</strong> is the database for workspaces, analyses and explanations. It is hosted in Tokyo,
-          Japan.
+          <strong>Supabase</strong> is the database for workspaces, analyses, explanations and Ask conversations. It is
+          hosted in Tokyo, Japan.
         </p>
         <p>
           <strong>Google</strong> provides the AI model, through its Gemini API. It receives the code described in
@@ -118,9 +124,9 @@ const SECTIONS: LegalSection[] = [
           in a question.
         </p>
         <p>
-          <strong>LangSmith</strong>, by LangChain, runs Ask and keeps its conversations: each question, the lookups it
-          led to, and the answer. It also keeps a record of each request to the AI model and its answer, so the quality
-          of explanations can be checked.
+          <strong>LangSmith</strong>, by LangChain, keeps a record of each request to the AI model and its answer,
+          including each question asked in Ask, the lookups it led to and the answer, so the quality of explanations and
+          answers can be checked.
         </p>
         <p>
           <strong>GitHub.</strong> Clewvia downloads the public repository you named, and reads single files from it to
@@ -148,7 +154,7 @@ const SECTIONS: LegalSection[] = [
           we&apos;ll delete your account, and your workspace&apos;s analyses and explanations if you&apos;re its only
           member, and ask the services in section 5 to remove what they hold for Clewvia about you.
         </p>
-        <p>Request logs, AI records and Ask conversations are kept by those services for their own limited periods.</p>
+        <p>Request logs and AI records are kept by those services for their own limited periods.</p>
       </>
     ),
   },

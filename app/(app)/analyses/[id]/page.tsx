@@ -4,7 +4,9 @@ import { RunView } from "@/components/analyses/run-view";
 import { Explorer } from "@/components/map/explorer";
 import { PAGE } from "@/components/page";
 import { isAnalysisId, readAnalysis } from "@/lib/analyses";
+import { shown } from "@/lib/agent/conversation";
 import { tracing } from "@/lib/ai/tracing";
+import { readConversation } from "@/lib/conversations";
 import { isStale } from "@/lib/progress";
 
 // Per-request, like the dashboard: there's nothing to show before the row is read.
@@ -20,6 +22,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
   const repository = `${analysis.project.owner}/${analysis.project.name}`;
 
   if (graph !== null && analysis.commit_sha !== null) {
+    const askedBefore = (await readConversation(analysis.id, analysis.run_id)).map(shown);
     return (
       <Explorer
         analysisId={analysis.id}
@@ -35,6 +38,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
         labelled={graph.labelled}
         labelling={graph.labelling}
         tracing={tracing}
+        askedBefore={askedBefore}
       />
     );
   }

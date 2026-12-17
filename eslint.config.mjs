@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Its own project, with its own packages and type check.
-    "clewvia-agent/**",
   ]),
 ]);
 
