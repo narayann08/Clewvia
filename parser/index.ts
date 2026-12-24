@@ -14,7 +14,7 @@ import {
 import { dedupeEdges, fanCounts } from "./graph";
 import { importsIn } from "./imports";
 import { compareStrings, toPosix } from "./paths";
-import { createResolver, type Outcome } from "./resolve";
+import { createResolver, type Outcome, type Resolver } from "./resolve";
 import { checkInvariants } from "./validate";
 import { walkRepository, type Walk } from "./walk";
 
@@ -52,7 +52,57 @@ export function selectFiles(directory: string): Selection {
 /** The second half: every selected file's imports, resolved into edges or accounted for. */
 export function parseSelection({ root, adapter, walk }: Selection): ParseResult {
   const resolver = createResolver(root, walk);
+  const { edges, imports, external, excluded, unresolved } = followImports(walk, resolver);
+  const fans = fanCounts(
+    walk.sources.map((source) => source.path),
+    edges,
+  );
+  // The adapter reads roles and routes from files' paths and text; the parser
+  // only carries what it says.
+  const conventions = readConventions(adapter, root, walk.sources, walk.skipped, walk.packageJsons);
 
+  const result: ParseResult = {
+    formatVersion: FORMAT_VERSION,
+    adapter: adapter.name,
+    files: walk.sources.map((source) => ({
+      path: source.path,
+      folder: source.folder,
+      lines: source.lines,
+      hash: source.hash,
+      fanIn: fans.get(source.path)?.fanIn ?? 0,
+      fanOut: fans.get(source.path)?.fanOut ?? 0,
+      entry: conventions.entries.has(source.path),
+      role: conventions.roles.get(source.path) ?? null,
+    })),
+    edges,
+    routes: conventions.routes,
+    coverage: {
+      files: {
+        found: walk.found,
+        parsed: walk.sources.length,
+        skipped: walk.skipped.length,
+      },
+      skippedFiles: walk.skipped,
+      directoriesNotEntered: walk.notEntered,
+      imports,
+      external,
+      excluded,
+      unresolved,
+      configs: resolver.configReports(),
+      routesNotExtracted: conventions.routesNotExtracted,
+    },
+  };
+
+  checkInvariants(result);
+  return result;
+}
+
+/**
+ * Follows every import in every file. Each one ends in exactly one of four
+ * places: an edge, or one of the three lists that say why there isn't one.
+ * Nothing is dropped, which is what lets the map say how much it's missing.
+ */
+function followImports(walk: Walk, resolver: Resolver) {
   const empty = (): ImportCounts => ({ seen: 0, resolved: 0, external: 0, excluded: 0, unresolved: 0 });
   const counts: Record<EdgeKind, ImportCounts> = {
     import: empty(),
@@ -85,6 +135,8 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
           }
         : resolver.resolve(source.path, entry.specifier, entry.kind);
 
+      // An edge is made in one place only, here, from an import that resolved
+      // to a real file.
       switch (outcome.outcome) {
         case "resolved":
           tally.resolved++;
@@ -110,47 +162,11 @@ export function parseSelection({ root, adapter, walk }: Selection): ParseResult 
     }
   }
 
-  const edges = dedupeEdges(rawEdges);
-  const paths = walk.sources.map((source) => source.path);
-  const fans = fanCounts(paths, edges);
-  // The adapter reads roles and routes from files' paths and text; the parser
-  // only carries what it says.
-  const conventions = readConventions(adapter, root, walk.sources, walk.skipped, walk.packageJsons);
-
-  const result: ParseResult = {
-    formatVersion: FORMAT_VERSION,
-    adapter: adapter.name,
-    files: walk.sources.map((source) => ({
-      path: source.path,
-      folder: source.folder,
-      lines: source.lines,
-      hash: source.hash,
-      fanIn: fans.get(source.path)?.fanIn ?? 0,
-      fanOut: fans.get(source.path)?.fanOut ?? 0,
-      entry: conventions.entries.has(source.path),
-      role: conventions.roles.get(source.path) ?? null,
-    })),
-    edges,
-    routes: conventions.routes,
-    coverage: {
-      files: {
-        found: walk.found,
-        parsed: walk.sources.length,
-        skipped: walk.skipped.length,
-      },
-      skippedFiles: walk.skipped,
-      directoriesNotEntered: walk.notEntered,
-      imports: counts,
-      external: [...external.values()].sort(
-        (a, b) => b.count - a.count || compareStrings(a.name, b.name),
-      ),
-      excluded,
-      unresolved,
-      configs: resolver.configReports(),
-      routesNotExtracted: conventions.routesNotExtracted,
-    },
+  return {
+    edges: dedupeEdges(rawEdges),
+    imports: counts,
+    external: [...external.values()].sort((a, b) => b.count - a.count || compareStrings(a.name, b.name)),
+    excluded,
+    unresolved,
   };
-
-  checkInvariants(result);
-  return result;
 }

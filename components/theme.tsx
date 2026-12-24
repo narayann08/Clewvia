@@ -91,15 +91,18 @@ function switchFrom(button: HTMLButtonElement) {
 }
 
 // Which icon shows is decided in CSS from the root attribute, so it's already
-// right on first paint instead of switching after hydration.
-export function ThemeControl() {
+// right on first paint instead of switching after hydration. Bare, it has no
+// box of its own, for the site's header, where the links beside it have none.
+export function ThemeControl({ bare = false }: { bare?: boolean }) {
   return (
     <button
       type="button"
       aria-label="Switch between light and dark"
       title="Switch between light and dark"
       onClick={(event) => switchFrom(event.currentTarget)}
-      className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-panel hover:bg-raised"
+      className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${
+        bare ? "text-ink-muted hover:text-ink" : "border border-line bg-panel hover:bg-raised"
+      }`}
     >
       <span className="dark:hidden">
         <MoonIcon />

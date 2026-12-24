@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { EXTRACTS_ROUTES, type Framework } from "@/parser/adapters/taxonomy";
 import type { Coverage, Edge, ParsedFile, Route } from "@/parser/contract";
 import { categoryOf, countCategories, swatchClass, type CategoryId } from "@/lib/map/categories";
 import { findGaps } from "@/lib/map/coverage";
 import { neighbourIndex } from "@/lib/map/details";
-import { foldFolders } from "@/lib/map/fold";
+import { foldFolders, type Folding } from "@/lib/map/fold";
 import { placeChanges, reachOfChanges } from "@/lib/map/pull-request";
 import {
   buildView,
@@ -28,7 +28,8 @@ import { PAGE, PAGE_BAR } from "@/components/page";
 import { CoverageBanner } from "./coverage-banner";
 import { DependencyMap } from "./dependency-map";
 import type { ShownTurn } from "@/lib/agent/conversation";
-import { DetailPane } from "./detail-pane";
+import type { Subject } from "@/lib/explanations";
+import { DetailPane, type Demo } from "./detail-pane";
 import { Legend } from "./legend";
 import { PullRequestField } from "./pull-request";
 import type { MapActions } from "./nodes";
@@ -43,6 +44,27 @@ interface Shown {
   pullRequest: PullRequest;
   before: { open: ReadonlyMap<string, number>; selection: Selection; lens: CategoryId | null; centre: Centre };
 }
+
+/** Which folder shows a file as a row of its own, and on which page. */
+type RowOf = ReadonlyMap<string, { folder: string; page: number }>;
+
+/** Where the map starts: as it folds, or on what the address names, opened as a press on it would be. */
+function startAt(link: Subject | null, rowOf: RowOf, folding: Folding) {
+  const folded = { open: new Map<string, number>(), selection: null, missing: null };
+  if (link === null) return folded;
+  if (link.kind === "file") {
+    const row = rowOf.get(link.path);
+    if (row !== undefined) {
+      return { open: new Map([[row.folder, row.page]]), selection: { kind: "file", path: link.path } as const, missing: null };
+    }
+  } else if (folding.groups.some((g) => g.folder === link.path)) {
+    return { open: new Map([[link.path, 0]]), selection: { kind: "folder", folder: link.path } as const, missing: null };
+  }
+  return { ...folded, missing: link.path };
+}
+
+/** A path as it reads in an address: its slashes left alone, which a query may hold. */
+const inAddress = (path: string) => encodeURIComponent(path).replaceAll("%2F", "/");
 
 export interface ExplorerProps {
   analysisId: string;
@@ -66,8 +88,15 @@ export interface ExplorerProps {
   labelling: Labelling | null;
   /** Whether model calls are being traced. */
   tracing: boolean;
+  /**
+   * Set when this is the demo, seen by someone outside its workspace: the map
+   * and what's already written, read only.
+   */
+  demo: Demo | null;
   /** This person's conversation about this map so far. */
   askedBefore: ShownTurn[];
+  /** What the address names, which may not be on the map. */
+  link: Subject | null;
 }
 
 // The analysis screen. In the app's bar, what was read and at which commit,
@@ -88,14 +117,16 @@ export function Explorer({
   labelled,
   labelling,
   tracing,
+  demo,
   askedBefore,
+  link,
 }: ExplorerProps) {
   const gaps = useMemo(() => findGaps(coverage, notExtracted), [coverage, notExtracted]);
   const folding = useMemo(() => foldFolders(files), [files]);
   const fans = useMemo(() => groupFans(folding, edges), [folding, edges]);
   const groupOf = useMemo(() => groupIndex(folding), [folding]);
   // Which folder and page show each file as a row of its own.
-  const rowOf = useMemo(
+  const rowOf = useMemo<RowOf>(
     () =>
       new Map(
         folding.groups.flatMap((g) =>
@@ -105,9 +136,33 @@ export function Explorer({
     [folding],
   );
 
+  const [start] = useState(() => startAt(link, rowOf, folding));
   // Each open folder, and which page of its files it's showing.
-  const [open, setOpen] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const [selection, setSelection] = useState<Selection>(null);
+  const [open, setOpen] = useState<ReadonlyMap<string, number>>(start.open);
+  const [selection, setSelection] = useState<Selection>(start.selection);
+  // Said until something is selected.
+  const [missing, setMissing] = useState<string | null>(start.missing);
+  if (missing !== null && selection !== null) setMissing(null);
+
+  // The address names what's selected, so a reload comes back to it and a link
+  // to it can be sent. It's replaced, not added to: Back leaves the map rather
+  // than stepping through everything that was looked at.
+  useEffect(() => {
+    const others = new URLSearchParams(window.location.search);
+    others.delete("file");
+    others.delete("folder");
+    const named =
+      selection === null
+        ? ""
+        : selection.kind === "file"
+          ? `file=${inAddress(selection.path)}`
+          : `folder=${inAddress(selection.folder)}`;
+    const query = [named, others.toString()].filter((part) => part !== "").join("&");
+    const search = query === "" ? "" : `?${query}`;
+    if (search !== window.location.search) {
+      window.history.replaceState(null, "", `${window.location.pathname}${search}${window.location.hash}`);
+    }
+  }, [selection]);
   const [hover, setHover] = useState<Hover>(null);
 
   const view = useMemo(() => buildView(files, edges, folding, fans, open), [files, edges, folding, fans, open]);
@@ -140,6 +195,8 @@ export function Explorer({
 
   const categories = useMemo(() => countCategories(adapter, files.map((f) => f.role), true), [adapter, files]);
   const roleOf = useMemo(() => new Map(files.map((f) => [f.path, f.role])), [files]);
+  const paths = useMemo(() => files.map((f) => f.path), [files]);
+  const swatch = (path: string) => swatchClass(adapter, categoryOf(roleOf.get(path) ?? null));
   const [centre, setCentre] = useState<Centre>("map");
   const [lens, setLens] = useState<CategoryId | null>(null);
   // The lens's files, and how many of each group's files it holds: every
@@ -236,23 +293,37 @@ export function Explorer({
           shown={shown?.pullRequest.number ?? null}
           onShow={showPullRequest}
           onLeave={leavePullRequest}
+          demo={demo}
         />
         <div className="ml-auto shrink-0">
-          <RerunButton analysisId={analysisId} runId={runId} />
+          {demo === null ? (
+            <RerunButton analysisId={analysisId} runId={runId} />
+          ) : (
+            <span className="text-[12px] text-ink-muted">Demo, read only</span>
+          )}
         </div>
       </div>
-      <main className={`${PAGE} grid grid-cols-[208px_minmax(0,1fr)_336px] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[auto_minmax(0,1fr)_minmax(0,0.8fr)]`}>
+      {/* On a phone the pane goes under the map and this scrolls: half the height for the map, and as much as the
+          pane needs, never less than a whole screen of it. Sharing one screen left a few lines of either to read. */}
+      <main
+        className={`${PAGE} grid grid-cols-[208px_minmax(0,1fr)_336px] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[repeat(3,max-content)] max-md:overflow-x-hidden max-md:overflow-y-auto max-md:overscroll-contain max-md:[container-type:size]`}
+      >
         <Rail
           framework={adapter}
-          files={files.length}
+          paths={paths}
+          swatch={swatch}
+          find={(path) => {
+            setCentre("map");
+            actions.selectFile(path);
+          }}
           categories={categories}
           lens={lens}
           pick={(id) => setLens((current) => (current === id ? null : id))}
         />
-        <div className="relative min-h-0 min-w-0">
+        <div className="relative min-h-0 min-w-0 max-md:h-[50cqh] max-md:min-h-60">
           {/* The map stays mounted under the table, so going back to it finds
               it where it was left. Inert while covered. */}
-          <div inert={centre !== "map"} className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
+          <div inert={centre !== "map"} className="grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
             {/* The banner takes its own row, so it never covers part of the map. */}
             <CoverageBanner gaps={gaps} />
             {/* The second row whether or not there's a banner in the first. */}
@@ -279,7 +350,7 @@ export function Explorer({
                 gaps={coverage.routesNotExtracted}
                 selected={selection?.kind === "file" ? selection.path : null}
                 select={actions.selectFile}
-                swatch={(path) => swatchClass(adapter, categoryOf(roleOf.get(path) ?? null))}
+                swatch={swatch}
               />
             </div>
           )}
@@ -290,7 +361,8 @@ export function Explorer({
           commit={commit}
           labelled={labelled}
           labelling={labelling}
-          tracing={tracing}
+          tracing={demo === null ? tracing : null}
+          demo={demo}
           askedBefore={askedBefore}
           repository={repository}
           adapter={adapter}
@@ -300,6 +372,7 @@ export function Explorer({
           routesNotExtracted={coverage.routesNotExtracted}
           folding={folding}
           selection={selection}
+          missing={missing}
           hovered={(path) => hovers(hover, path, view, groupOf)}
           select={actions.selectFile}
           openFolder={actions.open}

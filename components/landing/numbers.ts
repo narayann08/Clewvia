@@ -16,10 +16,9 @@ export const PARSED = [
 /** The machine the times came from, since they depend on it. */
 export const MACHINE = "an Intel Core i3-1220P laptop";
 
-/** Each eval run once, on the models the app uses. One didn't finish, and says so. */
+/** Each eval run once. A fourth didn't finish; the README says so, and there's no figure of it to show here. */
 export const EVALS = [
   { name: "Roles from conventions", result: "66 of 69", note: "files given their framework convention's role, across 5 repositories" },
-  { name: "Invented paths", result: "9 of 9", note: "explanations name no file the model wasn't shown" },
+  { name: "Invented paths", result: "9 of 9", note: "explanations name only files the model was shown" },
   { name: "Ask's answers", result: "6 of 7", note: "pass; it hedged on where payments are handled" },
-  { name: "Explanation prompt", result: "No result", note: "didn't finish: the model took over 60 seconds on one explanation" },
 ] as const;

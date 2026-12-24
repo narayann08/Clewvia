@@ -4,14 +4,14 @@ import { STAGE_VERB, STAGES, type Stage, type Status } from "@/lib/progress";
 // components both use it.
 
 /** A status, or a run still marked running that has stopped moving. */
-export type RunState = Status | "stale";
+export type RunState = Status | "stalled";
 
 export function stateLabel(state: RunState, stage: Stage): string {
   switch (state) {
     case "running":
       return STAGE_VERB[stage];
-    case "stale":
-      return `stale while ${STAGE_VERB[stage]}`;
+    case "stalled":
+      return `stalled while ${STAGE_VERB[stage]}`;
     case "complete":
       return "complete";
     case "failed":
@@ -22,18 +22,18 @@ export function stateLabel(state: RunState, stage: Stage): string {
 // Finished runs recede; the ones that need attention don't.
 export const LABEL_TONE: Record<RunState, string> = {
   running: "text-ink",
-  stale: "text-fail",
+  stalled: "text-fail",
   complete: "text-ink-muted",
   failed: "text-fail",
 };
 
 // The mark for each state, shared by the stage track and the dashboard's
 // summary so the summary doubles as the track's legend. Hatched is work in
-// progress; a stale run is hatched in the failure colour, in progress and
+// progress; a stalled run is hatched in the failure colour, in progress and
 // stopped.
 export const STATE_MARK: Record<RunState, string> = {
   running: "hatched text-ink",
-  stale: "hatched text-fail",
+  stalled: "hatched text-fail",
   complete: "bg-ink-muted",
   failed: "bg-fail",
 };

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { SiteFooter } from "@/components/footer";
 import { AppWindow } from "@/components/landing/app-window";
+import { Drift } from "@/components/landing/drift";
 import {
   AskPanel,
   DependedFigure,
@@ -29,7 +32,7 @@ import {
   SpeechIcon,
   TiedIcon,
 } from "@/components/icons";
-import { COLUMN, SECTIONS, SiteFooter, SiteHeader } from "@/components/site";
+import { COLUMN, SECTIONS, SiteHeader } from "@/components/site";
 import { categoryName, swatchClass } from "@/lib/map/categories";
 import { EXTRACTS_ROUTES, FRAMEWORK_NAME, FRAMEWORKS, PRIMARY, type Framework } from "@/parser/adapters/taxonomy";
 
@@ -37,7 +40,7 @@ import { EXTRACTS_ROUTES, FRAMEWORK_NAME, FRAMEWORKS, PRIMARY, type Framework } 
 // says has to be something the product does, so a change there may need one here.
 
 export const metadata: Metadata = {
-  title: "Clewvia: a map of the code you didn't write",
+  title: { absolute: "Clewvia: a map of the code you didn't write" },
   description:
     "Paste a public TypeScript or JavaScript repository and see its folders, files and imports as a map. Then ask about it, and have any file explained from what's really around it.",
 };
@@ -68,7 +71,7 @@ const SIDES = [
     facts: [
       { Icon: SpeechIcon, text: "Explains a file from its source and the files really around it" },
       { Icon: ListIcon, text: "Answers questions by looking things up on the map, and shows each lookup" },
-      { Icon: FileIcon, text: "Labels files no convention names, and the map says which labels are its" },
+      { Icon: FileIcon, text: "Labels files no convention names, each shown as “labelled by AI”" },
     ],
   },
 ];
@@ -104,21 +107,12 @@ const CONVENTION: Record<Exclude<Framework, "none">, { example: string; by: stri
   react: { example: "useSession.ts", by: "its name" },
 };
 
+/** What the sections above haven't already said it won't do. */
 const REFUSALS = [
-  {
-    Icon: LooseEndIcon,
-    name: "Guess a connection",
-    text: "A map that's ninety percent right is no use if you can't tell which ten percent is wrong. If an import can't be followed to a file, there's no line, and the map says how many are missing.",
-  },
   {
     Icon: GaugeIcon,
     name: "Grade your code",
     text: "No scores, no severity, no issues found. Once there's a number, people argue with the number instead of reading the map.",
-  },
-  {
-    Icon: ListIcon,
-    name: "Let a model walk the map",
-    text: "Ask a question and the model picks what to look up. The lookups are arithmetic over the parsed imports, and each one is listed above the answer.",
   },
   {
     Icon: RouteIcon,
@@ -133,7 +127,7 @@ const REFUSALS = [
   {
     Icon: FileIcon,
     name: "Read other languages",
-    text: "TypeScript and JavaScript only. Getting one language right is the point.",
+    text: "TypeScript and JavaScript only. Getting those right is the point.",
   },
 ];
 
@@ -154,6 +148,16 @@ function Intro({ label, title, children }: { label: string; title: ReactNode; ch
       <h2 className={`pt-3 ${HEADING}`}>{title}</h2>
       {children && <p className={`max-w-[60ch] pt-5 ${TEXT}`}>{children}</p>}
     </div>
+  );
+}
+
+/** The name of one part of a section, and a sentence on it. */
+function PartHeading({ title, children }: { title: ReactNode; children?: ReactNode }) {
+  return (
+    <>
+      <h3 className="text-2xl leading-8 font-semibold tracking-[-0.01em] text-balance">{title}</h3>
+      {children && <p className={`max-w-[68ch] pt-2 ${TEXT}`}>{children}</p>}
+    </>
   );
 }
 
@@ -208,39 +212,40 @@ export default function LandingPage() {
       <SiteHeader sections={SECTIONS} />
 
       <main>
-        <section className="overflow-hidden">
-          <div className="mx-auto max-w-[1000px] px-6 pt-16 text-center md:pt-24">
-            {/* The newest thing it does, one click from the top. */}
-            <a
-              href="#pull-requests"
-              className="rise inline-flex h-8 items-center gap-2 rounded-full border border-line bg-panel px-3.5 text-[13px] font-medium text-ink-muted transition-colors hover:text-ink"
-            >
-              <span aria-hidden className="size-1.5 rounded-full bg-incoming" />
-              {/* One flex item, so the gap doesn't open before the colon. */}
-              <span>
-                Now with pull requests<span className="max-sm:hidden">: see what a change reaches</span>
-              </span>
-              <ArrowIcon />
-            </a>
-            <h1 className="rise pt-6 text-[clamp(2.75rem,1.1rem+5vw,4.75rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">
+        <section className="relative isolate overflow-hidden">
+          <Drift />
+          <div className="mx-auto max-w-[1000px] px-6 pt-10 text-center md:pt-12">
+            <h1 className="rise text-[clamp(2.75rem,1.1rem+5vw,4.75rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">
               See the shape of code <span className="block text-accent">you didn&apos;t write</span>
             </h1>
-            <p className="rise mx-auto max-w-[38em] pt-6 text-[18px] leading-relaxed text-ink-muted [animation-delay:80ms]">
+            <p className="rise mx-auto max-w-[38em] pt-5 text-[18px] leading-relaxed text-ink-muted [animation-delay:80ms]">
               Paste a public TypeScript or JavaScript repository. A parser turns its imports into a map you can open folder
-              by folder, then AI explains any file and answers your questions, using only what the parser found.
+              by folder, then AI explains any file and answers your questions, held to what the parser found.
             </p>
-            <div className="rise mx-auto max-w-[660px] pt-8 text-left [animation-delay:160ms]">
+            <div className="rise mx-auto max-w-[660px] pt-7 text-left [animation-delay:160ms]">
               <RepositoryForm centred />
             </div>
-            <a
-              href="#map"
-              className="rise mt-2 inline-flex h-8 items-center gap-1.5 font-medium text-ink-muted transition-colors [animation-delay:160ms] hover:text-ink"
-            >
-              See a sample map
-              <ArrowIcon className="size-4 rotate-90" />
-            </a>
+            <div className="rise mt-2 flex flex-wrap items-center justify-center gap-x-6 [animation-delay:160ms]">
+              {/* Real maps, read by the parser, open without an account. */}
+              <Link
+                href="/demo"
+                className="inline-flex h-8 items-center gap-1.5 font-medium text-accent transition-colors hover:text-accent/80"
+              >
+                Open a demo without signing up
+                <ArrowIcon className="size-4" />
+              </Link>
+              <a
+                href="#map"
+                className="inline-flex h-8 items-center gap-1.5 font-medium text-ink-muted transition-colors hover:text-ink"
+              >
+                {/* A phone's sample is one file's details: there's no room for the map. */}
+                <span className="max-sm:hidden">See a sample map</span>
+                <span className="sm:hidden">See a sample</span>
+                <ArrowIcon className="size-4 rotate-90" />
+              </a>
+            </div>
           </div>
-          <div id="map" className={`${COLUMN} rise scroll-mt-20 pt-10 pb-20 md:pb-28 [animation-delay:240ms]`}>
+          <div id="map" className={`${COLUMN} rise scroll-mt-20 pt-7 pb-20 md:pb-28 [animation-delay:240ms]`}>
             <AppWindow />
           </div>
         </section>
@@ -277,6 +282,34 @@ export default function LandingPage() {
                 </ul>
               </div>
             ))}
+          </div>
+        </Section>
+
+        <Section id="how">
+          <Intro label="How it works" title="From a repository address to a map in four steps" />
+          <ol className="mt-12 grid border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map(({ Icon, name, text }, i) => (
+              <li key={name} className="border-line py-6 max-lg:border-b sm:pr-8 lg:not-first:border-l lg:not-first:pl-8">
+                <p className="flex items-center gap-3">
+                  <span className="font-mono text-[12px] text-ink-muted">0{i + 1}</span>
+                  <Icon className="size-4 text-ink-muted" />
+                  <span className="text-lg font-semibold">{name}</span>
+                </p>
+                <p className={`pt-3 ${TEXT}`}>{text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className={`${CARD} mt-10 grid items-center gap-x-16 gap-y-8 p-6 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}>
+            <div>
+              <h3 className={CARD_HEADING}>A line is an import that was followed</h3>
+              <p className={`max-w-[46ch] pt-2 ${TEXT}`}>
+                Three of these name a file that&apos;s there, so each gets its line. The fourth could name any file until it
+                runs, so it&apos;s left as a loose end and counted.
+              </p>
+            </div>
+            <Reveal>
+              <ResolveFigure />
+            </Reveal>
           </div>
         </Section>
 
@@ -367,97 +400,73 @@ export default function LandingPage() {
           </p>
         </Section>
 
-        <Section id="how">
-          <Intro label="How it works" title="From a repository address to a map in four steps" />
-          <ol className="mt-12 grid border-t border-line sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map(({ Icon, name, text }, i) => (
-              <li key={name} className="border-line py-6 max-lg:border-b sm:pr-8 lg:not-first:border-l lg:not-first:pl-8">
-                <p className="flex items-center gap-3">
-                  <span className="font-mono text-[12px] text-ink-muted">0{i + 1}</span>
-                  <Icon className="size-4 text-ink-muted" />
-                  <span className="text-lg font-semibold">{name}</span>
-                </p>
-                <p className={`pt-3 ${TEXT}`}>{text}</p>
-              </li>
-            ))}
-          </ol>
-          <div className={`${CARD} mt-10 grid items-center gap-x-16 gap-y-8 p-6 md:p-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}>
-            <div>
-              <h3 className={CARD_HEADING}>A line is an import that was followed</h3>
-              <p className={`max-w-[46ch] pt-2 ${TEXT}`}>
-                Three of these name a file that&apos;s there, so each gets its line. The fourth could name any file until it
-                runs, so it&apos;s left as a loose end and counted.
-              </p>
+        <Section id="details">
+          <Intro label="The details" title="What it covers, how it's checked, and where it stops" />
+
+          <div id="frameworks" className="scroll-mt-24 pt-14">
+            <PartHeading title="Four frameworks, by their conventions">
+              A framework often says what a file is by its name or where it sits, and the map colours the kinds
+              you&apos;d open the repository to find. A repository built on
+              anything else still gets its map, without these names.
+            </PartHeading>
+            {/* Read from the same lists the map uses, so the page can't claim a kind the map doesn't have. */}
+            <ul className={`${CARD} mt-8 divide-y divide-line`}>
+              {FRAMEWORKS.filter((framework) => framework !== "none").map((framework) => (
+                <li
+                  key={framework}
+                  className="grid items-center gap-x-8 gap-y-3 px-6 py-5 md:px-8 lg:grid-cols-[6rem_minmax(0,1fr)_18rem_13rem]"
+                >
+                  <h4 className="text-lg font-semibold">{FRAMEWORK_NAME[framework]}</h4>
+                  <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
+                    {PRIMARY[framework].map((role) => (
+                      <li key={role} className="flex items-center gap-2">
+                        <span aria-hidden className={`size-2.5 shrink-0 rounded-[3px] ${swatchClass(framework, role)}`} />
+                        {categoryName(role)}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="leading-5 text-ink-muted">
+                    <span className="font-mono text-[13px] wrap-anywhere text-ink">{CONVENTION[framework].example}</span>
+                    <br />
+                    known by {CONVENTION[framework].by}
+                  </p>
+                  <p className="leading-5 text-ink-muted">
+                    {EXTRACTS_ROUTES[framework] ? "Routes listed" : "Routes not listed: they're put together at runtime"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div id="numbers" className="scroll-mt-24 pt-16 md:pt-20">
+            <PartHeading title="Seven public repositories, parsed and counted">
+              Each is pinned to one commit, so running it again gives the same counts. Evals check the model&apos;s side.
+              Every figure is copied from one run of each script, as it came out.
+            </PartHeading>
+            <div className="mt-8 grid items-start gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
+              <Reveal>
+                <ParsedFigure />
+              </Reveal>
+              <Reveal>
+                <EvalsFigure />
+              </Reveal>
             </div>
-            <Reveal>
-              <ResolveFigure />
-            </Reveal>
           </div>
-        </Section>
 
-        <Section id="frameworks">
-          <Intro label="Frameworks" title="It knows four frameworks by their conventions">
-            A framework often says what a file is by its name or where it sits. Clewvia reads those conventions and
-            colours the kinds of file you&apos;d open the repository to find. A repository built on anything else still gets
-            its map, without these names.
-          </Intro>
-          {/* Read from the same lists the map uses, so the page can't claim a kind the map doesn't have. */}
-          <ul className={`${CARD} mt-12 divide-y divide-line`}>
-            {FRAMEWORKS.filter((framework) => framework !== "none").map((framework) => (
-              <li
-                key={framework}
-                className="grid items-center gap-x-8 gap-y-3 px-6 py-5 md:px-8 lg:grid-cols-[6rem_minmax(0,1fr)_18rem_13rem]"
-              >
-                <h3 className="text-lg font-semibold">{FRAMEWORK_NAME[framework]}</h3>
-                <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
-                  {PRIMARY[framework].map((role) => (
-                    <li key={role} className="flex items-center gap-2">
-                      <span aria-hidden className={`size-2.5 shrink-0 rounded-[3px] ${swatchClass(framework, role)}`} />
-                      {categoryName(role)}
-                    </li>
-                  ))}
-                </ul>
-                <p className="leading-5 text-ink-muted">
-                  <span className="font-mono text-[13px] wrap-anywhere text-ink">{CONVENTION[framework].example}</span>
-                  <br />
-                  known by {CONVENTION[framework].by}
-                </p>
-                <p className="leading-5 text-ink-muted">
-                  {EXTRACTS_ROUTES[framework] ? "Routes listed" : "Routes not listed: they're put together at runtime"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section id="numbers">
-          <Intro label="Numbers" title="Seven public repositories, parsed and counted">
-            Each repository is pinned to one commit, so running it again gives the same counts. The model&apos;s side is
-            checked by evals, run on the models the app uses. Every figure is one run, copied as it came out.
-          </Intro>
-          <div className="mt-12 grid items-start gap-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-            <Reveal>
-              <ParsedFigure />
-            </Reveal>
-            <Reveal>
-              <EvalsFigure />
-            </Reveal>
-          </div>
-        </Section>
-
-        <Section id="limits">
-          <Intro label="Limits" title="What it won&apos;t do" />
-          <dl className="mt-12 grid gap-x-16 border-t border-line md:grid-cols-2">
-            {REFUSALS.map(({ Icon, name, text }) => (
-              <div key={name} className="flex gap-4 border-b border-line py-6">
-                <Icon className="mt-1 size-4 shrink-0 text-ink-muted" />
-                <div>
-                  <dt className="text-lg leading-7 font-semibold">{name}</dt>
-                  <dd className={`pt-1 ${TEXT}`}>{text}</dd>
+          <div id="limits" className="scroll-mt-24 pt-16 md:pt-20">
+            <PartHeading title="What it won&apos;t do" />
+            <dl className="mt-8 grid gap-x-16 border-t border-line md:grid-cols-2">
+              {REFUSALS.map(({ Icon, name, text }) => (
+                <div key={name} className="flex gap-4 border-b border-line py-5">
+                  <Icon className="mt-1 size-4 shrink-0 text-ink-muted" />
+                  <div>
+                    <dt className="text-base leading-6 font-semibold">{name}</dt>
+                    <dd className="pt-1 leading-6 text-ink-muted">{text}</dd>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </dl>
+              ))}
+            </dl>
+          </div>
         </Section>
 
         <section aria-labelledby="start" className="border-t border-line">
@@ -475,7 +484,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <SiteFooter sections={SECTIONS} />
+      <SiteFooter onLanding />
     </>
   );
 }

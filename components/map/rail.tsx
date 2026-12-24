@@ -2,11 +2,16 @@
 
 import { swatchClass, type Category, type CategoryId } from "@/lib/map/categories";
 import type { Framework } from "@/parser/adapters/taxonomy";
+import { FileSearch } from "./file-search";
 
 export interface RailProps {
   framework: Framework;
-  /** How many files the repository has in all. */
-  files: number;
+  /** Every file on the map. */
+  paths: readonly string[];
+  /** The swatch class for a file's category. */
+  swatch(path: string): string;
+  /** A file picked from the search. */
+  find(path: string): void;
   /** Every one of the framework's categories, in rail order, empty ones included. */
   categories: readonly Category[];
   /** The category whose files the map is showing at full strength, if any. */
@@ -15,19 +20,27 @@ export interface RailProps {
   pick(id: CategoryId): void;
 }
 
-// The left column: kinds of file, each a lens on the map. A lens dims what
+// The left column: a way to a file by name, then kinds of file, each a lens on
+// the map. A lens dims what
 // isn't in it rather than hiding it, so the map keeps its shape. An empty
 // category has nothing to show, so it can't be picked.
-export function Rail({ framework, files, categories, lens, pick }: RailProps) {
+export function Rail({ framework, paths, swatch, find, categories, lens, pick }: RailProps) {
   return (
-    <aside aria-label="File categories" className="overflow-y-auto border-r border-line bg-panel px-2 pb-2 max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:py-2">
-      <h2 className="flex h-12 items-center justify-between px-2 text-[13px] text-ink-muted max-md:hidden">
+    <aside
+      aria-label="Files"
+      className="flex min-h-0 flex-col border-r border-line bg-panel max-md:flex-row max-md:items-center max-md:border-r-0 max-md:border-b"
+    >
+      {/* Outside what scrolls, which would cut its list off. */}
+      <div className="shrink-0 px-2 pt-3 max-md:w-36 max-md:py-2">
+        <FileSearch paths={paths} swatch={swatch} pick={find} />
+      </div>
+      <h2 className="flex h-11 shrink-0 items-center justify-between px-4 text-[13px] text-ink-muted max-md:hidden">
         Categories
-        <span className="tabular-nums">{files} files</span>
+        <span className="tabular-nums">{paths.length} files</span>
       </h2>
-      <ul className="space-y-0.5 max-md:flex max-md:w-max max-md:gap-1 max-md:space-y-0">
+      <ul className="min-h-0 space-y-0.5 overflow-y-auto px-2 pb-2 max-md:flex max-md:min-w-0 max-md:gap-1 max-md:space-y-0 max-md:overflow-x-auto max-md:py-2 max-md:pl-0">
         {categories.map((c) => (
-          <li key={c.id} className={c.count === 0 ? "max-md:hidden" : ""}>
+          <li key={c.id} className={c.count === 0 ? "max-md:hidden" : "max-md:shrink-0"}>
             <button
               type="button"
               aria-pressed={lens === c.id}

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage, Mail, OPERATOR, type LegalSection } from "@/components/legal";
+import { LegalPage, Mail, type LegalSection } from "@/components/legal";
+import { OPERATOR } from "@/components/operator";
 
 export const metadata: Metadata = {
-  title: "Terms of use · Clewvia",
+  title: "Terms of use",
   description: "The terms for using Clewvia.",
 };
 
@@ -40,8 +41,9 @@ const SECTIONS: LegalSection[] = [
     title: "Your account and workspace",
     body: (
       <p>
-        Keep your sign-in secure: what happens under your account is your responsibility. Everyone in a workspace can see
-        and open its analyses and explanations, so only invite people you mean to share them with.
+        Keep your sign-in secure: what happens under your account is your responsibility. Everyone in a workspace can
+        open its analyses and explanations, and run an analysis again or delete it, so only invite people you trust with
+        them.
       </p>
     ),
   },
@@ -78,7 +80,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Every line on the map is an import the parser followed to a real file, and one it couldn&apos;t follow is counted
-        rather than drawn. Explanations, answers, and file kinds marked as suggested by a model are written by an AI
+        rather than drawn. Explanations, answers, and file kinds marked &ldquo;labelled by AI&rdquo; are written by an AI
         model. They&apos;re held to what the parser found, but they can still be wrong or incomplete. They aren&apos;t
         professional advice: check anything important against the code.
       </p>

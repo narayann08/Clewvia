@@ -34,7 +34,9 @@
   --color-raised: light-dark(#e9ebe3, #272b30);
   --color-line: light-dark(#dbded3, #30353b);
   --color-ink: light-dark(#1b1f1a, #eeece5);
-  --color-ink-muted: light-dark(#585d53, #a3a39b);
+  /* 7 to 1 or better on every surface above: it sets small type, and on a phone
+     by daylight anything paler goes missing. */
+  --color-ink-muted: light-dark(#464b42, #a3a39b);
 
   /* The one accent, blue: the selection, and the button a screen is asking
      for. The second is for words written on a surface filled with it. */
@@ -152,6 +154,50 @@
   [data-seen="yes"] .wipe {
     animation: wipe 600ms var(--ease-out) backwards;
     animation-delay: calc(var(--turn, 0) * 160ms);
+  }
+}
+
+/* The landing page's drawings rising past the headline (components/landing/
+   drift.tsx). The one thing on the site that moves by itself. It starts below
+   the first screen and ends above it, the same distance for every drawing, and
+   each begins part of the way up. Someone who has asked for less motion gets
+   them held where they begin. */
+@keyframes drift {
+  from {
+    transform: translateY(100svh) perspective(1100px) rotateY(var(--turned)) rotateZ(var(--lean)) scale(var(--size));
+  }
+  to {
+    transform: translateY(-22rem) perspective(1100px) rotateY(var(--turned)) rotateZ(calc(var(--lean) * -1))
+      scale(var(--size));
+  }
+}
+.drift {
+  animation: drift var(--lap) linear infinite;
+  animation-delay: calc(var(--lap) * var(--at) * -1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .drift {
+    animation-play-state: paused;
+  }
+}
+
+/* The site's header: nothing but its words at the top of a page, and a bar once
+   the page is scrolled under it. Only the line under it changes. Its fill is
+   always there, the page's own colour, so it can't be seen until something
+   passes behind, and nothing shows through while a refresh finds its place.
+   Tied to the scroll itself, so there's no script listening for it. A browser
+   without scroll timelines keeps the line always. */
+@keyframes site-bar {
+  to {
+    border-color: var(--color-line);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .site-bar {
+    border-color: transparent;
+    animation: site-bar linear both;
+    animation-timeline: scroll();
+    animation-range: 0 4rem;
   }
 }
 

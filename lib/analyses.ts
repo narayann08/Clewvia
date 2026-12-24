@@ -1,9 +1,8 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
 import { FORMAT_VERSION, type ParseResult } from "@/parser/contract";
 import { assembleParseResult } from "@/parser/validate";
-import type { Database, Json } from "@/types/database";
-import { createDatabaseClient } from "./database";
+import type { Json } from "@/types/database";
+import { createDatabaseClient, createVisitorClient, isSignedIn, type Db } from "./database";
 import { applyLabels, readLabelling, type Labelling } from "./labels";
 import { readNotExtracted, type NotExtracted } from "./pipeline/archive";
 import type { Progress } from "./progress";
@@ -39,6 +38,10 @@ export function isAnalysisId(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
+/** What to say when a page asks about a commit that's no longer the one analysed. */
+export const ANALYSED_AGAIN =
+  "This repository has been analysed again since this page was loaded. Reload to see its map.";
+
 export interface StoredGraph {
   /** As the parser left it, except that files no convention named carry the model's label. */
   result: ParseResult;
@@ -67,7 +70,7 @@ interface GraphRow {
   labelling: Json | null;
 }
 
-async function readGraph(db: SupabaseClient<Database>, analysis: GraphRow): Promise<StoredGraph | null> {
+async function readGraph(db: Db, analysis: GraphRow): Promise<StoredGraph | null> {
   // A graph an older parser stored is missing what this one reads, such as
   // roles and routes. Drawn anyway, it would show every file unclassified and
   // no routes, which is wrong rather than missing, so it's treated as no graph
@@ -92,8 +95,8 @@ async function readGraph(db: SupabaseClient<Database>, analysis: GraphRow): Prom
 }
 
 /** One analysis, and its graph when it has one stored. Null when there's no such analysis to see. */
-export async function readAnalysis(id: string) {
-  const db = await createDatabaseClient();
+export async function readAnalysis(id: string, db?: Db) {
+  db ??= await createDatabaseClient();
   const { data: analysis, error } = await db
     .from("analyses")
     .select(
@@ -108,6 +111,36 @@ export async function readAnalysis(id: string) {
 
   await io();
   return { analysis, graph, readAt: Date.now() };
+}
+
+export type ReadAnalysis = NonNullable<Awaited<ReturnType<typeof readAnalysis>>>;
+
+export interface Opened {
+  read: ReadAnalysis;
+  /**
+   * Read through the demo's policy rather than as a member of its workspace:
+   * a visitor's, read only. Nothing done for it may call a model or GitHub.
+   */
+  demo: boolean;
+  /** The client it was read with, for anything else read alongside it. */
+  db: Db;
+}
+
+/**
+ * An analysis for a page or an action anybody may reach. A member reads it as
+ * themselves; if that finds nothing, or nobody is signed in, it's read as a
+ * visitor, which the policies allow for the demo workspace alone. Null when
+ * neither may see it.
+ */
+export async function openAnalysisForReading(id: string): Promise<Opened | null> {
+  if (await isSignedIn()) {
+    const member = await createDatabaseClient();
+    const read = await readAnalysis(id, member);
+    if (read !== null) return { read, demo: false, db: member };
+  }
+  const visitor = createVisitorClient();
+  const read = await readAnalysis(id, visitor);
+  return read === null ? null : { read, demo: true, db: visitor };
 }
 
 /** Where a run is now, for a page catching up with what it missed before it was listening. */

@@ -79,7 +79,7 @@ function Head({ node }: Pick<Placed, "node">) {
       <span className="truncate font-mono leading-4 font-medium" style={{ fontSize: METRICS.NODE_FONT }}>
         {node.label}
       </span>
-      <span className="leading-4 text-ink/80 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+      <span className="leading-4 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
         {folderStats(node, null)}
         <span className="ml-1.5">
           {incomingLabel(node.fanIn)} {outgoingLabel(node.fanOut)}
@@ -174,7 +174,7 @@ export function Path({ path }: { path: string }) {
     <span className="flex min-w-0 items-center gap-2">
       <Swatch path={path} />
       <span className="flex min-w-0 font-mono text-[12px]">
-        <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash)}</span>
+        <span className="min-w-0 shrink-[100000] truncate text-ink-muted">{path.slice(0, slash)}</span>
         <span className="min-w-0 truncate">{path.slice(slash)}</span>
       </span>
     </span>

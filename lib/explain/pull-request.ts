@@ -50,10 +50,8 @@ export function pullRequestQuestion(
   const sameCommit = baseSha === mapCommit;
 
   const leftOut = total - changes.length;
-  const drawn = placed.drawn.map(({ change, path }) =>
-    `${named(at(path))}: ${describeStatus(change)}${path !== change.path ? `, on the map as ${path}` : ""}`,
-  );
-  const notDrawn = placed.notDrawn.map(({ change, reason }) => `${change.path}: ${describeStatus(change)}; ${describeNotDrawn(reason)}`);
+  const drawn = placed.drawn.map(({ change, path }) => `${named(at(path))}: ${describeStatus(change, path)}`);
+  const notDrawn = placed.notDrawn.map(({ change, reason }) => `${change.path}: ${describeStatus(change, change.path)}; ${describeNotDrawn(reason)}`);
 
   const reachedNamed = reached.slice(0, REACHED_NAMED).map((r) => {
     const from = r.from.length > FROM_NAMED ? `${r.from.slice(0, FROM_NAMED).join(", ")} and ${r.from.length - FROM_NAMED} more` : r.from.join(", ");

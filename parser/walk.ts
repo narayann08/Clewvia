@@ -1,19 +1,8 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import type { DirectoryNotEntered, SkippedFile, SkipReason } from "./contract";
+import { SOURCE_EXTENSIONS, type DirectoryNotEntered, type SkippedFile, type SkipReason } from "./contract";
 import { compareStrings, folderOf } from "./paths";
-
-export const SOURCE_EXTENSIONS: readonly string[] = [
-  ".ts",
-  ".tsx",
-  ".mts",
-  ".cts",
-  ".js",
-  ".jsx",
-  ".mjs",
-  ".cjs",
-];
 
 // Past this a file is almost always generated or bundled output. It is still
 // counted and reported as skipped, never dropped quietly.
@@ -118,7 +107,7 @@ export function walkRepository(root: string): Walk {
         continue;
       }
 
-      const text = bytes.toString("utf8");
+      const text = decode(bytes);
       walk.sources.push({
         path: rel,
         folder: folderOf(rel),
@@ -135,6 +124,13 @@ export function walkRepository(root: string): Walk {
   walk.notEntered.sort((a, b) => compareStrings(a.path, b.path));
   walk.packageJsons.sort(compareStrings);
   return walk;
+}
+
+/** UTF-8, unless the file opens with the mark of UTF-16, as some Windows editors save it. */
+function decode(bytes: Buffer): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  return bytes.toString("utf8");
 }
 
 function pointsAtDirectory(abs: string): boolean {

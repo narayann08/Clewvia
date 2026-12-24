@@ -41,7 +41,10 @@ export type SavedTurn = ShownTurn & {
   messages: SavedMessage[];
 };
 
-/** The row's turns, checked: only the app writes them, so anything else is a bug and stops here. */
+/**
+ * The row's turns, checked. The person whose conversation it is can write the
+ * row without the app, so nothing in it is trusted to be the right shape or size.
+ */
 export function readTurns(stored: Json): SavedTurn[] {
   if (!Array.isArray(stored)) throw new Error("A stored conversation isn't a list of turns");
   return stored.map(readTurn);
@@ -49,6 +52,30 @@ export function readTurns(stored: Json): SavedTurn[] {
 
 export function shown({ question, selected, steps, answer }: SavedTurn): ShownTurn {
   return { question, selected, steps, answer };
+}
+
+/** What the model is given of earlier questions, in characters. It's sent again with every model call. */
+const MOST_REMEMBERED_CHARS = 40_000;
+
+/**
+ * The turns with only as much of the model's side as it's given back, newest
+ * first. A turn's messages stay whole, so a lookup is never parted from its
+ * result. Where they're too big for the room left, the question and the answer
+ * stay, which still say what "that" was; and where even those don't fit,
+ * nothing does. What the panel shows of a turn is never touched.
+ */
+export function withinMemory(turns: readonly SavedTurn[]): SavedTurn[] {
+  let room = MOST_REMEMBERED_CHARS;
+  return turns
+    .toReversed()
+    .map((turn) => {
+      const words = turn.messages.filter((m) => m.role === "user" || (m.role === "assistant" && m.calls.length === 0));
+      const messages = [turn.messages, words].find((some) => JSON.stringify(some).length <= room) ?? [];
+      // An older turn is never remembered past one that didn't fit.
+      room = messages.length === 0 ? 0 : room - JSON.stringify(messages).length;
+      return { ...turn, messages };
+    })
+    .toReversed();
 }
 
 function readTurn(value: Json): SavedTurn {

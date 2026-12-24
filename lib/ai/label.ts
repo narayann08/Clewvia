@@ -3,7 +3,7 @@ import { FRAMEWORK_NAME, MODEL_ROLES, type Framework } from "@/parser/adapters/t
 import type { Label, Labelling } from "../labels";
 import { contentKey, type LabelAnswer, type LabelCache } from "./cache";
 import { ai, checkAnsweredBy, MODELS } from "./client";
-import { describeFailure } from "./failure";
+import { describeFailure, ReadableError } from "./failure";
 import { tracing } from "./tracing";
 
 // Labels for the files no convention named. The model picks from a short list
@@ -77,6 +77,7 @@ export async function labelFiles(
   cache: LabelCache,
   replaced: () => Promise<boolean>,
 ): Promise<{ labels: Label[]; labelling: Labelling }> {
+  // The key is everything the answer depends on, so an unchanged file is never asked about twice.
   const keyed = files.map((f) => ({ ...f, key: contentKey([INSTRUCTIONS, framework, f.path, f.hash]) }));
   const batches: Keyed[][] = [];
   for (let i = 0; i < keyed.length; i += BATCH) batches.push(keyed.slice(i, i + BATCH));
@@ -86,42 +87,43 @@ export async function labelFiles(
   const answers = new Map<string, LabelAnswer>();
   let failures = 0;
   let failure: string | null = null;
-  let next = 0;
   const recordFailure = (error: unknown) => {
     failures++;
     console.error("Labelling a batch of files failed:", error);
     failure = signal.aborted ? OUT_OF_TIME : describeFailure(error);
   };
-  const work = async () => {
-    for (;;) {
-      if (stop.signal.aborted) return;
-      const batch = batches[next++];
-      if (batch === undefined) return;
-      if (await replaced()) {
-        stop.abort();
-        return;
+
+  await eachAtOnce(batches, AT_ONCE, async (batch) => {
+    if (stop.signal.aborted) return;
+    if (await replaced()) return stop.abort();
+    // Past either limit the model isn't asked, but what's cached is still read.
+    const mayAsk = failures < MAX_FAILURES && !signal.aborted;
+    try {
+      const { answered, failed } = await labelBatch(framework, batch, cache, mayAsk ? signal : null);
+      for (const [path, answer] of answered) answers.set(path, answer);
+      if (failed !== null) recordFailure(failed.error);
+      else if (answered.size < batch.length) {
+        failure ??= signal.aborted ? OUT_OF_TIME : "The model left files out of its answer";
       }
-      // Past either limit the model isn't asked, but what's cached is still read.
-      const mayAsk = failures < MAX_FAILURES && !signal.aborted;
-      try {
-        const { answered, failed } = await labelBatch(framework, batch, cache, mayAsk ? signal : null);
-        for (const [path, answer] of answered) answers.set(path, answer);
-        if (failed !== null) recordFailure(failed.error);
-        else if (answered.size < batch.length) {
-          failure ??= signal.aborted ? OUT_OF_TIME : "The model left files out of its answer";
-        }
-      } catch (error) {
-        recordFailure(error);
-      }
+    } catch (error) {
+      recordFailure(error);
     }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  });
 
   const labels = [...answers].flatMap(([path, role]) => (role === null ? [] : [{ path, role }]));
   return {
     labels,
     labelling: { asked: files.length, labelled: labels.length, declined: answers.size - labels.length, failure },
   };
+}
+
+/** Does the work for every item, so many at a time: each worker takes the next item until none are left. */
+async function eachAtOnce<T>(items: readonly T[], most: number, work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await work(items[next++]);
+  };
+  await Promise.all(Array.from({ length: most }, worker));
 }
 
 /**
@@ -196,11 +198,13 @@ async function ask(
       ],
       response_format: { type: "json_schema", json_schema: { name: "labels", schema: ANSWER_SCHEMA } },
     },
-    { signal },
+    // More tries than a person's press gets: nobody is waiting on one batch,
+    // and four at once can pass Google's limit for a minute.
+    { signal, maxRetries: 5 },
   );
   checkAnsweredBy(MODELS.label, completion.model);
   const content = completion.choices[0]?.message.content;
-  if (!content) throw new Error("The model returned no labels");
+  if (!content) throw new ReadableError("The model returned no labels");
   return readAnswer(content, files);
 }
 
@@ -208,7 +212,7 @@ async function ask(
 function readAnswer(content: string, files: readonly Keyed[]): Map<string, LabelAnswer> {
   const parsed: unknown = JSON.parse(content);
   const list: unknown = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "labels") : undefined;
-  if (!Array.isArray(list)) throw new Error("The model's labels weren't a list");
+  if (!Array.isArray(list)) throw new ReadableError("The model's labels weren't a list");
   const answers = new Map<string, LabelAnswer>();
   for (const item of list) {
     if (typeof item !== "object" || item === null) continue;

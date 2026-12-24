@@ -146,6 +146,14 @@ export function FileIcon(props: IconProps) {
   );
 }
 
+export function DeleteIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 4.25h11M6 4.25V3a.75.75 0 0 1 .75-.75h2.5A.75.75 0 0 1 10 3v1.25M4 4.25l.6 8.1a1.5 1.5 0 0 0 1.5 1.4h3.8a1.5 1.5 0 0 0 1.5-1.4l.6-8.1M6.75 7v4M9.25 7v4" />
+    </Icon>
+  );
+}
+
 export function SunIcon() {
   return (
     <Icon>

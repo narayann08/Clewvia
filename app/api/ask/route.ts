@@ -1,9 +1,13 @@
 import { isAnalysisId } from "@/lib/analyses";
-import { ask, AskError } from "@/lib/agent/ask";
+import { ask } from "@/lib/agent/ask";
+import { AskError } from "@/lib/agent/errors";
+import { isSignedIn } from "@/lib/database";
+import { RefusedError } from "@/lib/refusal";
 import { MOST_QUESTION_CHARS, NDJSON, type AskBody, type AskEvent } from "@/lib/agent/events";
 
 // A question for the agent, answered as a stream. proxy.ts has already turned
-// away anybody who isn't signed in.
+// away anybody who isn't signed in; checked again here, since a demo visitor
+// must never reach the model.
 
 // Vercel's limit on the free plan. The agent stops itself a minute before it.
 export const maxDuration = 300;
@@ -11,8 +15,10 @@ export const maxDuration = 300;
 export async function POST(request: Request) {
   const body = readBody(await request.json().catch(() => null));
   if (body === null) return Response.json({ error: "That isn't a question about a map." }, { status: 400 });
+  if (!(await isSignedIn())) return Response.json({ error: "Asking needs an account." }, { status: 401 });
 
   // Ends when the browser goes away or presses Stop, whichever way that shows up.
+  // On Vercel neither does unless vercel.json turns cancellation on for this route.
   const stop = new AbortController();
   const signal = AbortSignal.any([request.signal, stop.signal]);
   const encoder = new TextEncoder();
@@ -26,11 +32,13 @@ export async function POST(request: Request) {
       } catch (error) {
         // Nobody is listening any more.
         if (signal.aborted) return;
-        if (error instanceof AskError) {
+        if (error instanceof RefusedError) {
+          send({ type: "refused", refusal: error.refusal });
+        } else if (error instanceof AskError) {
           send({ type: "error", error: error.message });
         } else {
           console.error("Asking the agent failed:", error);
-          send({ type: "error", error: "Something went wrong asking the agent. The server's log says what." });
+          send({ type: "error", error: "Something went wrong while answering. Try again in a moment." });
         }
       } finally {
         if (!stop.signal.aborted) controller.close();

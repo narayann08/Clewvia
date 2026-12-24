@@ -98,7 +98,7 @@ export function RouteTable({ adapter, routes, gaps, selected, select, swatch }: 
 
 /** Why the table is empty, which depends on whether routes were looked for at all. */
 function emptyText(adapter: Framework, leftOut: boolean): string {
-  if (adapter === "none") return "No adapter recognised this repository's framework, so no routes were extracted.";
+  if (adapter === "none") return "This repository's framework wasn't recognised, so no routes were extracted.";
   if (adapter === "express") {
     return "Express routes are put together at runtime, from routers, variables and middleware chains, so none were extracted.";
   }
@@ -115,7 +115,7 @@ function Location({ file, line, swatch }: { file: string; line: number | null; s
     <span className="flex min-w-0 items-center gap-2">
       <span aria-hidden className={`size-2 shrink-0 rounded-xs ${swatch}`} />
       <span className="flex min-w-0">
-        <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{file.slice(0, slash + 1)}</span>
+        <span className="min-w-0 shrink-[100000] truncate text-ink-muted">{file.slice(0, slash + 1)}</span>
         <span className="min-w-0 truncate">{file.slice(slash + 1)}</span>
         {line !== null && <span className="shrink-0 text-ink-muted tabular-nums">:{line}</span>}
       </span>

@@ -8,6 +8,8 @@ const BUTTON =
 
 export const FILLED = `${BUTTON} bg-accent text-on-accent hover:bg-accent/90 disabled:bg-raised disabled:text-ink-muted`;
 export const OUTLINED = `${BUTTON} border border-line bg-panel text-ink hover:bg-raised disabled:bg-transparent disabled:text-ink-muted`;
+/** For what can't be undone. */
+export const DANGER = `${BUTTON} border border-fail/60 bg-panel text-fail hover:bg-fail/10 disabled:border-line disabled:text-ink-muted`;
 
 // Two or three choices side by side, one of them on: Map or Routes, Details or
 // Ask, the theme. A tray, with the one that's on lifted out of it.

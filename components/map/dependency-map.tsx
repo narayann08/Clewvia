@@ -8,9 +8,10 @@ import {
   useReactFlow,
   type EdgeTypes,
   type NodeTypes,
+  type Viewport,
 } from "@xyflow/react";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
-import { layoutView, type MapLayout } from "@/lib/map/layout";
+import { layoutView, selectedPoint } from "@/lib/map/layout";
 import type { Framework } from "@/parser/adapters/taxonomy";
 import { handleId, lightUp, MORE_ROW, type MapView, type Marked, type Selection, type Tone } from "@/lib/map/view";
 import { LEGEND_HEIGHT } from "./legend";
@@ -24,6 +25,7 @@ import {
   type FolderFlowNode,
   type MapActions,
   type PanelFlowNode,
+  ToggledRefContext,
 } from "./nodes";
 
 const nodeTypes = { folder: FolderNodeView, panel: PanelNodeView } satisfies NodeTypes;
@@ -31,6 +33,8 @@ const edgeTypes = { wire: WireEdge, loop: LoopEdge } satisfies EdgeTypes;
 
 /** The smallest a narrow screen starts at. Zooming further out by hand still works. */
 const NARROW_ZOOM = 0.8;
+/** Below this the page is in its phone layout, with the map across all of it: Tailwind's md. */
+const PHONE_LAYOUT = "(width < 48rem)";
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2;
 // Pixels: React Flow 13 reads a bare number as px, not as a fraction.
@@ -116,62 +120,85 @@ function Canvas({ framework, view, selection, groupOf, lens, matched, actions, l
   );
 
   const wrapper = useRef<HTMLDivElement>(null);
-  const { setViewport, getZoom } = useReactFlow();
+  const toggledRef = useRef<string | null>(null);
+  const { setViewport, getViewport } = useReactFlow();
 
-  /** Fits the whole map, never zooming in past maxZoom. */
-  const fit = useCallback(
-    (bounds: MapLayout["bounds"], maxZoom: number) => {
+  // Where the camera goes: the whole map, never zoomed in past `maxZoom`, or
+  // where it is now. Then, if what's selected would be off screen, it's
+  // brought to the middle at the same zoom. A phone never shows a whole map,
+  // and a file can be picked from the search, a list or a link, by somebody
+  // who isn't looking at where it is.
+  const look = useCallback(
+    (from: { maxZoom: number } | "here") => {
       const el = wrapper.current;
       if (el === null) return;
+      const width = el.clientWidth;
       const height = el.clientHeight - LEGEND_HEIGHT;
-      // On a phone a whole map is too small to read, so it starts closer and is dragged.
-      const floor = el.clientWidth < 600 ? Math.min(NARROW_ZOOM, maxZoom) : MIN_ZOOM;
-      void setViewport(getViewportForBounds(bounds, el.clientWidth, height, floor, maxZoom, FIT_PADDING));
+      let camera: Viewport;
+      if (from === "here") camera = getViewport();
+      else {
+        // On a phone a whole map is too small to read, so it starts closer and is dragged.
+        const narrow = width < 600 || window.matchMedia(PHONE_LAYOUT).matches;
+        const floor = narrow ? Math.min(NARROW_ZOOM, from.maxZoom) : MIN_ZOOM;
+        camera = getViewportForBounds(layout.bounds, width, height, floor, from.maxZoom, FIT_PADDING);
+      }
+      const point = selectedPoint(layout, selection);
+      const { zoom } = camera;
+      const x = point === null ? 0 : point.x * zoom + camera.x;
+      const y = point === null ? 0 : point.y * zoom + camera.y;
+      // Its whole width has to show: a file's name starts at the left of its row.
+      const half = point === null ? 0 : (point.width / 2) * zoom;
+      const hidden = point !== null && (x < half || x + half > width || y < 0 || y > height);
+      if (hidden) camera = { x: camera.x + width / 2 - x, y: camera.y + height / 2 - y, zoom };
+      if (hidden || from !== "here") void setViewport(camera);
     },
-    [setViewport],
+    [setViewport, getViewport, layout, selection],
   );
 
   // A folder opening or closing, from a click here or in the pane, refits the
   // view. This runs after the render that change produced, so it fits that
   // render's layout, never the one before the click; and the camera hasn't
-  // moved yet, so getZoom is still where the person was, and the refit may
+  // moved yet, so its zoom is still where the person had it, and the refit may
   // zoom out to fit but never in. Turning a page isn't a change here: every
   // page of a panel is the same size, so nothing else moves.
   const openFolders = useMemo(
     () => JSON.stringify(view.nodes.filter((n) => n.kind === "panel").map((n) => n.folder)),
     [view],
   );
-  const fitted = useRef(openFolders);
+  const seen = useRef({ openFolders, selection });
   useLayoutEffect(() => {
-    if (fitted.current === openFolders) return;
-    fitted.current = openFolders;
-    fit(layout.bounds, getZoom());
-  }, [openFolders, layout, fit, getZoom]);
+    const before = seen.current;
+    if (before.openFolders === openFolders && before.selection === selection) return;
+    seen.current = { openFolders, selection };
+    look(before.openFolders === openFolders ? "here" : { maxZoom: getViewport().zoom });
+  }, [openFolders, selection, look, getViewport]);
 
   return (
     <div ref={wrapper} className="h-full min-w-0">
       <MapActionsContext value={actions}>
         <FrameworkContext value={framework}>
           <LinkedEndpointContext value={linked}>
-            <ReactFlow
-              nodes={nodes}
-              edges={flowEdges}
-              nodeTypes={nodeTypes}
-              edgeTypes={edgeTypes}
-              onInit={() => fit(layout.bounds, 1)}
-              onPaneClick={actions.deselect}
-              nodesDraggable={false}
-              nodesConnectable={false}
-              nodesFocusable={false}
-              edgesFocusable={false}
-              elementsSelectable={false}
-              zoomOnDoubleClick={false}
-              deleteKeyCode={null}
-              selectionKeyCode={null}
-              multiSelectionKeyCode={null}
-              minZoom={MIN_ZOOM}
-              maxZoom={MAX_ZOOM}
-            />
+            <ToggledRefContext value={toggledRef}>
+              <ReactFlow
+                nodes={nodes}
+                edges={flowEdges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onInit={() => look({ maxZoom: 1 })}
+                onPaneClick={actions.deselect}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                nodesFocusable={false}
+                edgesFocusable={false}
+                elementsSelectable={false}
+                zoomOnDoubleClick={false}
+                deleteKeyCode={null}
+                selectionKeyCode={null}
+                multiSelectionKeyCode={null}
+                minZoom={MIN_ZOOM}
+                maxZoom={MAX_ZOOM}
+              />
+            </ToggledRefContext>
           </LinkedEndpointContext>
         </FrameworkContext>
       </MapActionsContext>

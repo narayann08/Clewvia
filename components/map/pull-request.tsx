@@ -6,7 +6,9 @@ import { FILLED, OUTLINED } from "@/components/button";
 import type { Places } from "@/lib/explain/format";
 import type { PullRequest } from "@/lib/pull-request/github";
 import type { ExplainedPullRequest } from "@/lib/pull-requests";
-import { Body, type MapLinks } from "./explanation";
+import type { Refusal } from "@/lib/refusal";
+import { RefusalNote } from "@/components/refusal";
+import { Body, TracingNote, type MapLinks } from "./explanation";
 
 // A pull request on the map: the field that asks for one, and its
 // explanation. Where it sits on the map is the explorer's; what's listed
@@ -19,9 +21,12 @@ export function PullRequestField({
   shown,
   onShow,
   onLeave,
+  demo,
 }: {
   analysisId: string;
   commit: string;
+  /** Pull requests come from GitHub, which is never asked for a demo visitor: said here, and refused by the server too. */
+  demo: { signedIn: boolean } | null;
   /** The number of the one on the map. */
   shown: number | null;
   onShow(pullRequest: PullRequest): void;
@@ -30,14 +35,21 @@ export function PullRequestField({
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<Refusal | null>(null);
 
   const submit = async () => {
     if (input.trim() === "" || pending) return;
-    setPending(true);
     setError(null);
+    if (demo !== null) {
+      setRefused({ reason: "demo", signedIn: demo.signedIn });
+      return;
+    }
+    setPending(true);
+    setRefused(null);
     try {
       const result = await showPullRequest(analysisId, commit, input);
       if ("error" in result) setError(result.error);
+      else if ("refused" in result) setRefused(result.refused);
       else {
         setInput("");
         onShow(result.pullRequest);
@@ -63,9 +75,10 @@ export function PullRequestField({
         onChange={(e) => {
           setInput(e.target.value);
           setError(null);
+          setRefused(null);
         }}
         placeholder={shown === null ? "Pull request # or link" : "Another pull request"}
-        className="h-8 w-44 min-w-0 rounded-lg border border-line bg-panel px-2 font-mono text-[12px] placeholder:font-sans placeholder:text-ink-muted"
+        className="h-8 w-44 min-w-0 rounded-lg border border-line bg-panel px-2 font-mono text-[12px] max-md:text-base placeholder:font-sans placeholder:text-ink-muted"
       />
       <button type="submit" disabled={pending || input.trim() === ""} className={OUTLINED}>
         {pending ? "Reading…" : "Show"}
@@ -89,6 +102,9 @@ export function PullRequestField({
           {error}
         </span>
       )}
+      {refused !== null && (
+        <RefusalNote refusal={refused} doing="Showing a pull request" className="max-w-96 min-w-0 text-[12px] leading-4" />
+      )}
     </form>
   );
 }
@@ -96,10 +112,11 @@ export function PullRequestField({
 interface Held {
   explained: ExplainedPullRequest | null;
   error: string | null;
+  refused: Refusal | null;
   pending: boolean;
 }
 
-const NOTHING: Held = { explained: null, error: null, pending: false };
+const NOTHING: Held = { explained: null, error: null, refused: null, pending: false };
 
 /**
  * Every pull request's last explanation since the page was loaded, by number.
@@ -112,10 +129,16 @@ export function usePullRequestExplanations(analysisId: string, commit: string) {
     async ask(number: number, headSha: string) {
       const update = (change: Partial<Held>) =>
         setAll((current) => new Map(current).set(number, { ...(current.get(number) ?? NOTHING), ...change }));
-      update({ pending: true, error: null });
+      update({ pending: true, error: null, refused: null });
       try {
         const result = await explainPullRequestOnMap(analysisId, commit, number, headSha);
-        update("error" in result ? { pending: false, error: result.error } : { pending: false, explained: result.explained });
+        update(
+          "error" in result
+            ? { pending: false, error: result.error }
+            : "refused" in result
+              ? { pending: false, refused: result.refused }
+              : { pending: false, explained: result.explained },
+        );
       } catch {
         update({ pending: false, error: "Couldn't reach the server. Try again." });
       }
@@ -137,9 +160,9 @@ export function PullRequestExplanation({
   ask(): void;
   places: Places;
   links: MapLinks;
-  tracing: boolean;
+  tracing: boolean | null;
 }) {
-  const { explained, error, pending } = held;
+  const { explained, error, refused, pending } = held;
   const outOfDate = explained !== null && explained.headSha !== headSha;
   return (
     <div className="px-4 py-3 text-[13px]">
@@ -147,11 +170,12 @@ export function PullRequestExplanation({
         <button type="button" onClick={ask} disabled={pending} className={FILLED}>
           {pending ? "Explaining…" : "Explain"}
         </button>
-        {explained === null && !pending && error === null && (
+        {explained === null && !pending && error === null && refused === null && (
           <span className="text-[12px] leading-4 text-ink-muted">What it changes, and what imports that.</span>
         )}
       </div>
       {error !== null && <p className="pt-3 break-words text-fail">{error}</p>}
+      {refused !== null && <RefusalNote refusal={refused} doing="Explaining something new" className="pt-3 leading-5" />}
       {explained !== null && (
         <>
           {outOfDate && (
@@ -166,15 +190,11 @@ export function PullRequestExplanation({
             Written by <span className="font-mono">{explained.model}</span> for{" "}
             <span className="font-mono">{explained.headSha.slice(0, 7)}</span>
             {explained.cached ? ", read from the cache." : "."}
-            {explained.notStored !== null && ` Not kept, so the next click asks again: ${explained.notStored}`}
+            {!explained.stored && " It couldn't be kept, so the next click asks again."}
           </p>
         </>
       )}
-      <p className="pt-3 text-[12px] leading-4 text-ink-muted">
-        {tracing
-          ? "Calls are traced in LangSmith."
-          : "Calls aren't being traced. Set LANGSMITH_TRACING=true and LANGSMITH_API_KEY in .env.local, then restart."}
-      </p>
+      {tracing !== null && <TracingNote tracing={tracing} />}
     </div>
   );
 }

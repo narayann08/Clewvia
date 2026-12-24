@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { env } from "./env";
+import { readLimitRefusal, RefusedError } from "./refusal";
 
 // How a signed-in person's request reaches the database. Server code only.
 //
@@ -22,6 +23,41 @@ export async function createDatabaseClient() {
       return token;
     },
   });
+}
+
+/** A client whose reads and writes are decided by the policies, a member's or a visitor's. */
+export type Db = Awaited<ReturnType<typeof createDatabaseClient>>;
+
+/**
+ * How a request with nobody signed in reaches the database: the publishable
+ * key and no token, so the database sees anon. The only policies anon has are
+ * the demo workspace's, read only, so this reads the demo and nothing else.
+ * Kept apart from createDatabaseClient, which still refuses to run without a
+ * session: a member's read never quietly falls back to this.
+ */
+export function createVisitorClient(): Db {
+  return createClient<Database>(env.supabaseUrl, env.supabasePublishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
+/** Whether anybody is signed in on this request. */
+export async function isSignedIn(): Promise<boolean> {
+  return (await auth()).isAuthenticated;
+}
+
+/**
+ * Counts one explanation, question or pull request against the member and
+ * their workspace for today, before the model or GitHub is asked. The database
+ * decides, and this throws a RefusedError when a limit is reached. Any other failure throws too: a limit
+ * that can't be checked refuses rather than lets through.
+ */
+export async function takeAllowance(db: Db, kind: "explanation" | "question" | "pull_request"): Promise<void> {
+  const { error } = await db.rpc("take_allowance", { p_kind: kind });
+  if (error === null) return;
+  const refusal = readLimitRefusal(error);
+  if (refusal !== null) throw new RefusedError(refusal);
+  throw new Error(`Checking today's ${kind.replace("_", " ")} limit failed, so nothing was asked: ${error.message}`);
 }
 
 /**

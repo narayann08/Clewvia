@@ -1,6 +1,6 @@
 import { Graph, layout, type EdgeLabel, type GraphLabel, type NodeLabel } from "@dagrejs/dagre";
 import { compareStrings } from "./fold";
-import { nextPage, pageSpan, PANEL_ROWS, type MapNode, type MapView, type PanelNode } from "./view";
+import { nextPage, pageSpan, PANEL_ROWS, type MapNode, type MapView, type PanelNode, type Selection } from "./view";
 
 // Where everything sits. Sizes are computed here rather than measured from
 // the DOM, so the layout is a pure function of the view and the same view
@@ -118,6 +118,26 @@ export interface Placed {
 export interface MapLayout {
   placed: Placed[];
   bounds: { x: number; y: number; width: number; height: number };
+}
+
+/**
+ * The middle of what's selected, and how wide it is, in canvas coordinates: a
+ * file's row, a folder's name. Null when nothing is, or when it's a file on a page of its
+ * folder that isn't showing.
+ */
+export function selectedPoint({ placed }: MapLayout, selection: Selection): { x: number; y: number; width: number } | null {
+  if (selection === null) return null;
+  const m = METRICS;
+  for (const { node, x, y, width, height } of placed) {
+    if (selection.kind === "folder") {
+      if (node.folder !== selection.folder) continue;
+      return { x: x + width / 2, width, y: y + (node.kind === "panel" ? m.HEADER_HEIGHT : height) / 2 };
+    }
+    if (node.kind !== "panel") continue;
+    const at = node.rows.findIndex((r) => r.path === selection.path);
+    if (at !== -1) return { x: x + width / 2, width, y: y + m.HEADER_HEIGHT + (at + 0.5) * m.ROW_HEIGHT };
+  }
+  return null;
 }
 
 /** The most folders in one import cycle that share a column. */

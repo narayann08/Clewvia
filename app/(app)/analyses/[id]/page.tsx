@@ -1,28 +1,63 @@
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { RerunButton } from "@/components/analyses/rerun-button";
 import { RunView } from "@/components/analyses/run-view";
 import { Explorer } from "@/components/map/explorer";
 import { PAGE } from "@/components/page";
-import { isAnalysisId, readAnalysis } from "@/lib/analyses";
+import { isAnalysisId, openAnalysisForReading } from "@/lib/analyses";
+import { isSignedIn } from "@/lib/database";
 import { shown } from "@/lib/agent/conversation";
 import { tracing } from "@/lib/ai/tracing";
 import { readConversation } from "@/lib/conversations";
+import { explainedInDemo, type Subject } from "@/lib/explanations";
 import { isStale } from "@/lib/progress";
 
 // Per-request, like the dashboard: there's nothing to show before the row is read.
 export const instant = false;
 
+/** What the address says is selected. Whether it's on the map is the map's to say. */
+function linkedIn({ file, folder }: Awaited<PageProps<"/analyses/[id]">["searchParams"]>): Subject | null {
+  if (typeof file === "string" && file !== "") return { kind: "file", path: file };
+  if (typeof folder === "string" && folder !== "") return { kind: "folder", path: folder };
+  return null;
+}
+
+/** Read once for a request, though both the tab's title and the page want it. */
+const open = cache(openAnalysisForReading);
+
+/** Several maps open in several tabs are told apart by their repositories. */
+export async function generateMetadata({ params }: PageProps<"/analyses/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const opened = isAnalysisId(id) ? await open(id) : null;
+  if (opened === null) return { title: "No such page" };
+  const { owner, name } = opened.read.analysis.project;
+  return { title: `${owner}/${name}`, description: `The files and imports of github.com/${owner}/${name}, as a map.` };
+}
+
 // One analysis: its map once it has one, and its run until then.
-export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]">) {
+//
+// Signed out, this is how the demo is seen: the proxy lets the address
+// through, and the policies decide what it shows, which is the demo
+// workspace's maps and nothing else. Any other one goes to sign-in, whether or
+// not it exists: it may be a link to their own workspace's map.
+export default async function AnalysisPage({ params, searchParams }: PageProps<"/analyses/[id]">) {
   const { id } = await params;
   if (!isAnalysisId(id)) notFound();
-  const read = await readAnalysis(id);
-  if (read === null) notFound();
-  const { analysis, graph, readAt } = read;
+  const link = linkedIn(await searchParams);
+  const opened = await open(id);
+  if (opened === null) {
+    if (await isSignedIn()) notFound();
+    const back = link === null ? "" : `?${link.kind}=${encodeURIComponent(link.path)}`;
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(`/analyses/${id}${back}`)}`);
+  }
+  const { analysis, graph, readAt } = opened.read;
   const repository = `${analysis.project.owner}/${analysis.project.name}`;
+  const demo = opened.demo ? { signedIn: await isSignedIn(), explained: await explainedInDemo(opened) } : null;
 
   if (graph !== null && analysis.commit_sha !== null) {
-    const askedBefore = (await readConversation(analysis.id, analysis.run_id)).map(shown);
+    // A demo visitor has no conversation; a conversation is one member's own.
+    const askedBefore = demo !== null ? [] : (await readConversation(analysis.id, analysis.run_id)).turns.map(shown);
     return (
       <Explorer
         analysisId={analysis.id}
@@ -38,8 +73,25 @@ export default async function AnalysisPage({ params }: PageProps<"/analyses/[id]
         labelled={graph.labelled}
         labelling={graph.labelling}
         tracing={tracing}
+        demo={demo}
         askedBefore={askedBefore}
+        link={link}
       />
+    );
+  }
+
+  // Its progress is told over a channel only members may join, so a visitor
+  // would watch a run that never moves.
+  if (demo !== null) {
+    return (
+      <main className={`${PAGE} overflow-y-auto`}>
+        <div className="mx-auto max-w-2xl px-6 pt-10 pb-12">
+          <h1 className="font-mono text-xl leading-7 font-medium wrap-anywhere">{repository}</h1>
+          <p className="max-w-[60ch] pt-2 leading-6 text-ink-muted">
+            This demo analysis has no map to show right now.
+          </p>
+        </div>
+      </main>
     );
   }
 

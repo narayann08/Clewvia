@@ -211,8 +211,8 @@ export function ExplainPanel() {
       </div>
       <dl className="step grid grid-cols-3 border-b border-line" style={after(0)}>
         {given.map(({ name, note, tone }) => (
-          <div key={name} className="border-line px-4 py-3 not-last:border-r">
-            <dt className="text-[12px] text-ink-muted">{name}</dt>
+          <div key={name} className="flex flex-col justify-between border-line px-4 py-3 not-last:border-r max-sm:px-3">
+            <dt className="text-[12px] leading-4 text-ink-muted">{name}</dt>
             <dd className={`tabular-nums ${tone}`}>{note}</dd>
           </div>
         ))}
@@ -463,7 +463,7 @@ function imports(left: readonly string[], right: readonly string[]) {
 export function PullRequestFigure() {
   return (
     <figure
-      className={`${INSET} grid lg:grid-cols-[minmax(0,1fr)_320px]`}
+      className={`${INSET} grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_320px]`}
       aria-label={`Pull request #${PULL_REQUEST.number} changes ${CHANGED.length} files. ${REACHED.length} files import them, up to two imports away.`}
     >
       <div
@@ -524,7 +524,7 @@ export function PullRequestFigure() {
           ))}
         </ul>
         <p className="flex h-10 items-center gap-2 border-t border-line px-4 font-medium">
-          Import the changed files <span className="font-normal text-ink-muted tabular-nums">{REACHED.length}</span>
+          Files importing the changed ones <span className="font-normal text-ink-muted tabular-nums">{REACHED.length}</span>
           <span className="ml-auto text-[12px] font-normal text-ink-muted">steps</span>
         </p>
         <ul className="pb-3">
@@ -560,9 +560,10 @@ export function ParsedFigure() {
         <tbody>
           {PARSED.map((row, i) => (
             <tr key={row.repository} className="border-line not-last:border-b">
-              <td className="max-w-0 px-4 py-2.5 font-mono text-[12px] md:w-[38%]">
-                <span className="block wrap-anywhere sm:truncate" title={row.repository}>
-                  {row.repository}
+              <td className="px-4 py-2.5 font-mono text-[12px] md:w-[38%] md:max-w-0">
+                <span className="block wrap-break-word md:truncate" title={row.repository}>
+                  {row.repository.split("/")[0]}/<wbr />
+                  {row.repository.split("/")[1]}
                 </span>
               </td>
               <td className="px-4 py-2.5 text-ink-muted max-md:hidden">{row.adapter}</td>
@@ -590,7 +591,7 @@ export function ParsedFigure() {
   );
 }
 
-/** The evals, one line each, including the one that didn't finish. */
+/** The evals that finished, one line each. */
 export function EvalsFigure() {
   return (
     <figure className={INSET}>

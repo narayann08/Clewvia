@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef, type RefObject } from "react";
 import { swatchClass } from "@/lib/map/categories";
 import type { Framework } from "@/parser/adapters/taxonomy";
 import { folderStats, incomingLabel, METRICS, moreLabel, outgoingLabel } from "@/lib/map/layout";
@@ -46,6 +46,28 @@ function useFramework(): Framework {
  */
 export const LinkedEndpointContext = createContext<string | null>(null);
 
+/**
+ * The folder last opened or closed by its own button. That button goes with the
+ * node it was on, so the one drawn in its place takes the focus: somebody on a
+ * keyboard carries on from there, not from the top of the page.
+ */
+export const ToggledRefContext = createContext<RefObject<string | null> | null>(null);
+
+function useToggle(folder: string) {
+  const toggledRef = useContext(ToggledRefContext);
+  if (toggledRef === null) throw new Error("Map nodes render inside ToggledRefContext");
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (toggledRef.current !== folder) return;
+    toggledRef.current = null;
+    button.current?.focus({ preventScroll: true });
+  }, [toggledRef, folder]);
+  const pressed = () => {
+    toggledRef.current = folder;
+  };
+  return { button, pressed };
+}
+
 function useMapActions(): MapActions {
   const actions = useContext(MapActionsContext);
   if (actions === null) throw new Error("Map nodes render inside MapActionsContext");
@@ -66,7 +88,7 @@ export type PanelFlowNode = Node<
 
 // Quiet enough to fall behind what's lit, and still readable: the rest of the
 // map is where somebody goes next.
-const DIM = "opacity-60";
+const DIM = "opacity-80";
 
 /** Where lines meet a row or node: in on the left, out on the right, and lines within one panel loop on the right. */
 function Handles({ row }: { row: string | null }) {
@@ -110,13 +132,18 @@ export function FolderNodeView({ data: { node, tone, matched } }: NodeProps<Fold
   const endpoint = { node: node.id, row: null };
   // The pointer is on one of its files in the pane.
   const linked = useLinked(endpoint);
+  const { button, pressed } = useToggle(node.folder);
   return (
     <div className={`relative h-full w-full ${tone === "dim" && !linked ? DIM : ""}`}>
       <Handles row={null} />
       <button
+        ref={button}
         type="button"
         title={node.folder}
-        onClick={() => open(node.folder)}
+        onClick={() => {
+          pressed();
+          open(node.folder);
+        }}
         onPointerEnter={() => hover({ kind: "endpoint", endpoint })}
         onPointerLeave={() => hover(null)}
         style={{ paddingInline: METRICS.PAD_X }}
@@ -127,7 +154,7 @@ export function FolderNodeView({ data: { node, tone, matched } }: NodeProps<Fold
         <span className="truncate font-mono leading-4 font-medium" style={{ fontSize: METRICS.NODE_FONT }}>
           {node.label}
         </span>
-        <span className="leading-4 text-ink/80 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+        <span className="leading-4 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
           <Stats node={node} matched={matched} />
         </span>
       </button>
@@ -138,6 +165,7 @@ export function FolderNodeView({ data: { node, tone, matched } }: NodeProps<Fold
 export function PanelNodeView({ data: { node, tone, rowTones, matched } }: NodeProps<PanelFlowNode>) {
   const { close, showPage, selectFile, hover } = useMapActions();
   const rowTone = (row: string): Tone => rowTones[row] ?? "rest";
+  const { button, pressed } = useToggle(node.folder);
   return (
     <div
       className={`flex h-full w-full flex-col rounded-lg border bg-panel ${
@@ -145,10 +173,14 @@ export function PanelNodeView({ data: { node, tone, rowTones, matched } }: NodeP
       }`}
     >
       <button
+        ref={button}
         type="button"
         title={node.folder}
         aria-label={`Close ${node.folder}`}
-        onClick={() => close(node.folder)}
+        onClick={() => {
+          pressed();
+          close(node.folder);
+        }}
         onPointerEnter={() => hover({ kind: "folder", folder: node.folder })}
         onPointerLeave={() => hover(null)}
         style={{ height: METRICS.HEADER_HEIGHT, paddingInline: METRICS.PAD_X }}
@@ -159,7 +191,7 @@ export function PanelNodeView({ data: { node, tone, rowTones, matched } }: NodeP
         <span className="truncate font-mono leading-4 font-medium" style={{ fontSize: METRICS.NODE_FONT }}>
           {node.label}
         </span>
-        <span className="truncate leading-4 text-ink/80 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
+        <span className="truncate leading-4 tabular-nums" style={{ fontSize: METRICS.ROW_FONT }}>
           <Stats node={node} matched={matched} />
         </span>
       </button>

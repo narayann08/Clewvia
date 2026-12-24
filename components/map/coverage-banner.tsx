@@ -11,24 +11,24 @@ import { LooseEndIcon } from "@/components/icons";
 // for a whole one. Open, it says what's missing and why.
 
 const UNRESOLVED: Record<UnresolvedReason, string> = {
-  "non-literal": "not a fixed string, so it could name any file",
-  "no-file": "no file at that path",
-  "case-mismatch": "letter case doesn't match the file's",
-  "query-suffix": "a query suffix on the path",
-  "absolute-path": "an absolute path",
-  "alias-no-file": "an alias that leads to no file",
-  "base-url-no-file": "a baseUrl path that leads to no file",
-  "workspace-package": "a package from this repository's workspace",
-  "subpath-import": "a subpath import (#…)",
-  "unknown-specifier": "a form of path the parser doesn't recognise",
-  "shadowed-require": "a require() in a file that declares or assigns its own require",
+  "non-literal": "Not a fixed string, so it could name any file",
+  "no-file": "No file at that path",
+  "case-mismatch": "Letter case doesn't match the file's",
+  "query-suffix": "A query suffix on the path",
+  "absolute-path": "An absolute path",
+  "alias-no-file": "An alias that leads to no file",
+  "base-url-no-file": "A baseUrl path that leads to no file",
+  "workspace-package": "A package from this repository's workspace",
+  "subpath-import": "A subpath import (#…)",
+  "unknown-specifier": "A form of path the parser doesn't recognise",
+  "shadowed-require": "A require() in a file that declares or assigns its own require",
 };
 
 const NOT_EXTRACTED: Record<NotExtractedReason, string> = {
-  link: "links",
-  name: "names this machine can't hold",
-  "case-collision": "names differing only in letter case",
-  unsupported: "entries of a kind that isn't unpacked",
+  link: "Links",
+  name: "Names the server can't store",
+  "case-collision": "Names differing only in letter case",
+  unsupported: "Entries of a kind that isn't unpacked",
 };
 
 const EXAMPLES = 3;
@@ -80,7 +80,7 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
               {[...groupBy(gaps.unresolved, (u) => u.reason)].map(([reason, imports]) => (
                 <li key={reason} className="pb-1">
                   <p>
-                    <span className="tabular-nums">{count.format(imports.length)}</span> {UNRESOLVED[reason]}
+                    {UNRESOLVED[reason]} <span className="text-ink-muted tabular-nums">{count.format(imports.length)}</span>
                   </p>
                   {imports.slice(0, EXAMPLES).map((u) => (
                     <p key={`${u.from}:${u.line}:${u.specifier}`} className="pl-4 font-mono text-[12px] break-all text-ink-muted">
@@ -116,7 +116,7 @@ export function CoverageBanner({ gaps }: { gaps: Gaps }) {
               {[...groupBy(gaps.notExtracted, (n) => n.reason)].map(([reason, entries]) => (
                 <li key={reason} className="pb-1">
                   <p>
-                    <span className="tabular-nums">{count.format(entries.length)}</span> {NOT_EXTRACTED[reason]}
+                    {NOT_EXTRACTED[reason]} <span className="text-ink-muted tabular-nums">{count.format(entries.length)}</span>
                   </p>
                   {entries.slice(0, EXAMPLES).map((n) => (
                     <p key={n.path} className="pl-4 text-ink-muted">

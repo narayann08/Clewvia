@@ -2,6 +2,7 @@ import { ts } from "ts-morph";
 import type { Route, RouteGap, SkippedFile } from "../contract";
 import type { Adapter } from "./index";
 import { bare, boundNames, lineOf, literalString, literalStrings, parseSyntax, rootDependsOn } from "./syntax";
+import { walkTree } from "../tree";
 import type { Role } from "./taxonomy";
 import { isTestFile } from "./tooling";
 
@@ -228,9 +229,8 @@ function readApplication(sources: readonly { path: string; text: string }[], ski
           unsure.push({ detail: `${node.text} is referred to in a way that isn't a call read here`, at: at(node) });
         }
       }
-      ts.forEachChild(node, visit);
     };
-    visit(tree);
+    walkTree(tree, visit);
   }
 
   if (routerModule !== null) {
@@ -327,9 +327,8 @@ function applicationTracer(tree: ts.SourceFile): { creates: ts.Node[]; isApplica
       const left = bare(node.left);
       if (ts.isIdentifier(left)) give(left.text, node.operatorToken.kind === ts.SyntaxKind.EqualsToken && isCreate(node.right));
     }
-    ts.forEachChild(node, visit);
   };
-  visit(tree);
+  walkTree(tree, visit);
 
   return {
     creates,
@@ -391,9 +390,8 @@ function moduleBindings(tree: ts.SourceFile, from: string): (node: ts.Expression
     } else if (ts.isImportClause(node) && node.name !== undefined) {
       declared.add(node.name.text);
     }
-    ts.forEachChild(node, visit);
   };
-  visit(tree);
+  walkTree(tree, visit);
 
   return (node) => {
     if (ts.isIdentifier(node)) {
@@ -629,9 +627,8 @@ function controllerRoutes(path: string, tree: ts.SourceFile, app: Read<Applicati
         }
       }
     }
-    ts.forEachChild(node, visit);
   };
-  visit(tree);
+  walkTree(tree, visit);
   return { routes, gaps };
 }
 

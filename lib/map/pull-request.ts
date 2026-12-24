@@ -1,4 +1,4 @@
-import type { Coverage, NotEnteredReason, ParsedFile } from "@/parser/contract";
+import { SOURCE_EXTENSIONS, type Coverage, type NotEnteredReason, type ParsedFile } from "@/parser/contract";
 import type { NotExtracted } from "@/lib/pipeline/archive";
 import type { Neighbours } from "./details";
 import { compareStrings } from "./fold";
@@ -67,7 +67,13 @@ export function placeChanges(
       continue;
     }
     if (change.status === "added") {
-      placed.notDrawn.push({ change, reason: { kind: "added" } });
+      // Analysing again would put it on the map only if it's a kind of file that's read.
+      const extension = /[^/](\.[^./]*)$/.exec(change.path)?.[1] ?? "";
+      const detail = extension === "" ? "no extension" : `${extension} file`;
+      placed.notDrawn.push({
+        change,
+        reason: SOURCE_EXTENSIONS.includes(extension) ? { kind: "added" } : { kind: "not-read", detail },
+      });
       continue;
     }
     const looked = candidates[0] ?? change.path;

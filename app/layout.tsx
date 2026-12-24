@@ -18,9 +18,13 @@ const jetBrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+// opengraph-image.png beside this file is the picture a shared link shows. Its
+// address is made from the site's own, which Vercel gives the build.
 export const metadata: Metadata = {
-  title: "Clewvia",
+  title: { default: "Clewvia", template: "%s · Clewvia" },
   description: "A dependency map of a public GitHub repository.",
+  openGraph: { siteName: "Clewvia", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 // Clerk's components take the same tokens as the rest of the app, so the

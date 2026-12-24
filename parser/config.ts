@@ -4,20 +4,26 @@ import type { ConfigReport } from "./contract";
 import { readRepositoryFile } from "./read";
 import { compareStrings, relativeTo, resolvePath } from "./paths";
 
-export interface ResolutionConfig {
-  /** Relative to the root; null when no tsconfig or jsconfig sits above the file. */
-  path: string | null;
-  /** Absolute directory the config sits in, or the root when there is none. */
-  directory: string;
+export interface ResolverOptions {
   options: ts.CompilerOptions;
   cache: ts.ModuleResolutionCache;
   /**
    * The same, for what runs rather than what type-checks: a require() loads
    * code in Node, so a package's "types" condition and declaration files are
-   * no answer to it, and its "node" condition is. noDtsResolution is the resolver's own switch for that, the
-   * one the TypeScript server uses to go to a source definition.
+   * no answer to it, and its "node" condition is. noDtsResolution is the
+   * resolver's own switch for that, the one the TypeScript server uses to go
+   * to a source definition.
    */
   runtime: { options: ts.CompilerOptions; cache: ts.ModuleResolutionCache };
+}
+
+export interface ResolutionConfig extends ResolverOptions {
+  /** Relative to the root; null when no tsconfig or jsconfig sits above the file. */
+  path: string | null;
+  /** Absolute directory the config sits in, or the root when there is none. */
+  directory: string;
+  /** With the path aliases left out, so only baseUrl says where files are. */
+  withoutPaths: ResolverOptions;
 }
 
 export interface AliasMatch {
@@ -77,7 +83,11 @@ export function createConfigLookup(root: string) {
     const problems: string[] = [];
     // Messages name files by absolute path; the root part is local to this machine.
     const describe = (diagnostic: ts.Diagnostic) =>
-      ts.flattenDiagnosticMessageText(diagnostic.messageText, " ").split(`${root}/`).join("");
+      ts
+        .flattenDiagnosticMessageText(diagnostic.messageText, " ")
+        .split(`${root}/`)
+        .join("")
+        .replace(/'(?:[a-z]:)?\/[^']*'/gi, "'a path outside the repository'");
 
     let options: ts.CompilerOptions = {};
     const read = ts.readConfigFile(configAbs, readFile);
@@ -139,13 +149,20 @@ function makeConfig(
   own: ts.CompilerOptions,
 ): ResolutionConfig {
   const options = { ...own, ...RESOLUTION_OVERRIDES };
+  return {
+    path: rel,
+    directory,
+    ...resolverOptions(root, options),
+    withoutPaths: resolverOptions(root, { ...options, paths: undefined }),
+  };
+}
+
+function resolverOptions(root: string, options: ts.CompilerOptions): ResolverOptions {
   // Node's require() matches "require", "node" and "default" in a package's
   // exports, and nothing a tsconfig adds: customConditions are the
   // compiler's, not Node's.
   const runtime = { ...options, noDtsResolution: true, customConditions: ["node"] };
   return {
-    path: rel,
-    directory,
     options,
     cache: ts.createModuleResolutionCache(root, (file) => file, options),
     runtime: { options: runtime, cache: ts.createModuleResolutionCache(root, (file) => file, runtime) },
@@ -186,11 +203,12 @@ export function matchPathAlias(specifier: string, config: ResolutionConfig): Ali
   }
   if (pattern === undefined) return null;
 
-  // TypeScript records which directory the paths were declared relative to,
-  // which differs from the config's own when they come through "extends".
+  // As TypeScript does: from baseUrl when there is one. Without it, from the
+  // directory the paths were declared in, which TypeScript records and which
+  // differs from the config's own when they come through "extends".
   const declaredBase = config.options["pathsBasePath"];
   const base =
-    typeof declaredBase === "string" ? declaredBase : (config.options.baseUrl ?? config.directory);
+    config.options.baseUrl ?? (typeof declaredBase === "string" ? declaredBase : config.directory);
   return {
     pattern,
     candidates: (paths[pattern] ?? []).map((target) =>

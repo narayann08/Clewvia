@@ -3,6 +3,9 @@
 
 import type { Framework, Role } from "./adapters/taxonomy";
 
+/** The files the parser reads. Every other file is counted and reported as skipped. */
+export const SOURCE_EXTENSIONS: readonly string[] = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+
 export const FORMAT_VERSION = 5;
 
 export const EDGE_KINDS = ["import", "re_export", "dynamic_import", "require"] as const;

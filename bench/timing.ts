@@ -5,8 +5,7 @@ import { cpus, totalmem, tmpdir } from "node:os";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { extractArchive } from "@/lib/pipeline/archive";
-import { downloadArchive } from "@/lib/pipeline/github";
+import { downloadRepository } from "@/lib/pipeline/github";
 import { findGaps } from "@/lib/map/coverage";
 import type { RepositoryName } from "@/lib/repository-address";
 import { parseSelection, selectFiles } from "@/parser/index";
@@ -47,12 +46,9 @@ async function measure(repository: RepositoryName & { commit: string }): Promise
   const work = mkdtempSync(path.join(tmpdir(), "clewvia-timing-"));
   try {
     // Downloading and unpacking aren't timed: they measure the network.
-    const tarPath = path.join(work, "archive.tar");
     const root = path.join(work, "repository");
     mkdirSync(root);
-    await downloadArchive(repository, tarPath, repository.commit);
-    const archive = extractArchive(tarPath, root);
-    rmSync(tarPath);
+    const archive = await downloadRepository(repository, root, repository.commit);
     if (archive.commit !== repository.commit) throw new Error(`${label}: asked for ${repository.commit}, got ${archive.commit}`);
 
     let row: Row | null = null;

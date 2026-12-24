@@ -1,6 +1,9 @@
-import { readAnalysis } from "@/lib/analyses";
-import { readConversation, saveConversation } from "@/lib/conversations";
-import { answerQuestion, AskError } from "./agent";
+import { ANALYSED_AGAIN, readAnalysis } from "@/lib/analyses";
+import { createDatabaseClient, takeAllowance } from "@/lib/database";
+import { addToConversation, readConversation } from "@/lib/conversations";
+import { answerQuestion } from "./agent";
+import { withinMemory } from "./conversation";
+import { AskError } from "./errors";
 import type { AskBody, AskEvent } from "./events";
 import { lookupsFor } from "./tools";
 
@@ -14,30 +17,31 @@ import { lookupsFor } from "./tools";
  */
 const RUN_MS = 4 * 60_000;
 
-const REPLACED = "This repository has been analysed again since this page was loaded. Reload to see its map.";
-
-export { AskError };
-
 /** Everything on the way to an answer. Throws an AskError for anything worth saying. The signal ending stops it. */
 export async function ask(body: AskBody, signal: AbortSignal, emit: (event: AskEvent) => void): Promise<void> {
-  const read = await readAnalysis(body.analysisId);
-  if (read === null) throw new AskError("This analysis isn't one this organization can see.");
+  const db = await createDatabaseClient();
+  const read = await readAnalysis(body.analysisId, db);
+  if (read === null) throw new AskError("This analysis isn't one your workspace can see.");
   const { analysis, graph } = read;
-  if (graph === null || analysis.commit_sha !== body.commit) throw new AskError(REPLACED);
+  if (graph === null || analysis.commit_sha !== body.commit) throw new AskError(ANALYSED_AGAIN);
 
-  const turns = await readConversation(analysis.id, analysis.run_id);
+  const conversation = await readConversation(analysis.id, analysis.run_id);
+  // One question is one count, however many lookups and model calls it takes.
+  // Taken last, so a question refused for another reason costs nothing.
+  await takeAllowance(db, "question");
   const selected =
     body.selected === null ? "" : `\n\nSelected on the map: the ${body.selected.kind} \`${body.selected.path}\``;
   const shown = body.pullRequest === null ? "" : `\n\nShown on the map: pull request #${body.pullRequest}`;
   const limit = AbortSignal.timeout(RUN_MS);
 
   const answered = await answerQuestion({
-    history: turns.flatMap((t) => t.messages),
+    history: withinMemory(conversation.turns).flatMap((turn) => turn.messages),
     question: body.question + selected + shown,
     lookUp: lookupsFor({
       graph,
       commit: analysis.commit_sha,
       repository: { owner: analysis.project.owner, name: analysis.project.name },
+      beforePullRequest: () => takeAllowance(db, "pull_request"),
     }),
     signal: AbortSignal.any([signal, limit]),
     emit,
@@ -46,11 +50,10 @@ export async function ask(body: AskBody, signal: AbortSignal, emit: (event: AskE
     throw error;
   });
 
+  // Stopped, or cleared with "New conversation", as the last of it arrived.
+  if (signal.aborted) return;
   try {
-    await saveConversation(analysis.id, analysis.run_id, [
-      ...turns,
-      { question: body.question, selected: body.selected, ...answered },
-    ]);
+    await addToConversation(conversation, { question: body.question, selected: body.selected, ...answered });
   } catch (error) {
     console.error(error);
     throw new AskError("This answer wasn't kept, so the next question won't know about it and a reload won't show it.");

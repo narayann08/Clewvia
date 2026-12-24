@@ -1,9 +1,20 @@
 import type { ChatCompletionFunctionTool } from "openai/resources/chat/completions";
 import type { StoredGraph } from "@/lib/analyses";
 import { PullRequestError, readPullRequest } from "@/lib/pull-request/github";
+import { RefusedError } from "@/lib/refusal";
 import type { RepositoryName } from "@/lib/repository-address";
 import { LOOKUPS, type LookupName } from "./events";
-import { answerLookup, pullRequestReach, type LookupAnswer } from "./lookups";
+import {
+  findFiles,
+  getNeighbours,
+  listFilesByRole,
+  listRoutes,
+  notFound,
+  pullRequestReach,
+  summariseRepository,
+  walkImports,
+  type LookupAnswer,
+} from "./lookups";
 
 // The seven lookups, as the model is offered them, and what runs when it calls
 // one. Every lookup is bound to one analysis's graph before the model is
@@ -82,79 +93,65 @@ export const TOOLS: ChatCompletionFunctionTool[] = LOOKUPS.map((name) => ({
 /** A lookup that couldn't be answered at all, as against one that answered "not found". */
 export class LookupFailed extends Error {}
 
-/** What a lookup was asked, in the words answerLookup takes. Kept so the agent's eval can check what was looked at. */
-export interface Looked {
-  lookup: string;
-  params: URLSearchParams;
-  status: number;
-  body: string;
-}
-
 export interface Analysis {
   graph: StoredGraph;
   /** The commit the map is of. */
   commit: string;
   repository: RepositoryName;
+  /** Called before GitHub is asked for a pull request: the place a daily limit is taken. It throws to refuse. */
+  beforePullRequest: () => Promise<void>;
 }
 
-export type LookUp = (name: LookupName, args: Record<string, unknown>) => Promise<Looked>;
+export type LookUp = (name: LookupName, args: Record<string, unknown>) => Promise<LookupAnswer>;
 
 /**
- * The lookups for one analysis. Pure apart from the one that asks GitHub,
- * which always asks about this analysis's repository: the model names a
- * number, never where.
+ * The lookups for one analysis: the model gives a name and arguments, and the
+ * function of that name runs on this analysis's graph. The arguments are the
+ * model's, so none is trusted to be there or to be the right type. A missing
+ * one is passed on empty, and the lookup answers that.
+ *
+ * Pure apart from the one that asks GitHub, which always asks about this
+ * analysis's repository: the model names a number, never where.
  */
-export function lookupsFor({ graph, commit, repository }: Analysis): LookUp {
+export function lookupsFor(analysis: Analysis): LookUp {
+  const { graph } = analysis;
   return async (name, args) => {
-    const [lookup, params] = request(name, args);
-    let answer: LookupAnswer | null;
-    if (name === "pull_request_reach") {
-      answer = await pullRequest(graph, commit, repository, args.number);
-    } else {
-      answer = answerLookup(graph, lookup, params);
+    const text = (key: string) => (typeof args[key] === "string" ? args[key] : "");
+    switch (name) {
+      case "summarise_repository":
+        return summariseRepository(graph);
+      case "find_files":
+        return findFiles(graph, text("text"));
+      case "list_files_by_role":
+        return listFilesByRole(graph, text("role"));
+      case "get_neighbours":
+        return getNeighbours(graph, text("path"));
+      case "walk_imports":
+        return walkImports(graph, text("path"), text("direction"));
+      case "list_routes":
+        return listRoutes(graph);
+      case "pull_request_reach":
+        return pullRequest(analysis, args.number);
     }
-    if (answer === null) throw new LookupFailed("there is no such lookup");
-    return { lookup, params, status: answer.status, body: JSON.stringify(answer.body) };
   };
 }
 
-/** The model's arguments as answerLookup's question. A missing or wrong one gets the lookup's own answer about it. */
-function request(name: LookupName, args: Record<string, unknown>): [string, URLSearchParams] {
-  const text = (key: string) => (typeof args[key] === "string" ? args[key] : "");
-  switch (name) {
-    case "summarise_repository":
-      return ["summary", new URLSearchParams()];
-    case "find_files":
-      return ["files", new URLSearchParams({ text: text("text") })];
-    case "list_files_by_role":
-      return ["roles", new URLSearchParams({ role: text("role") })];
-    case "get_neighbours":
-      return ["neighbours", new URLSearchParams({ path: text("path") })];
-    case "walk_imports":
-      return ["reach", new URLSearchParams({ path: text("path"), direction: text("direction") })];
-    case "list_routes":
-      return ["routes", new URLSearchParams()];
-    case "pull_request_reach":
-      return ["pull-request", new URLSearchParams({ number: String(args.number) })];
-  }
-}
-
 async function pullRequest(
-  graph: StoredGraph,
-  commit: string,
-  repository: RepositoryName,
+  { graph, commit, repository, beforePullRequest }: Analysis,
   number: unknown,
 ): Promise<LookupAnswer> {
   if (typeof number !== "number" || !Number.isSafeInteger(number) || number < 1) {
-    return { status: 400, body: { error: "Give the pull request's number." } };
+    return notFound("Give the pull request's number.");
   }
   try {
+    await beforePullRequest();
     const { pullRequest } = await readPullRequest(repository, number);
     return pullRequestReach(graph, commit, pullRequest);
   } catch (error) {
+    if (error instanceof RefusedError) throw new LookupFailed("today's limit on reading pull requests is reached, so none can be read until tomorrow");
     if (!(error instanceof PullRequestError)) throw error;
     // No such pull request is an answer the model can act on; GitHub being unreachable isn't.
-    if (error.notFound) return { status: 404, body: { error: error.message } };
+    if (error.notFound) return notFound(error.message);
     throw new LookupFailed(error.message);
   }
 }

@@ -6,6 +6,7 @@ import { readAnalysisProgress } from "@/app/(app)/actions";
 import { connectionText, useProgressChannel } from "@/components/live/use-progress-channel";
 import {
   analysisTopic,
+  isDeletion,
   readProgress,
   STAGE_NAME,
   STAGE_VERB,
@@ -63,6 +64,8 @@ export function RunView({
   const connection = useProgressChannel(
     analysisTopic(analysisId),
     (payload) => {
+      // Deleted by somebody while this watched: read again, there's no such page.
+      if (isDeletion(payload)) return router.refresh();
       const next = readProgress(payload);
       if (next === null) return;
       arrivals.current += 1;
@@ -75,7 +78,9 @@ export function RunView({
       readAnalysisProgress(analysisId).then(
         (now) => {
           setCatchUpFailure(null);
-          if (now !== null && arrivals.current === before) apply(now);
+          // Gone before this was listening.
+          if (now === null) router.refresh();
+          else if (arrivals.current === before) apply(now);
         },
         (error: unknown) => setCatchUpFailure(error instanceof Error ? error.message : String(error)),
       );
@@ -83,7 +88,7 @@ export function RunView({
   );
 
   // A message from the run is the evidence it hasn't stopped.
-  const state: RunState = progress.status === "running" && stale && !heardLive ? "stale" : progress.status;
+  const state: RunState = progress.status === "running" && stale && !heardLive ? "stalled" : progress.status;
   const reached = STAGES.indexOf(progress.stage);
 
   return (
@@ -119,13 +124,13 @@ export function RunView({
           Failed while {STAGE_VERB[progress.stage]}: {progress.message ?? "no reason was recorded."}
         </p>
       )}
-      {state === "stale" && (
+      {state === "stalled" && (
         <p className="pt-6 leading-6 text-fail">
-          Still marked {STAGE_VERB[progress.stage]} more than {STALE_AFTER_MS / 60_000} minutes after it started. A
-          run that size takes less, so the process running it has most likely stopped.
+          Still {STAGE_VERB[progress.stage]} more than {STALE_AFTER_MS / 60_000} minutes after it started. Runs take less
+          than that, so this one has most likely stopped.
         </p>
       )}
-      {(state === "failed" || state === "stale") && (
+      {(state === "failed" || state === "stalled") && (
         <div className="pt-4">
           <RerunButton analysisId={analysisId} runId={runId} />
         </div>

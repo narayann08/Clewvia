@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { rerunAnalysis } from "@/app/(app)/actions";
 import { OUTLINED } from "@/components/button";
+import { RefusalNote } from "@/components/refusal";
 
 // Running an analysis again is asked for here, from the analysis, never by
 // pasting its address again. It names the run the page is showing, so a page
@@ -35,10 +36,13 @@ function RerunForm({ analysisId, runId, label }: { analysisId: string; runId: st
       <button type="submit" disabled={pending} className={OUTLINED}>
         {pending ? "Starting…" : label}
       </button>
-      {state !== null && (
+      {state !== null && "error" in state && (
         <span className="text-[13px] leading-5 text-fail" title={state.error}>
           {state.error}
         </span>
+      )}
+      {state !== null && "refused" in state && (
+        <RefusalNote refusal={state.refused} doing="Running it again" className="max-w-96 text-[12px] leading-4" />
       )}
     </form>
   );

@@ -500,6 +500,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      take_allowance: { Args: { p_kind: string }; Returns: undefined }
     }
     Enums: {
       analysis_stage: "fetch" | "select" | "parse" | "store"

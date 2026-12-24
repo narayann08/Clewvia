@@ -70,6 +70,14 @@ export function organizationTopic(orgId: string): string {
   return `organization:${orgId}`;
 }
 
+/**
+ * Whether a broadcast says an analysis was deleted: published once, on both
+ * channels. It has no status, so readProgress takes it for nothing.
+ */
+export function isDeletion(payload: unknown): boolean {
+  return typeof payload === "object" && payload !== null && Reflect.get(payload, "deleted") === true;
+}
+
 export function readOrganizationProgress(payload: unknown): AnalysisProgress | null {
   const progress = readProgress(payload);
   if (progress === null || typeof payload !== "object" || payload === null) return null;

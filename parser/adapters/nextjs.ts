@@ -4,6 +4,7 @@ import type { Route, RouteGap, SkippedFile } from "../contract";
 import type { Adapter } from "./index";
 import { reactRole } from "./react";
 import { bare, boundNames, lineOf, literalString, literalStrings, moduleDirectives, parseSyntax, rootDependsOn } from "./syntax";
+import { walkTree } from "../tree";
 import type { Role } from "./taxonomy";
 
 // Next.js conventions, as its own documentation lists them. Where a file sits
@@ -494,9 +495,8 @@ function exportedConfig(tree: ts.SourceFile): Followed {
       if (returned === null) unfollowed(node, "exports a function that builds its config, which isn't followed");
       else found.push({ ok: true, value: returned });
     }
-    ts.forEachChild(node, visit);
   };
-  visit(tree);
+  walkTree(tree, visit);
   if (found.length === 0) return { ok: false, line: null, detail: "exports no config that's found here" };
   // Something that can't be followed says why, rather than being counted as one more export.
   const unread = found.find((f) => !f.ok);
@@ -638,9 +638,8 @@ function configReader(tree: ts.SourceFile, found: Map<Key, Site[]>) {
         use = { line: lineOf(tree, node), detail: `uses ${node.text} other than as the config it exports, and what that does to it isn't followed` };
         return;
       }
-      ts.forEachChild(node, visit);
     };
-    visit(tree);
+    walkTree(tree, visit);
     return use;
   };
 

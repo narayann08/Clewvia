@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
-import { COLUMN, SiteFooter, SiteHeader } from "@/components/site";
+import { SiteFooter } from "@/components/footer";
+import { CONTACT } from "@/components/operator";
+import { COLUMN, SiteHeader } from "@/components/site";
 
-// Who runs Clewvia and how to reach them, in one place, for both legal pages.
-
-export const OPERATOR = "Naransing Darabr";
-export const CONTACT = "clewvia@narayann.me";
 /** The day the current wording was written. Change it with the wording. */
-export const UPDATED = "17 December 2026";
+export const UPDATED = "24 December 2026";
 
 export function Mail() {
   return (

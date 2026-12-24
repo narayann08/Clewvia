@@ -10,7 +10,9 @@ import { PAGE } from "@/components/page";
 // the HTML rather than streaming a placeholder first.
 export const instant = false;
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<"/">) {
+  // From /start: what somebody typed on the landing page, waiting for a press.
+  const { repository } = await searchParams;
   const [{ analyses, readAt }, { sessionClaims }, orgId] = await Promise.all([
     listAnalyses(),
     auth(),
@@ -28,7 +30,7 @@ export default async function DashboardPage() {
         workspace={orgName ?? null}
         limited={analyses.length === ANALYSIS_LIST_LIMIT ? `Showing the ${ANALYSIS_LIST_LIMIT} most recent.` : null}
       >
-        <StartForm />
+        <StartForm address={typeof repository === "string" ? repository : ""} />
       </AnalysisTable>
     </main>
   );

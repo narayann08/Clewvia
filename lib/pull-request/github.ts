@@ -143,9 +143,11 @@ function statusOf(status: string): ChangeStatus {
 async function call(url: string, what: string): Promise<unknown> {
   const token = process.env.GITHUB_TOKEN?.trim();
   if (!token) {
-    throw new PullRequestError(
-      "Pull requests need GITHUB_TOKEN in .env.local: a fine-grained GitHub token with public repositories, read-only. Restart after setting it.",
+    // What to do about it is for whoever runs the server, not whoever reads the page.
+    console.error(
+      "Pull requests need GITHUB_TOKEN: a fine-grained GitHub token with public repositories, read-only. Set it, then restart.",
     );
+    throw new PullRequestError("Pull requests can't be read: this server has no GitHub token.");
   }
   let response: Response;
   try {
@@ -164,9 +166,9 @@ async function call(url: string, what: string): Promise<unknown> {
   if (response.status === 404) {
     throw new PullRequestError(`GitHub has no pull request ${what.replace(/'s files$/, "")} in this repository.`, true);
   }
-  if (response.status === 401) throw new PullRequestError("GitHub turned down GITHUB_TOKEN. It may have expired.");
+  if (response.status === 401) throw new PullRequestError("GitHub turned down this server's token. It may have expired.");
   if (response.status === 403 || response.status === 429) {
-    throw new PullRequestError(`GitHub is limiting requests for this token just now (${response.status}). Try again later.`);
+    throw new PullRequestError(`GitHub is limiting this server's requests just now (${response.status}). Try again later.`);
   }
   if (!response.ok) throw new PullRequestError(`GitHub answered ${response.status} when asked for ${what}.`);
   return response.json();

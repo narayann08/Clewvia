@@ -2,6 +2,8 @@
 // a line. Nothing of the model's own traffic reaches the browser unless it's
 // one of these.
 
+import type { Refusal } from "../refusal";
+
 export const LOOKUPS = [
   "summarise_repository",
   "find_files",
@@ -29,7 +31,9 @@ export type AskEvent =
   | { type: "text"; message: string; text: string }
   | { type: "answer"; text: string }
   /** The question ended without an answer. */
-  | { type: "error"; error: string };
+  | { type: "error"; error: string }
+  /** It wasn't asked: a daily limit, or the demo. Nothing reached the model. */
+  | { type: "refused"; refusal: Refusal };
 
 export interface AskBody {
   analysisId: string;

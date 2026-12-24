@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EXTRACTS_ROUTES, FRAMEWORK_NAME, type Framework } from "@/parser/adapters/taxonomy";
 import type { Edge, ParsedFile, Route, RouteGap } from "@/parser/contract";
 import { categoryName, categoryOf, countCategories, swatchClass } from "@/lib/map/categories";
@@ -16,6 +16,7 @@ import type { Selection } from "@/lib/map/view";
 import type { Labelling } from "@/lib/labels";
 import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
 import { ChevronIcon } from "@/components/icons";
+import { RefusalNote } from "@/components/refusal";
 import type { ShownTurn } from "@/lib/agent/conversation";
 import { AskPanel, useConversation } from "./ask";
 import { Explanation, useExplanations } from "./explanation";
@@ -76,6 +77,13 @@ function usePathLinks(): PaneLinks {
   return links;
 }
 
+/** The demo, seen by someone who can't change it. */
+export interface Demo {
+  signedIn: boolean;
+  /** What already has an explanation, which is all of them a visitor can read. */
+  explained: Subject[];
+}
+
 export interface DetailPaneProps extends PathLinks {
   analysisId: string;
   /** The run that drew the map. */
@@ -83,7 +91,10 @@ export interface DetailPaneProps extends PathLinks {
   commit: string;
   labelled: string[];
   labelling: Labelling | null;
-  tracing: boolean;
+  /** Null in the demo. */
+  tracing: boolean | null;
+  /** Set when this is the demo: read only. */
+  demo: Demo | null;
   /** This person's conversation about this map so far. */
   askedBefore: ShownTurn[];
   /** Opens a folder on the map and selects it. */
@@ -98,6 +109,8 @@ export interface DetailPaneProps extends PathLinks {
   routesNotExtracted: RouteGap[];
   folding: Folding;
   selection: Selection;
+  /** What the address named, when it isn't on this map. */
+  missing: string | null;
   /** The pull request on the map, placed, and its reach. */
   pullRequest: ShownPullRequest | null;
 }
@@ -115,6 +128,7 @@ export function DetailPane({
   labelled,
   labelling,
   tracing,
+  demo,
   askedBefore,
   openFolder,
   repository,
@@ -125,6 +139,7 @@ export function DetailPane({
   routesNotExtracted,
   folding,
   selection,
+  missing,
   hovered,
   select,
   hover,
@@ -149,6 +164,15 @@ export function DetailPane({
   const [asking, setAsking] = useState(false);
   const conversation = useConversation(analysisId, commit, askedBefore);
 
+  // On a phone the pane scrolls with the page, so a file picked from far down
+  // it would leave its own heading out of sight above. Beside the map, never.
+  const pane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const page = pane.current?.parentElement;
+    if (asking || pane.current === null || page == null) return;
+    if (pane.current.getBoundingClientRect().top < page.getBoundingClientRect().top) pane.current.scrollIntoView();
+  }, [selection, asking]);
+
   const summary = useMemo(() => summarise(files), [files]);
   const byModel = useMemo(() => new Set(labelled), [labelled]);
   const folders = useMemo(() => new Set(folding.groups.map((g) => g.folder)), [folding]);
@@ -165,18 +189,44 @@ export function DetailPane({
   const extractsRoutes = EXTRACTS_ROUTES[adapter];
   const places = { files: fileAt, folders };
   const mapLinks = { hovered, select, hover, openFolder };
-  const explanation = (subject: Subject) => (
-    <Explanation
-      subject={subject}
-      held={explanations.held(subject)}
-      ask={() => explanations.ask(subject)}
-      analysisId={analysisId}
-      runId={runId}
-      places={places}
-      links={mapLinks}
-      tracing={tracing}
-    />
+  // One press from the list to the words: there's nothing to ask for, since
+  // it's already written.
+  const readExplained = (subject: Subject) => {
+    setTab("explanation");
+    if (subject.kind === "file") select(subject.path);
+    else openFolder(subject.path);
+    const { explained, pending } = explanations.held(subject);
+    if (explained === null && !pending) void explanations.ask(subject);
+  };
+  const explained = demo !== null && demo.explained.length > 0 && (
+    <Section title="Explained by AI" total={demo.explained.length}>
+      <Note>Already written, so they open without an account.</Note>
+      <ExplainedList subjects={demo.explained} read={readExplained} />
+    </Section>
   );
+  const explanation = (subject: Subject) =>
+    // The server refuses it too. Said here so that nobody presses a button to find out.
+    demo !== null && !demo.explained.some((e) => e.kind === subject.kind && e.path === subject.path) ? (
+      <>
+        <RefusalNote
+          refusal={{ reason: "demo", signedIn: demo.signedIn }}
+          doing={`This ${subject.kind} has no explanation in the demo. Writing a new one`}
+          className="px-4 py-3 text-[13px] leading-5"
+        />
+        {explained}
+      </>
+    ) : (
+      <Explanation
+        subject={subject}
+        held={explanations.held(subject)}
+        ask={() => explanations.ask(subject)}
+        analysisId={analysisId}
+        runId={runId}
+        places={places}
+        links={mapLinks}
+        tracing={tracing}
+      />
+    );
 
   let body: ReactNode;
   if (selection === null && pullRequest !== null) {
@@ -215,6 +265,12 @@ export function DetailPane({
           </p>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          {missing !== null && (
+            <p role="status" className="border-t border-line bg-raised px-4 py-3 text-[13px] leading-5">
+              The link names <span className="font-mono text-[12px] break-all">{missing}</span>, which isn&apos;t on this
+              map. It may have been moved or removed since.
+            </p>
+          )}
           <div className="grid grid-cols-3 border-y border-line">
             <Tile label="Files" value={count.format(summary.files)} />
             {/* Links between files, so no "not followed" here: what wasn't
@@ -240,7 +296,8 @@ export function DetailPane({
               declarations) identified files by name.
             </p>
           )}
-          <LabellingNote labelling={labelling} />
+          <LabellingNote labelling={labelling} canRun={demo === null} />
+          {explained}
           <Section title="Most depended on" total={summary.imported.length} unit="imported by">
             <PathList
               paths={imported.map((f) => [f.path, f.fanIn])}
@@ -355,11 +412,15 @@ export function DetailPane({
   }
 
   return (
-    <aside aria-label="Details" className="flex min-h-0 flex-col overflow-hidden border-l border-line bg-panel max-md:border-t max-md:border-l-0">
+    <aside
+      ref={pane}
+      aria-label="Details"
+      className="flex min-h-0 flex-col overflow-hidden border-l border-line bg-panel max-md:min-h-[100cqh] max-md:overflow-visible max-md:border-t max-md:border-l-0"
+    >
       <PathLinksContext
         value={{ hovered, select, hover, swatch: (path) => swatchClass(adapter, categoryOf(roleOf(path))) }}
       >
-        <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
+        <div className="flex h-12 shrink-0 items-center border-b border-line px-4 max-md:sticky max-md:top-0 max-md:z-10 max-md:bg-panel">
           <div role="group" aria-label="This pane shows" className={`${TRAY} w-full`}>
             {[
               { name: "Details", on: !asking },
@@ -369,7 +430,11 @@ export function DetailPane({
                 key={name}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setAsking(name === "Ask")}
+                onClick={() => {
+                  setAsking(name === "Ask");
+                  // On a phone, a whole screen of it. Beside the map it's all in sight already.
+                  pane.current?.scrollIntoView();
+                }}
                 className={`${CHOICE} flex-1 ${on ? CHOICE_ON : CHOICE_OFF}`}
               >
                 {name}
@@ -392,6 +457,7 @@ export function DetailPane({
             pullRequest={pullRequest?.pullRequest.number ?? null}
             places={places}
             links={mapLinks}
+            demo={demo}
           />
         </div>
       </PathLinksContext>
@@ -501,7 +567,7 @@ function PullRequestBody({
             )}
             <ul className="text-[12px]">
               {placed.drawn.map(({ change, path }) => (
-                <ChangedRow key={change.path} path={path} status={describeStatus(change)} />
+                <ChangedRow key={change.path} path={path} status={describeStatus(change, path)} />
               ))}
             </ul>
           </Section>
@@ -513,14 +579,14 @@ function PullRequestBody({
                   <li key={change.path} className="px-4 py-1 leading-4">
                     <span className="font-mono break-all">{change.path}</span>
                     <span className="block text-ink-muted">
-                      {describeStatus(change)}; {describeNotDrawn(reason)}
+                      {describeStatus(change, change.path)}; {describeNotDrawn(reason)}
                     </span>
                   </li>
                 ))}
               </ul>
             </Section>
           )}
-          <Section title="Import the changed files" total={reached.length} unit="steps">
+          <Section title="Files importing the changed ones" total={reached.length} unit="steps">
             <Note>
               Every file that imports a changed file, up to {REACH_DEPTH} imports away, on the map as analysed. Changed
               files aren&apos;t counted again, and an import the pull request adds isn&apos;t on the map.
@@ -554,7 +620,7 @@ function ChangedRow({ path, status }: { path: string; status: string }) {
       >
         <span aria-hidden className={`size-2 shrink-0 rounded-xs ${swatch(path)}`} />
         <span className="flex min-w-0 font-mono">
-          <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
+          <span className="min-w-0 shrink-[100000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
           <span className="min-w-0 truncate">{path.slice(slash + 1)}</span>
         </span>
         <span className="ml-auto min-w-0 shrink truncate pl-2 text-ink-muted" title={status}>
@@ -566,9 +632,13 @@ function ChangedRow({ path, status }: { path: string; status: string }) {
 }
 
 /** What the model did about the files no convention names, and what it didn't. */
-function LabellingNote({ labelling }: { labelling: Labelling | null }) {
+function LabellingNote({ labelling, canRun }: { labelling: Labelling | null; canRun: boolean }) {
   if (labelling === null) {
-    return <Note>This map was stored before AI labelled the files no convention names. Run it again to label them.</Note>;
+    return (
+      <Note>
+        This map was stored before AI labelled the files no convention names.{canRun && " Run it again to label them."}
+      </Note>
+    );
   }
   const { asked, labelled, declined, failure } = labelling;
   if (asked === 0) return null;
@@ -581,8 +651,8 @@ function LabellingNote({ labelling }: { labelling: Labelling | null }) {
       </Note>
       {unanswered > 0 && (
         <Note>
-          {count.format(unanswered)} got no answer{failure === null ? "" : `: ${failure}`}. Run it again to ask about
-          those.
+          {count.format(unanswered)} got no answer{failure === null ? "" : `: ${failure}`}.
+          {canRun && " Run it again to ask about those."}
         </Note>
       )}
     </div>
@@ -800,7 +870,41 @@ function MoreRow({ more, onMore, indent }: { more: number; onMore?(): void; inde
   );
 }
 
-function PathRow({ path, n, way }: { path: string; n?: number; way?: "in" | "out" }) {
+/** What a demo visitor can read an explanation of: folders, then files. */
+function ExplainedList({ subjects, read }: { subjects: readonly Subject[]; read(subject: Subject): void }) {
+  return (
+    <ul className="text-[12px]">
+      {subjects.map((subject) =>
+        subject.kind === "file" ? (
+          <PathRow key={subject.path} path={subject.path} open={() => read(subject)} />
+        ) : (
+          <li key={`${subject.path}/`}>
+            <button
+              type="button"
+              onClick={() => read(subject)}
+              className="ring-inside flex h-7 w-full items-center pr-4 pl-8 text-left hover:bg-raised"
+            >
+              <span className="min-w-0 truncate font-mono">{subject.path}/</span>
+            </button>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+function PathRow({
+  path,
+  n,
+  way,
+  open,
+}: {
+  path: string;
+  n?: number;
+  way?: "in" | "out";
+  /** What a press does, when it's more than selecting the file. */
+  open?(): void;
+}) {
   const { hovered, select, hover, swatch } = usePathLinks();
   const slash = path.lastIndexOf("/");
   return (
@@ -808,15 +912,16 @@ function PathRow({ path, n, way }: { path: string; n?: number; way?: "in" | "out
       <button
         type="button"
         title={path}
-        onClick={() => select(path)}
+        onClick={open ?? (() => select(path))}
         onPointerEnter={() => hover(path)}
         onPointerLeave={() => hover(null)}
         className={`ring-inside flex h-7 w-full items-center gap-2 px-4 text-left ${hovered(path) ? "bg-raised" : "hover:bg-raised"}`}
       >
         <span aria-hidden className={`size-2 shrink-0 rounded-xs ${swatch(path)}`} />
-        {/* The folder gives way before the file name does. */}
+        {/* The folder gives way before the file name does. By this much, because a name even a fraction of a pixel
+            short loses its last letters to an ellipsis. */}
         <span className="flex min-w-0 font-mono">
-          <span className="min-w-0 shrink-[1000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
+          <span className="min-w-0 shrink-[100000] truncate text-ink-muted">{path.slice(0, slash + 1)}</span>
           <span className="min-w-0 truncate">{path.slice(slash + 1)}</span>
         </span>
         {n !== undefined && (

@@ -1,10 +1,11 @@
 // pnpm eval:agent    does the agent look things up instead of hedging, and keep quiet about how it works?
 
 import { run } from "./setup";
-import { AnsweredUnlooked, answerQuestion } from "@/lib/agent/agent";
+import { answerQuestion, type Looked } from "@/lib/agent/agent";
 import type { SavedMessage } from "@/lib/agent/conversation";
+import { AnsweredUnlooked } from "@/lib/agent/errors";
 import type { LookupName } from "@/lib/agent/events";
-import { lookupsFor, type LookUp, type Looked } from "@/lib/agent/tools";
+import { lookupsFor, type LookUp } from "@/lib/agent/tools";
 import { neighbourIndex, type Neighbours } from "@/lib/map/details";
 import { checkAnswer, checkUnreadRoutes, checkVerdict } from "./agent-checks";
 import { parsePinned, type Pinned } from "./repository";
@@ -81,8 +82,8 @@ function choice(turn: Turn): string | null {
 /** The files named in the answer before whose imports it went on to look at. */
 function taken({ looked, before }: Turn): string[] {
   const paths = looked
-    .filter((l) => l.status === 200 && (l.lookup === "reach" || l.lookup === "neighbours"))
-    .map((l) => l.params.get("path") ?? "");
+    .filter((l) => l.found && (l.lookup === "walk_imports" || l.lookup === "get_neighbours"))
+    .map((l) => (typeof l.args.path === "string" ? l.args.path : ""));
   return [...new Set(paths)].filter((path) => path !== "" && before.includes(path));
 }
 
@@ -106,6 +107,8 @@ run(async () => {
     graph: { result, labelled: [], labelling: null, notExtracted },
     commit: REPOSITORY.commit,
     repository: { owner: REPOSITORY.owner, name: REPOSITORY.name },
+    // Nobody is signed in here, so there's no day's allowance to take from.
+    beforePullRequest: async () => {},
   });
   await askAll(lookUp, around);
 });
@@ -124,8 +127,8 @@ async function askAll(lookUp: LookUp, around: ReadonlyMap<string, Neighbours>): 
       const check = (answer: string): Checked => {
         // Only what was found. "Not on this map" repeats the path it was asked for, which would vouch for an invented one.
         const shown = looked
-          .filter((l) => l.status === 200)
-          .map((l) => l.body)
+          .filter((l) => l.found)
+          .map((l) => l.content)
           .join("\n");
         const turn: Turn = { answer, looked: looked.slice(from), before, around };
         return { failures: [...checkAnswer(answer, shown), ...checkUnreadRoutes(answer), ...question.expect(turn)], note: question.note?.(turn) ?? null };
@@ -195,7 +198,7 @@ async function askOne({ question, history, lookUp, looked }: Asking, check: (ans
 /** Google's quota message is a page long. Which limit is the part worth reading. */
 function reason(message: string): string {
   if (!/\b429\b|limit/.test(message)) return message.slice(0, 300);
-  if (/per minute/i.test(message)) return "Google's limit of calls a minute was reached. Run this again in a minute.";
+  if (/requests a minute/i.test(message)) return "Google's limit of calls a minute was reached. Run this again in a minute.";
   return "Google's limit for the agent's model is used up. Run this again once it resets.";
 }
 

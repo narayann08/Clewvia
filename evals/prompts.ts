@@ -41,6 +41,8 @@ const FILES: readonly (Pinned & { paths: readonly string[] })[] = [
   },
 ];
 
+const EVAL_TIME_LIMIT = 180_000;
+
 const VERSIONS = ["current", "retired"] as const;
 type Version = (typeof VERSIONS)[number];
 
@@ -82,7 +84,10 @@ function answer({ question, repository }: Item, version: Version, model: string)
     version === "current"
       ? question
       : { ...question, instructions: RETIRED_FILE_INSTRUCTIONS, key: contentKey([RETIRED_FILE_INSTRUCTIONS, question.key]) };
-  return explain(asked, repository, repository.commit, cache, model);
+  // The developer's own run from a terminal, not the app: no workspace's limit
+  // applies, and nobody is waiting on one answer, so it gets three minutes. At
+  // the app's 60 seconds, the retired prompt on nodemailer.js never finished.
+  return explain(asked, repository, repository.commit, cache, async () => {}, model, EVAL_TIME_LIMIT);
 }
 
 /** Named after its contents, so two experiments on one dataset were always asked the same things. */
@@ -118,9 +123,9 @@ run(async () => {
   console.log(`${items.length} files, each explained by ${model} under both prompts, then judged by ${JUDGE}.`);
   for (const item of items) {
     for (const version of VERSIONS) {
-      const { body, cached, notStored } = await answer(item, version, model);
+      const { body, cached, stored } = await answer(item, version, model);
       // The experiment would have to ask again, and could reach the daily limit half way.
-      if (notStored !== null) throw new Error(`The answer about ${item.question.subject} couldn't be kept: ${notStored}`);
+      if (!stored) throw new Error(`The answer about ${item.question.subject} couldn't be kept. The reason is above.`);
       const { score } = await judge(item.question.subject, item.shown, body);
       console.log(`  ${version.padEnd(8)} ${item.question.subject}: ${percent(score)}${cached ? " (already written)" : ""}`);
     }

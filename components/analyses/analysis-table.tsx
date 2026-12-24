@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { connectionText, useProgressChannel } from "@/components/live/use-progress-channel";
 import type { AnalysisListItem } from "@/lib/analyses";
-import { isStale, organizationTopic, readOrganizationProgress, type Progress } from "@/lib/progress";
+import { isDeletion, isStale, organizationTopic, readOrganizationProgress, type Progress } from "@/lib/progress";
+import { DeleteAnalysis } from "./delete-analysis";
+import { StartExample } from "./start-form";
 import { Absent, LABEL_TONE, STATE_MARK, StageTrack, stateLabel, When, type RunState } from "./status";
 
 /** What a row says now: as read, or as its organization's channel has since said. */
@@ -21,12 +23,20 @@ interface Heard {
   n: number;
 }
 
-const STATE_ORDER: readonly RunState[] = ["running", "stale", "complete", "failed"];
+// Somewhere to start, for a workspace with nothing in it: the ones in the
+// demo, each showing a different framework's conventions.
+const EXAMPLES = [
+  { repository: "shadcn-ui/taxonomy", framework: "Next.js" },
+  { repository: "pmndrs/zustand", framework: "React" },
+  { repository: "hagopj13/node-express-boilerplate", framework: "Express" },
+] as const;
+
+const STATE_ORDER: readonly RunState[] = ["running", "stalled", "complete", "failed"];
 
 // The dashboard's rows, kept current by the organization's channel. A stage
 // moving inside a run the page already shows is written straight into its
 // row. Anything the rows as read can't hold (a run starting, a run ending,
-// an analysis the page hasn't seen) reads the rows again, once.
+// an analysis the page hasn't seen, one deleted) reads the rows again, once.
 export function AnalysisTable({
   analyses,
   readAt,
@@ -66,6 +76,9 @@ export function AnalysisTable({
   // message restarts it.
   const [lastHeard, setLastHeard] = useState<ReadonlyMap<string, number>>(() => new Map());
 
+  /** The repository last deleted from here, said under the rows. */
+  const [deleted, setDeleted] = useState<string | null>(null);
+
   function readRowsAgain() {
     setAskedAfter(arrivals.current);
     router.refresh();
@@ -74,6 +87,7 @@ export function AnalysisTable({
   const connection = useProgressChannel(
     organizationTopic(orgId),
     (payload) => {
+      if (isDeletion(payload)) return readRowsAgain();
       const message = readOrganizationProgress(payload);
       if (message === null) return;
       const { analysis, ...progress } = message;
@@ -99,7 +113,7 @@ export function AnalysisTable({
       message: item.status === "failed" ? item.error : item.message,
     };
     // Heard from since it was read, so not stopped, whatever its age.
-    const state = live === undefined && isStale(item.status, item.started_at, readAt) ? "stale" : progress.status;
+    const state = live === undefined && isStale(item.status, item.started_at, readAt) ? "stalled" : progress.status;
     return { item, progress, state };
   });
 
@@ -137,13 +151,24 @@ export function AnalysisTable({
               <th className="h-10 px-5 font-normal max-md:hidden">Commit</th>
               <th className="h-10 px-5 text-right font-normal max-md:hidden">Started</th>
               <th className="h-10 px-5 text-right font-normal max-md:hidden">Finished</th>
+              <th className="h-10 w-12">
+                <span className="sr-only">Delete</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-12 text-center text-ink-muted">
-                  Nobody in this organization has analysed a repository yet.
+                <td colSpan={6} className="px-5 py-10 text-ink-muted max-md:px-3">
+                  <p>Nothing here yet. Paste a public repository above, or start with one of these:</p>
+                  <ul className="flex flex-col items-start gap-1 pt-3">
+                    {EXAMPLES.map(({ repository, framework }) => (
+                      <li key={repository} className="wrap-anywhere">
+                        <StartExample repository={repository} />{" "}
+                        <span className="pl-1 text-[13px]">{framework}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </td>
               </tr>
             ) : (
@@ -174,6 +199,14 @@ export function AnalysisTable({
                   <td className="px-5 py-3 text-right whitespace-nowrap text-ink-muted tabular-nums max-md:hidden">
                     {item.finished_at ? <When timestamp={item.finished_at} now={readAt} /> : <Absent />}
                   </td>
+                  <td className="py-1.5 pr-2">
+                    <DeleteAnalysis
+                      analysisId={item.id}
+                      repository={`${item.project.owner}/${item.project.name}`}
+                      running={state === "running"}
+                      onDeleted={() => setDeleted(`${item.project.owner}/${item.project.name}`)}
+                    />
+                  </td>
                 </tr>
               ))
             )}
@@ -185,6 +218,7 @@ export function AnalysisTable({
         <p className={connection.state === "down" ? "text-fail" : ""}>
           {limited !== null && <>{limited} </>}
           {connectionText(connection)}
+          <span role="status">{deleted !== null && <> · Deleted {deleted}</>}</span>
         </p>
         {/* The track's own key, and how many rows are in each state. */}
         <ul className="flex items-center gap-5">

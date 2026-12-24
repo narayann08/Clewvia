@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { ArrowIcon, CheckIcon, RepositoryIcon } from "@/components/icons";
 import { parseRepositoryAddress } from "@/lib/repository-address";
 
-const FACTS = ["Any public repository", "TypeScript and JavaScript", "Sign in, then it runs"];
+const FACTS = ["Any public repository", "TypeScript and JavaScript", "Sign in, then run it"];
 
 // An ordinary form that goes to /start, so the repository travels in the URL
 // through sign-in. A mistake is caught here, before anyone is asked to sign in.

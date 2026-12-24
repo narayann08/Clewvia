@@ -12,6 +12,8 @@ import { startConversationAgain } from "@/app/(app)/actions";
 import type { ShownTurn } from "@/lib/agent/conversation";
 import type { Places } from "@/lib/explain/format";
 import { FILLED, OUTLINED } from "@/components/button";
+import type { Refusal } from "@/lib/refusal";
+import { RefusalNote } from "@/components/refusal";
 import { Body, type MapLinks } from "./explanation";
 
 // Asking the agent about this map. Every lookup it makes is listed as it
@@ -33,9 +35,11 @@ interface Turn {
   answer: string | null;
   /** Why there's no answer. */
   ended: { text: string; failed: boolean } | null;
+  /** It wasn't asked at all. */
+  refused: Refusal | null;
 }
 
-const isRunning = (turn: Turn) => turn.answer === null && turn.ended === null;
+const isRunning = (turn: Turn) => turn.answer === null && turn.ended === null && turn.refused === null;
 
 /**
  * The conversation about this map. Held by the pane, above which side of it is
@@ -45,7 +49,7 @@ const isRunning = (turn: Turn) => turn.answer === null && turn.ended === null;
  */
 export function useConversation(analysisId: string, commit: string, askedBefore: ShownTurn[]) {
   const [turns, setTurns] = useState<Turn[]>(() =>
-    askedBefore.map((turn, i) => ({ ...turn, id: i - askedBefore.length, draft: null, ended: null })),
+    askedBefore.map((turn, i) => ({ ...turn, id: i - askedBefore.length, draft: null, ended: null, refused: null })),
   );
   /** Why "New conversation" didn't clear what the server kept. */
   const [notCleared, setNotCleared] = useState<string | null>(null);
@@ -73,7 +77,7 @@ export function useConversation(analysisId: string, commit: string, askedBefore:
         setTurns((all) => all.map((turn) => (turn.id === id ? change(turn) : turn)));
       const end = (text: string, failed = true) =>
         update((turn) => (isRunning(turn) ? { ...turn, draft: null, ended: { text, failed } } : turn));
-      setTurns((all) => [...all, { id, question, selected, steps: [], draft: null, answer: null, ended: null }]);
+      setTurns((all) => [...all, { id, question, selected, steps: [], draft: null, answer: null, ended: null, refused: null }]);
       setWriting("");
 
       try {
@@ -143,6 +147,8 @@ function heard(turn: Turn, event: AskEvent): Turn {
       return { ...turn, draft: null, answer: event.text };
     case "error":
       return { ...turn, draft: null, ended: { text: event.error, failed: true } };
+    case "refused":
+      return { ...turn, draft: null, refused: event.refusal };
   }
 }
 
@@ -167,8 +173,11 @@ export function AskPanel({
   pullRequest,
   places,
   links,
+  demo,
 }: {
   conversation: Conversation;
+  /** In the demo nothing is asked: the panel says so in place of the question box. */
+  demo: { signedIn: boolean } | null;
   selected: AskBody["selected"];
   /** The pull request shown on the map, which "this pull request" means. */
   pullRequest: number | null;
@@ -179,8 +188,18 @@ export function AskPanel({
   const log = useRef<HTMLDivElement>(null);
   // Follows the answer down only for somebody already at the bottom.
   const atBottom = useRef(true);
+  const counted = useRef(turns.length);
   useEffect(() => {
-    if (atBottom.current && log.current !== null) log.current.scrollTop = log.current.scrollHeight;
+    const added = turns.length > counted.current;
+    counted.current = turns.length;
+    if (!atBottom.current || log.current === null) return;
+    log.current.scrollTop = log.current.scrollHeight;
+    // On a phone it's the page that scrolls. A new question is brought up, and
+    // followed until its answer fills the screen or it's scrolled away from.
+    const last = log.current.lastElementChild;
+    if (last !== null && (added || last.getBoundingClientRect().top < window.innerHeight)) {
+      last.scrollIntoView({ block: "nearest" });
+    }
   }, [turns]);
 
   const question = writing.trim();
@@ -214,71 +233,80 @@ export function AskPanel({
         ))}
       </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-        className="shrink-0 border-t border-line px-4 py-3"
-      >
-        <p className="truncate pb-2 text-[12px] leading-4 text-ink-muted" title={selected?.path}>
-          {selected === null ? (
-            "Nothing selected on the map."
-          ) : (
-            <>
-              Selected: <span className="font-mono text-ink">{nameOf(selected)}</span>
-            </>
-          )}
-          {pullRequest !== null && (
-            <>
-              {" "}
-              Pull request <span className="font-mono text-ink">#{pullRequest}</span> shown.
-            </>
-          )}
-        </p>
-        <textarea
-          aria-label="Question"
-          value={writing}
-          rows={3}
-          maxLength={MOST_QUESTION_CHARS}
-          placeholder="Where is authentication handled?"
-          onChange={(e) => setWriting(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter also picks a word in an input method; that isn't sending.
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+      {demo !== null ? (
+        <RefusalNote
+          refusal={{ reason: "demo", signedIn: demo.signedIn }}
+          doing="Asking about a map"
+          className="shrink-0 border-t border-line px-4 py-3 text-[13px] leading-5"
+        />
+      ) : (
+        <form
+          onSubmit={(e) => {
             e.preventDefault();
             send();
           }}
-          className="block w-full resize-none rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] leading-5"
-        />
-        <div className="flex items-center gap-2 pt-2 text-[13px]">
-          {running ? (
-            <button type="button" onClick={conversation.stop} className={OUTLINED}>
-              Stop
-            </button>
-          ) : (
-            <button type="submit" disabled={question === ""} className={FILLED}>
-              Ask
-            </button>
-          )}
-          {turns.length > 0 && (
-            <button type="button" onClick={() => void conversation.startAgain()} className="ml-auto rounded-sm text-ink-muted hover:text-ink">
-              New conversation
-            </button>
-          )}
-        </div>
-      </form>
+          // One line and its button beside it on a phone, always in reach.
+          className="shrink-0 border-t border-line px-4 py-3 max-md:sticky max-md:bottom-0 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2 max-md:bg-panel"
+        >
+          <p className="truncate pb-2 max-md:col-span-2 text-[12px] leading-4 text-ink-muted" title={selected?.path}>
+            {selected === null ? (
+              "Nothing selected on the map."
+            ) : (
+              <>
+                Selected: <span className="font-mono text-ink">{nameOf(selected)}</span>
+              </>
+            )}
+            {pullRequest !== null && (
+              <>
+                {" "}
+                Pull request <span className="font-mono text-ink">#{pullRequest}</span> shown.
+              </>
+            )}
+          </p>
+          <textarea
+            aria-label="Question"
+            value={writing}
+            rows={3}
+            maxLength={MOST_QUESTION_CHARS}
+            placeholder="Where is authentication handled?"
+            onChange={(e) => setWriting(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter also picks a word in an input method; that isn't sending.
+              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              send();
+            }}
+            className="block w-full resize-none rounded-lg border border-line bg-canvas px-3 py-2 text-[13px] leading-5 max-md:field-sizing-content max-md:max-h-28 max-md:py-[5px] max-md:text-base"
+          />
+          <div className="flex items-center gap-2 pt-2 text-[13px] max-md:contents">
+            {running ? (
+              <button type="button" onClick={conversation.stop} className={OUTLINED}>
+                Stop
+              </button>
+            ) : (
+              <button type="submit" disabled={question === ""} className={FILLED}>
+                Ask
+              </button>
+            )}
+            {turns.length > 0 && (
+              <button type="button" onClick={() => void conversation.startAgain()} className="ml-auto rounded-sm text-ink-muted hover:text-ink max-md:col-span-2 max-md:pt-2">
+                New conversation
+              </button>
+            )}
+          </div>
+        </form>
+      )}
     </div>
   );
 }
 
 function TurnView({ turn, places, links }: { turn: Turn; places: Places; links: MapLinks }) {
-  const { steps, draft, answer, ended } = turn;
+  const { steps, draft, answer, ended, refused } = turn;
   const said = answer ?? draft?.text ?? null;
   // Between one lookup coming back and the next thing the model says.
   const thinking = isRunning(turn) && said === null && steps.every((s) => s.result !== null);
   return (
-    <section className="border-b border-line px-4 py-3 text-[13px]">
+    <section className="border-b border-line px-4 py-3 text-[13px] max-md:scroll-mt-12 max-md:scroll-mb-28">
       <p className="leading-5 font-medium break-words whitespace-pre-wrap">{turn.question}</p>
       {turn.selected !== null && (
         <p className="pt-1 text-[12px] leading-4 break-all text-ink-muted">
@@ -306,6 +334,7 @@ function TurnView({ turn, places, links }: { turn: Turn; places: Places; links: 
       {ended !== null && (
         <p className={`pt-3 break-words ${ended.failed ? "text-fail" : "text-ink-muted"}`}>{ended.text}</p>
       )}
+      {refused !== null && <RefusalNote refusal={refused} doing="Asking" className="pt-3 leading-5" />}
     </section>
   );
 }

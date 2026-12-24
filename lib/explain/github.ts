@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ReadableError } from "../ai/failure";
 import type { RepositoryName } from "../repository-address";
 
 // What explaining something reads from GitHub: one file's source at a commit,
@@ -22,7 +23,7 @@ export async function readSource(
     signal,
   });
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`GitHub answered ${response.status} when asked for ${path}`);
+  if (!response.ok) throw new ReadableError(`GitHub answered ${response.status} when asked for ${path}`);
   return new Uint8Array(await response.arrayBuffer());
 }
 
@@ -37,7 +38,7 @@ async function readHead({ owner, name }: RepositoryName, signal: AbortSignal): P
     signal,
   });
   if (!response.ok || response.body === null) {
-    throw new Error(`GitHub answered ${response.status} when asked for the latest commit`);
+    throw new ReadableError(`GitHub answered ${response.status} when asked for the latest commit`);
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -53,7 +54,7 @@ async function readHead({ owner, name }: RepositoryName, signal: AbortSignal): P
   } finally {
     await reader.cancel();
   }
-  throw new Error("GitHub didn't say which commit is the latest");
+  throw new ReadableError("GitHub didn't say which commit is the latest");
 }
 
 /** How what was analysed compares with the repository now. */
@@ -85,7 +86,7 @@ export async function checkFreshness(
     const then = await readSource(repository, commit, file.path, signal);
     return { state: "moved", head, file: then !== null && sha256(then) === hash ? "same" : "changed" };
   } catch (error) {
-    return { state: "unknown", reason: error instanceof Error ? error.message : String(error) };
+    return { state: "unknown", reason: error instanceof ReadableError ? error.message : "GitHub couldn't be reached" };
   }
 }
 

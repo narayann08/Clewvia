@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { MODEL_ROLES, type ModelRole } from "@/parser/adapters/taxonomy";
-import type { createDatabaseClient } from "../database";
+import type { Db } from "../database";
 import type { ServerWriter } from "../pipeline/writer";
 
 // Where the model's answers are kept. A key is a hash of everything the
@@ -16,23 +16,28 @@ export interface ExplanationCache {
   write(key: string, model: string, body: string): Promise<void>;
 }
 
+/** Whatever the client may read, as its policies decide. */
+function readsExplanations(db: Db): ExplanationCache["read"] {
+  return async (key, model) => {
+    const { data, error } = await db
+      .from("explanations")
+      .select("body")
+      .eq("content_hash", key)
+      .eq("model", model)
+      .maybeSingle();
+    if (error) throw new Error(`Reading the stored explanation failed: ${error.message}`);
+    return data?.body ?? null;
+  };
+}
+
 /** Read as the member, so a policy decides what they see; written as the server. */
 export function explanationCache(
-  db: Awaited<ReturnType<typeof createDatabaseClient>>,
+  db: Db,
   writer: ServerWriter,
   orgId: string,
 ): ExplanationCache {
   return {
-    async read(key, model) {
-      const { data, error } = await db
-        .from("explanations")
-        .select("body")
-        .eq("content_hash", key)
-        .eq("model", model)
-        .maybeSingle();
-      if (error) throw new Error(`Reading the stored explanation failed: ${error.message}`);
-      return data?.body ?? null;
-    },
+    read: readsExplanations(db),
     async write(key, model, body) {
       // Two people asking at once both get an answer; the first is kept.
       const { error } = await writer
@@ -44,6 +49,26 @@ export function explanationCache(
       if (error) throw new Error(`Storing the explanation failed: ${error.message}`);
     },
   };
+}
+
+/** The demo's: what's already written, through the demo's policy. Null when nothing is. */
+export function readStoredExplanation(db: Db, key: string, model: string): Promise<string | null> {
+  return readsExplanations(db)(key, model);
+}
+
+/** Far more than anyone fills a demo with by hand. */
+const MOST_LISTED = 500;
+
+/** The keys of everything the client may read that this model wrote, newest first. */
+export async function readStoredKeys(db: Db, model: string): Promise<Set<string>> {
+  const { data, error } = await db
+    .from("explanations")
+    .select("content_hash")
+    .eq("model", model)
+    .order("created_at", { ascending: false })
+    .limit(MOST_LISTED);
+  if (error) throw new Error(`Listing the stored explanations failed: ${error.message}`);
+  return new Set(data.map((row) => row.content_hash));
 }
 
 /** What the model said about a file: a role, or null when it said none fits. */

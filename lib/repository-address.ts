@@ -13,13 +13,15 @@ const NAME = /^[\w.-]{1,100}$/;
 
 /**
  * Reads github.com/owner/name out of what someone pasted, with or without the
- * scheme, a trailing slash or .git. GitHub matches names without regard to
+ * scheme, a trailing slash or .git, or as the SSH address GitHub offers to copy
+ * (git@github.com:owner/name.git), which names the same repository. GitHub matches names without regard to
  * case, so both come back in lower case: two spellings are one repository.
  */
 export function parseRepositoryAddress(input: string): RepositoryName | { error: string } {
   const text = input
     .trim()
     .replace(/^https?:\/\//i, "")
+    .replace(/^(?:ssh:\/\/)?git@github\.com[:/]/i, "github.com/")
     .replace(/^www\./i, "")
     .replace(/[?#].*$/, "")
     .replace(/\/+$/, "");

@@ -1,5 +1,6 @@
 import "@/lib/env-file";
 import { RunTree } from "langsmith";
+import { APIError } from "openai";
 import { describeFailure } from "@/lib/ai/failure";
 
 // Imported first by every eval. An eval with nowhere to record to would look
@@ -23,7 +24,8 @@ process.env.LANGSMITH_PROJECT = EVALS_PROJECT;
 export function run(main: () => Promise<void>): void {
   main()
     .catch((error: unknown) => {
-      console.error(`\n${describeFailure(error)}`);
+      // In a terminal, the whole reason: only Gemini's needs putting into words.
+      console.error(`\n${error instanceof Error && !(error instanceof APIError) ? error.message : describeFailure(error)}`);
       process.exitCode = 1;
     })
     // Traces are sent in the background, and a script would exit under them.

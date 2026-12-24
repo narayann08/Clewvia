@@ -3,9 +3,10 @@ import type { Change, NotDrawnReason } from "../map/pull-request";
 // How a change and a missing file are said, the same on the page, to the
 // model and to the agent. Pure, so the browser uses it too.
 
-export function describeStatus(change: Pick<Change, "status" | "previousPath">): string {
-  if (change.status === "renamed" && change.previousPath !== null) return `renamed from ${change.previousPath}`;
-  return change.status;
+/** What happened to a file, said beside the path it's listed under: a rename gives the other one. */
+export function describeStatus({ path, status, previousPath }: Change, listedAs: string): string {
+  if (status !== "renamed" || previousPath === null) return status;
+  return listedAs === previousPath ? `renamed to ${path}` : `renamed from ${previousPath}`;
 }
 
 export function describeNotDrawn(reason: NotDrawnReason): string {

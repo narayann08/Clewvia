@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage, Mail, OPERATOR, type LegalSection } from "@/components/legal";
+import { LegalPage, Mail, type LegalSection } from "@/components/legal";
+import { OPERATOR } from "@/components/operator";
 
 // Every statement here is about what the code does today. A change to what's
 // collected, kept or sent to a model needs a change here too, and a new date.
 
 export const metadata: Metadata = {
-  title: "Privacy policy · Clewvia",
+  title: "Privacy policy",
   description: "What Clewvia stores, who else receives any of it, and how to remove it.",
 };
 
@@ -36,7 +37,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           <strong>Your account.</strong> Your email address and name, and your profile picture if you sign in with
-          Google. If you sign in with a password, it&apos;s kept hashed by Clerk, our sign-in service, and we never see
+          Google or GitHub. If you sign in with a password, it&apos;s kept hashed by Clerk, our sign-in service, and we never see
           it. Clerk also emails you the codes that confirm your address.
         </p>
         <p>
@@ -55,14 +56,18 @@ const SECTIONS: LegalSection[] = [
           label and the model are kept too.
         </p>
         <p>
-          <strong>Explanations.</strong> When someone asks for an explanation, its text and the model that wrote it are
-          kept with the workspace, so the next person to open that file reads the same words instead of asking again.
+          <strong>Explanations.</strong> When someone asks for a file, a folder or a pull request to be explained, the text
+          and the model that wrote it are kept with the workspace, so the next person to ask reads the same words.
         </p>
         <p>
           <strong>Ask conversations.</strong> Each question you ask about a map, what was looked up for it and the
           answer, kept so the conversation is still there when you come back. Only you can see it, not the rest of your
           workspace. Starting a new conversation deletes it. After the repository is analysed again, the old one is no
           longer shown, and your next question replaces it.
+        </p>
+        <p>
+          <strong>Your daily use.</strong> How many analyses, explanations, questions and pull requests you and your
+          workspace used each day, to keep to the daily limits. Only the counts, not what they were about.
         </p>
       </>
     ),
@@ -79,9 +84,20 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>Parts of the code are sent to the AI model, and only these:</p>
         <ul>
-          <li>the path and opening lines of each file whose kind no framework convention gives, to label it</li>
-          <li>the whole source of a file you ask to have explained, fetched from GitHub at the analysed commit</li>
-          <li>file paths, imports and routes, when Ask looks something up</li>
+          <li>To label a file whose kind no framework convention gives: its path and opening lines.</li>
+          <li>
+            To explain a file: its whole source, fetched from GitHub at the analysed commit, and the paths of the files
+            it imports and the files that import it.
+          </li>
+          <li>
+            To explain a folder: the paths of its files and of the files around them, and the opening part of up to
+            twelve of its most imported files.
+          </li>
+          <li>
+            To explain a pull request: its title, description and changes, and the paths of the files that import what
+            it changes.
+          </li>
+          <li>To answer a question in Ask: the file paths, imports, routes and pull request files it looks up.</li>
         </ul>
         <p>Code is always handed to the model as data to read, never as instructions to follow.</p>
       </>
@@ -98,7 +114,10 @@ const SECTIONS: LegalSection[] = [
           never leaves your browser.
         </li>
         <li>We do not sell or share your data for marketing.</li>
-        <li>No access to private repositories, and no GitHub token is ever asked for or held.</li>
+        <li>
+          No access to private repositories. If you sign in with GitHub, Clerk may read your email addresses and profile
+          there, and nothing else.
+        </li>
         <li>There are no payments, so no payment details are collected.</li>
       </ul>
     ),
@@ -129,9 +148,8 @@ const SECTIONS: LegalSection[] = [
           answers can be checked.
         </p>
         <p>
-          <strong>GitHub.</strong> Clewvia downloads the public repository you named, and reads single files from it to
-          explain them. It doesn&apos;t sign in to GitHub as you. If you sign in with Google, Google learns that you
-          signed in.
+          <strong>GitHub.</strong> Clewvia downloads the public repository you named, and reads files and pull requests from
+          it when you ask about them, never as you. If you sign in with GitHub or Google, that service learns that you signed in.
         </p>
         <p>
           <strong>Vercel</strong> hosts the service and keeps a log of requests to it, including IP addresses.
@@ -149,8 +167,12 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Your account, your workspace and everything analysed or explained in it are kept until you ask for them to be
-          removed. There&apos;s no button for that in the app yet: email <Mail /> from the address on your account, and
+          Your account, your workspace and everything analysed or explained in it are kept until they&apos;re deleted.
+          Any member can delete an analysis from the workspace&apos;s list, and its map and everyone&apos;s questions
+          about it go with it. Explanations already written stay with the workspace, so they aren&apos;t written twice.
+        </p>
+        <p>
+          For the rest there&apos;s no button in the app yet: email <Mail /> from the address on your account, and
           we&apos;ll delete your account, and your workspace&apos;s analyses and explanations if you&apos;re its only
           member, and ask the services in section 5 to remove what they hold for Clewvia about you.
         </p>
