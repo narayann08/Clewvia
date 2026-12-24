@@ -1,202 +1,297 @@
-# Clewvia
+<p align="center">
+  <img src=".github/images/banner.webp" width="100%" alt="The top of the home page: the headline &quot;See the shape of code you didn't write&quot;, a box for a repository's address, and a map of an Express project under it">
+</p>
 
-Reads a public GitHub repository and draws it as a dependency map. What it is
-and why: `docs/project-doc.md`. Build phases: `docs/specs/`.
+<h1 align="center">Clewvia</h1>
 
-## Known limits
+<p align="center">
+  Paste a public TypeScript or JavaScript repository and see it as a map:<br>
+  what every file imports, what imports it, and what a change could reach.
+</p>
 
-Where the map or an answer can be wrong, and why it's left that way.
+<p align="center">
+  <a href="https://github.com/narayann08/Clewvia/actions/workflows/checks.yml"><img src="https://github.com/narayann08/Clewvia/actions/workflows/checks.yml/badge.svg?branch=main" alt="Status of the checks"></a>
+</p>
 
-- **Roles a model suggests are sometimes wrong.** On files whose role a
-  convention already settles, it gave the right one 66 times out of 69
-  (`eval:roles`), and it's likely worse on the files it's really asked about.
-  It's a model's guess, so the file's Kind says "labelled by AI".
-- **Ask's wording can slip**, such as "15 imports" for a file that 15 others
-  import, and when "that" could mean several files it only sometimes says which
-  it picked. The facts come from the map's own lookups; the sentences are the
-  model's.
-- **Every `.jsx` and `.tsx` file is a Component**, because that's React's
-  naming convention. A helper in a `.tsx` file that renders nothing gets the role
-  too. Telling the two apart from the code isn't small or certain.
-- **A `next.config` that is a symbolic link counts as no config.** The app
-  doesn't write links out of the downloaded archive, so `basePath` and
-  `pageExtensions` are taken as Next's defaults. The coverage banner lists the
-  link as never unpacked. Following it would mean passing the archive's links
-  to the parser.
-- **A config wrapped in a plugin**, as in `withMDX({ ... })`, is read from what
-  the repository passes in. A plugin that changes `basePath` or
-  `pageExtensions` on the way to Next isn't seen. Refusing every wrapped config
-  would leave most Next repositories with no pages at all.
-- **The map appears only after labelling finishes**, up to two minutes on a
-  large repository, because the labels are saved with the graph in one write.
-- **Every organization shares one Gemini key**, and so its daily limit. The
-  evals use it too.
+<p align="center">
+  <a href="#a-look-around">A look around</a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#numbers">Numbers</a> &nbsp;·&nbsp;
+  <a href="#run-it-yourself">Run it yourself</a> &nbsp;·&nbsp;
+  <a href="#known-limits">Known limits</a>
+</p>
+
+Opening a codebase you didn't write starts with the same questions: what is this file, what depends on it, what breaks if it changes? Answering them by hand means reading imports one file at a time and keeping the results in your head. That stops working at about thirty files.
+
+Clewvia reads the imports for you and draws them. It rests on one rule: **every line on the map is an import the parser followed to a file that's really there.** An import it can't follow gets no line. It's counted and listed, with the reason. A language model explains files and answers questions on top of that map, but it never adds anything to it.
+
+The name comes from *clew*, a ball of thread, the kind unwound to find the way back out of a labyrinth.
+
+## A look around
+
+### The whole repository
+
+Folders are boxes and imports are the lines between them. The bluer a folder, the more files elsewhere import it. Open one and it becomes its files. The left side picks out one kind of file at a time, and the right side says where to start reading: the files most others import, and the files nothing imports.
+
+<img src=".github/images/map.webp" width="100%" alt="The map of shadcn-ui/taxonomy: folders as boxes with curved lines between them, a list of file categories on the left, and on the right 131 files, 270 imports, 22 routes and the most depended on files">
+
+### What a change could reach
+
+Select a file and its lines take a colour: green from the files that import it, amber to the files it imports. **Blast radius** lists what imports it, then what imports those. **Dependency chain** walks the same two steps the other way. Both are arithmetic over the imports, so they appear at once. The address names the file, so a link opens the map with it selected.
+
+<img src=".github/images/blast-radius.webp" width="100%" alt="lib/auth.ts selected in shadcn-ui/taxonomy, with green lines from the folders that import it and a list of the 12 files in its blast radius">
+
+### Ask and Explain
+
+**Ask** answers a question by looking things up on the map, and shows each lookup above the answer. **Explain** describes a file or folder from its source and its real neighbours. Every explanation is checked for a path the model wasn't shown. A path in either one selects that file on the map.
+
+<p align="center">
+  <img src=".github/images/ask.webp" width="49%" alt="The question &quot;Where is authentication handled?&quot;, the lookup it made, and an answer listing six files with their roles">
+  <img src=".github/images/explain.webp" width="49%" alt="An explanation of src/utils/pick.js, with the number of its lines, imports and importers above it">
+</p>
+
+### Pull requests
+
+Give the map one of the repository's pull requests, by number or link. The files it changes are marked, and every file importing them, up to two imports away, is lit. A changed file that isn't on the map is listed with the reason.
+
+<img src=".github/images/pull-request.webp" width="100%" alt="Pull request 282 of node-express-boilerplate: two changed services, two files one import away and four files two imports away">
+
+### What it couldn't follow
+
+A map with holes in it looks as clean as a complete one, so the holes are written across the top.
+
+<img src=".github/images/not-followed.webp" width="100%" alt="The coverage banner: 97% of 283 imports followed to a file, and the 7 that weren't, each with its file, line and reason">
+
+### On a phone
+
+<img src=".github/images/phones.webp" width="100%" alt="Three phone screens: the home page, the map of node-express-boilerplate, and a file selected on it">
+
+<sub>These pictures show the app on 24 December 2026. The repositories are <a href="https://github.com/shadcn-ui/taxonomy">shadcn-ui/taxonomy</a> and <a href="https://github.com/hagopj13/node-express-boilerplate">hagopj13/node-express-boilerplate</a>.</sub>
+
+## How it works
+
+```mermaid
+flowchart LR
+    GH["GitHub<br/>public archive"]
+
+    subgraph RUN["One analysis"]
+        F["Fetch<br/>download and unpack"]
+        S["Select<br/>choose the source files"]
+        P["Parse<br/>follow every import"]
+        L["Label<br/>files no convention names"]
+        ST["Store"]
+    end
+
+    DB[("Supabase Postgres<br/>row-level security")]
+    MAP["The map<br/>blast radius, insights"]
+    AI["Ask and Explain"]
+    G["Gemini"]
+
+    GH --> F --> S --> P --> L --> ST --> DB
+    L <--> G
+    DB --> MAP
+    DB --> AI
+    AI <--> G
+```
+
+**The parser** takes a folder and returns files, imports and an account of everything it left out. It knows nothing about the web app or the database, so it also runs from a terminal. It reads `import`, `export … from`, `import()` and `require()`, and resolves them through path aliases, workspace packages and index files. Every import ends in exactly one of four places: a line on the map, a package outside the repository, a file that isn't source, or the list of ones it couldn't follow.
+
+**Frameworks** are adapters beside the parser. Next.js, NestJS, Express and React each have conventions that say what a file is by its name or its place, and the map colours files by them. Next.js and NestJS routes are listed too, but only when the method and the full path can both be read from the code.
+
+**The graph work** (folding folders, blast radius, import cycles, files nothing imports) is plain functions over a list of files and a list of imports. No model is involved.
+
+**The model** has three jobs. It labels files no convention names, from a fixed list, and each one is shown as "labelled by AI". It explains a file when asked. And it answers questions with seven lookups that are tied to one map before it sees them. Explanations and labels are kept under a hash of everything they were made from, so the same question is never paid for twice.
+
+**Who can see what** is decided by the database. A map belongs to a workspace, every table has row-level security on, and the policies compare each row with the workspace in the signed-in person's token. A page that forgot to check would still get nothing back. Daily limits are counted in the database as well, per person and per workspace.
+
+### Built with
+
+| Part | Tools |
+|---|---|
+| App | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| Parser | ts-morph |
+| Map | React Flow, dagre |
+| Sign-in and workspaces | Clerk |
+| Database and live progress | Supabase: Postgres, row-level security, Realtime |
+| Ask, Explain and labels | Gemini, through the OpenAI SDK |
+| Tracing and evals | LangSmith |
 
 ## Numbers
 
-Every figure here came out of one run, copied as printed. They describe what
-the parser found in each repository, not how good that repository's code is.
+Every figure here was copied from one run on 17 December 2026, as printed. They describe what the parser found, not how good a repository's code is.
 
 ### Parsing
 
+Each repository is pinned to one commit, so running `pnpm timing` again gives the same counts.
+
+| Repository | Commit | Framework | Files | Imports inside | Followed | Not followed | Routes | Median time |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| hagopj13/node-express-boilerplate | 179ae84 | Express | 50 | 108 | 108 | 0 | – | 0.15 s |
+| sahat/hackathon-starter | 8bfdc1a | Express | 57 | 63 | 62 | 1 | – | 0.30 s |
+| parse-community/parse-server | f8dea76 | Express | 379 | 1,178 | 600 | 578 | – | 2.51 s |
+| brocoders/nestjs-boilerplate | 9620f15 | NestJS | 173 | 429 | 429 | 0 | 0 (24 left out) | 0.36 s |
+| shadcn-ui/taxonomy | 298a885 | Next.js | 131 | 283 | 276 | 7 | 22 (1 left out) | 0.25 s |
+| pmndrs/zustand | e76346b | React | 52 | 90 | 89 | 1 | – | 0.21 s |
+| bluesky-social/social-app | 9ff9fe7 | React | 2,509 | 14,365 | 13,600 | 765 | – | 9.22 s |
+
+- **Imports inside** are the ones that point into the repository. Packages aren't counted.
+- **Left out** are routes whose method or full path the code doesn't settle. A dash means the adapter doesn't read routes.
+- **The time** is the median of 5 parses on an Intel Core i3-1220P laptop with 16 GB, Windows 11 and Node 22.14. It covers choosing the files and parsing them, not downloading. It moves with whatever else the laptop is doing: across earlier runs that day, social-app's median went from 5.06 s to 11.27 s.
+
+### The model's side
+
+| What is checked | Command | Model | Result |
+|---|---|---|---|
+| Labels: the model's role for files whose role a convention already settles | `pnpm eval:roles` | gemini-3.5-flash-lite | 66 of 69 right, across 5 repositories |
+| Explanations: do they name a path the model wasn't shown? | `pnpm eval:paths` | gemini-3.5-flash | 9 of 9 name none |
+| Ask: does it look things up instead of hedging? | `pnpm eval:agent` | gemini-3.5-flash-lite | 6 of 7 pass; it hedged on "where are payments handled?" |
+| The current explanation prompt against the one before | `pnpm eval:prompts` | gemini-3.5-flash | Didn't finish: one explanation took over 60 seconds |
+
+Explain has since moved to gemini-3.6-flash, and these haven't been run on it yet.
+
+## Run it yourself
+
+You need Node.js **22** and [pnpm](https://pnpm.io), and free accounts at [Clerk](https://clerk.com), [Supabase](https://supabase.com) and [Google AI Studio](https://aistudio.google.com) for a Gemini key.
+
+**1. Install**
+
 ```bash
-pnpm timing                     # every repository below
-pnpm timing pmndrs/zustand      # one or more of them
+git clone https://github.com/narayann08/Clewvia.git
+cd Clewvia
+pnpm install
+cp .env.example .env.local
 ```
 
-Each repository is pinned to the commit its default branch was at on
-2026-12-17, so the counts never change. Running it again gives the same counts;
-a change in one means the parser changed. The app analyses a repository's
-current head, so a row matches the app for as long as that repository hasn't
-moved on: the commit is on the run's page.
+**2. Clerk.** Copy its two keys into `.env.local`, then set these in its dashboard:
 
-**Files** are the map's nodes. **Imports inside** are the imports that point
-into the repository, and **Followed** and **Not followed** split them the way
-the map's coverage banner does. **Routes** are the routes on the map, and
-**Left out** are route declarations the adapter saw but whose method or full
-path the code doesn't settle. The Express adapter doesn't read routes at all,
-so it shows 0 for both. Time covers choosing the files and parsing them, the
-same two steps the app runs, not downloading.
+- **Organizations** on, with **Membership required** off.
+- **Paths**: sign-in at `/sign-in` and sign-up at `/sign-up`, on the development host.
+- **Sessions → Customize session token**: `{ "org_name": "{{org.name}}" }`
+- **Integrations → Supabase** on.
 
-Last run on 2026-12-17: an Intel Core i3-1220P laptop (12 threads, 16 GB),
-Windows 11, Node 22.14.0. Each time is the median of 5 parses, with the
-fastest and slowest beside it. Times depend on the machine and what else it's
-doing: across earlier runs that day, bluesky-social/social-app's median ranged
-from 5.06s to 11.27s.
-
-| Repository                        | Commit  | Adapter | Files | Imports inside | Followed | Not followed | Routes | Left out | Median s |    Range s |
-| --------------------------------- | ------- | ------- | ----: | -------------: | -------: | -----------: | -----: | -------: | -------: | ---------: |
-| hagopj13/node-express-boilerplate | 179ae84 | express |    50 |            108 |      108 |            0 |      0 |        0 |     0.15 |  0.10–0.33 |
-| sahat/hackathon-starter           | 8bfdc1a | express |    57 |             63 |       62 |            1 |      0 |        0 |     0.30 |  0.27–0.44 |
-| parse-community/parse-server      | f8dea76 | express |   379 |          1,178 |      600 |          578 |      0 |        0 |     2.51 |  2.36–3.53 |
-| brocoders/nestjs-boilerplate      | 9620f15 | nestjs  |   173 |            429 |      429 |            0 |      0 |       24 |     0.36 |  0.28–0.41 |
-| shadcn-ui/taxonomy                | 298a885 | nextjs  |   131 |            283 |      276 |            7 |     22 |        1 |     0.25 |  0.23–0.30 |
-| pmndrs/zustand                    | e76346b | react   |    52 |             90 |       89 |            1 |      0 |        0 |     0.21 |  0.19–0.26 |
-| bluesky-social/social-app         | 9ff9fe7 | react   | 2,509 |         14,365 |   13,600 |          765 |      0 |        0 |     9.22 | 5.17–10.73 |
-
-### Evals
-
-Each run once on 2026-12-17, against Clewvia at commit 261187f (this phase
-added no code they run). They use the models the app uses. They spend the
-shared Gemini key's daily limit, so they aren't run on every push, and the
-figures below are copied in by hand. Answers are kept in `temp/evals` under the
-prompt, the file's text and the model, so a changed prompt is asked afresh;
-where a run used a kept answer, its output says so.
-
-| Eval | Command | Model | Result |
-| --- | --- | --- | --- |
-| Role accuracy | `pnpm eval:roles` | gemini-3.5-flash-lite | 66 of 69 files given their convention's role (95.7%), across 5 repositories |
-| Invented paths | `pnpm eval:paths` | gemini-3.5-flash (checks the app's own explanations; no model call) | 9 of 9 explanations from the last 30 days name no path the model wasn't shown |
-| Explanation prompt | `pnpm eval:prompts` | gemini-3.5-flash, judged by gemini-3.1-flash-lite | Didn't finish: Gemini took over 60 seconds on one explanation, so no result |
-| Ask's agent | `pnpm eval:agent` | gemini-3.5-flash-lite | 6 of 7 answers pass; it hedged on "where are payments handled?" |
-
-## Setup
+**3. Supabase.** Copy the project's address and its two keys into `.env.local`. Under **Authentication → Third-party auth**, add Clerk with your instance's domain; without it every signed-in request is refused with `PGRST301`. Then apply the migrations in `supabase/migrations`:
 
 ```bash
-pnpm install
+npx supabase link
+npx supabase db push
+```
+
+**4. Start it**, at `http://localhost:3000`
+
+```bash
 pnpm dev
 ```
 
-### `.env.local`
+It stops at once and names what's missing if a required variable is blank. [.env.example](.env.example) says what each one is for.
 
-`next dev`, `next build` and `next start` refuse to boot if any of these is
-missing or blank (`lib/env.ts`).
+<details>
+<summary><b>The parser on its own</b></summary>
+<br>
 
-```
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
-CLERK_SECRET_KEY=
-NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
-NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
-NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL=/
-NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
-SUPABASE_SECRET_KEY=
-GEMINI_API_KEY=
-```
-
-Explanations, labels and Ask's answers come from Gemini, through its
-OpenAI-compatible endpoint. To trace every call in LangSmith, also set these. Without them
-everything still works, and the Explanation tab says it isn't traced.
-
-```
-LANGSMITH_TRACING=true
-LANGSMITH_API_KEY=
-LANGSMITH_PROJECT=
-```
-
-### Evals
-
-They need the LangSmith settings above, and stop without them.
+It needs no keys, no database and no app running. Point it at any folder on your machine:
 
 ```bash
-pnpm eval:paths      # recent explanations: did any name a path the model wasn't shown?
-pnpm eval:roles      # the model's role for files whose role a convention already settles
-pnpm eval:prompts    # the current explanation prompt against the retired one
-pnpm eval:agent      # does the agent look things up instead of hedging, and not talk about how it works?
+pnpm parse ../some-repository
+pnpm parse ../some-repository --out result.json
 ```
 
-- `eval:paths` takes `--days <n>` (30 by default), and `--splice <path>` to put
-  a made-up path in an explanation and see it caught. The app also scores each
-  new explanation as it's written, as `no_invented_paths` on its trace.
-  `--drop answer` or `--drop shown` takes that part out of a copy of the latest
-  trace, and the check has to stop, saying what the trace lacks.
-- `eval:prompts` compares with a model as the judge, so its score is an opinion.
-  It asks the app's model 18 questions, and the free tier allows 20 a day.
-  A full run leaves Explain almost nothing until the limit resets.
-  `--model <name>` uses another. A name with a slash, such as
-  `models/gemini-3.5-flash-lite`, works: Gemini answers as that name, and its
-  answers are kept apart from the same model's under its short name.
-- To see `eval:prompts` stop on an answer it can't keep: rename `temp/evals`,
-  put an empty file called `evals` in its place, and run
-  `pnpm eval:prompts --model gemini-3.5-flash-lite`. It costs one call. Put the
-  folder back afterwards.
-- Every model call checks that the model that answered is the one asked for,
-  and stops if not, since the name asked for is the one kept with the answer.
-- `eval:agent` runs the app's agent on a pinned repository held in memory. The
-  app needn't be running. It asks seven questions, about 20 calls of Ask's
-  model, and takes about five minutes. Nothing is kept: each run asks again.
-- The evals' own calls are traced to the `clewvia-evals` project. Their answers
-  are kept in `temp/evals`; delete it to ask again.
+It prints the files, the imports by kind, and everything it couldn't follow, with the reason.
 
-### Ask
+</details>
 
-Ask runs inside the app, in the request that answers the question, so there's
-nothing else to start. Each question is one trace in LangSmith, with its model
-calls and lookups inside it. Its lookups read the analysis through the asker's
-own session, and each person's conversation about a map is kept in the
-`conversations` table, which only they can read.
+<details>
+<summary><b>Checks, timing and evals</b></summary>
+<br>
 
-### Database
+```bash
+pnpm types
+pnpm lint
+pnpm build
+```
 
-The schema is the files in `supabase/migrations`, applied in order, each under
-its own version (the Supabase MCP's `apply_migration`, or `supabase db push`).
-Never change the schema in the dashboard. After a migration, regenerate
-`types/database.ts` from the live schema.
+These three run on every push.
 
-`supabase/seed.sql` adds demo analyses to two Clerk organizations. Run it in the
-SQL editor; on a different Clerk instance, swap in your own organization ids
-first.
+```bash
+pnpm timing                     # parse the seven pinned repositories
+pnpm timing pmndrs/zustand      # or only some of them
 
-### Dashboard settings the code relies on
+pnpm eval:roles                 # labels against conventions
+pnpm eval:paths                 # recent explanations: any path the model wasn't shown?
+pnpm eval:agent                 # seven questions to Ask, about five minutes
+pnpm eval:prompts               # the current explanation prompt against the one before
+```
 
-None of these are visible in the code, and each one breaks something quietly
-if it's missing.
+- The evals need the LangSmith settings in `.env.local`, and stop without them. Their own calls go to a project called `clewvia-evals`.
+- They spend the same Gemini allowance as the app. `eval:prompts` asks 18 questions, and the free tier allows 20 a day.
+- Answers are kept in `temp/evals`, except `eval:agent`'s. Delete the folder to ask again.
+- `eval:prompts` is judged by a model, so its score is an opinion. The other three are plain comparisons.
 
-**Clerk**
+</details>
 
-- **Organizations** on, with **Membership required off**. Otherwise Clerk
-  shows new users its own "create organization" form; `/onboarding` is what
-  puts them in one without asking.
-- **Paths**: sign-in and sign-up on the development host at `/sign-in` and
-  `/sign-up`, so invitation emails land on this app's login page.
-- **Sessions → Customize session token**, claims:
-  `{ "org_name": "{{org.name}}" }`. Lets the server render the org's name
-  from the token without calling Clerk.
-- **Integrations → Supabase** on. Adds `role: "authenticated"` to the token.
+<details>
+<summary><b>Daily limits and the demo</b></summary>
+<br>
 
-**Supabase**
+Both are set in the database, in SQL. Each day a workspace gets 10 analyses, 40 explanations, 20 questions and 60 pull requests. One person gets the same across all their workspaces, and all workspaces together get five times that. To change one:
 
-- **Authentication → Third-party auth**: Clerk added, with this Clerk
-  instance's domain. Without it every request carrying a Clerk token is
-  rejected with `PGRST301`.
+```sql
+update private.limits set per_workspace = 5 where kind = 'explanation';
+```
+
+One workspace can be the demo. Its maps, and the explanations already written for them, open at `/demo` without an account, read only:
+
+```sql
+insert into private.demo_workspace (org_id) values ('org_...');
+```
+
+</details>
+
+<details>
+<summary><b>What is where</b></summary>
+<br>
+
+```text
+Clewvia/
+├── app/                    # the pages, the server actions and the one API route, for Ask
+├── components/
+│   ├── map/                # the map, its side panels, Ask and Explain
+│   ├── analyses/           # the dashboard and a run's progress
+│   └── landing/            # the home page and its figures
+├── parser/                 # files in, imports out; no web framework and no database
+│   ├── contract.ts         # the shape of its result: the file to read first
+│   ├── walk.ts             # which files are read, and which are skipped
+│   ├── imports.ts          # finding the imports in a file
+│   ├── resolve.ts          # following each one to a file
+│   └── adapters/           # what Next.js, NestJS, Express and React conventions say
+├── lib/
+│   ├── pipeline/           # one run: fetch, select, parse, label, store
+│   ├── map/                # folding, layout, blast radius, insights
+│   ├── explain/            # what the model is shown, and the check on what it wrote
+│   ├── agent/              # Ask: the seven lookups and the loop around them
+│   └── ai/                 # the one place a model client is made, and the cache
+├── supabase/migrations/    # the tables, the policies and the limits
+├── evals/                  # the checks on the model's answers
+└── bench/                  # the parse timings
+```
+
+</details>
+
+## Known limits
+
+Where the map or an answer can be wrong or incomplete, and why it's left that way.
+
+- **Public repositories only, TypeScript and JavaScript only.** Private ones would mean keeping a token to somebody's code.
+- **Labels are sometimes wrong.** The model gets most conventional files right, but the files it's really asked about are harder. That's why each one says "labelled by AI".
+- **Ask's wording can slip**, such as "15 imports" for a file that 15 others import. The facts come from the map's lookups; the sentences are the model's.
+- **Ask doesn't read the code inside a file.** It knows paths, roles, imports and routes. What a file does is what Explain is for.
+- **Every `.jsx` and `.tsx` file is a Component**, by React's naming convention, even a helper that renders nothing.
+- **Express routes aren't listed.** They're put together at runtime, so the code alone doesn't settle them.
+- **Next.js config is read as written.** If a plugin changes `basePath` or `pageExtensions` on the way, the map doesn't see it. A `next.config` that's a symbolic link counts as no config, and the banner lists it.
+- **`import x = require("./b")`**, TypeScript's older form, isn't read or counted.
+- **Files a repository leaves out of its archive** (`export-ignore` in `.gitattributes`) can't be seen, or counted.
+- **Size.** A download over 200 MB, or 400 MB unpacked, is refused. A single file over 1 MB is skipped and counted.
+- **The map appears after labelling finishes**, which can take up to two minutes on a large repository.
+
+## License
+
+The source code is under the [MIT License](LICENSE). The repositories in the pictures and tables belong to their own authors.
