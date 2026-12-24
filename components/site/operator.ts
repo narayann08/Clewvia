@@ -2,4 +2,4 @@
 // both, and every footer has the address.
 
 export const OPERATOR = "Naransing Darbar";
-export const CONTACT = "clewvia@narayann.me";
+export const CONTACT = "clewvia@darbar.me";
