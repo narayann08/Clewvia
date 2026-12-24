@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/images/banner.webp" width="100%" alt="The top of the home page: the headline &quot;See the shape of code you didn't write&quot;, a box for a repository's address, and a map of an Express project under it">
+  <img src=".github/readme/banner.webp" width="100%" alt="The top of the home page: the headline &quot;See the shape of code you didn't write&quot;, a box for a repository's address, and a map of an Express project under it">
 </p>
 
 <h1 align="center">Clewvia</h1>
@@ -33,38 +33,38 @@ The name comes from *clew*, a ball of thread, the kind unwound to find the way b
 
 Folders are boxes and imports are the lines between them. The bluer a folder, the more files elsewhere import it. Open one and it becomes its files. The left side picks out one kind of file at a time, and the right side says where to start reading: the files most others import, and the files nothing imports.
 
-<img src=".github/images/map.webp" width="100%" alt="The map of shadcn-ui/taxonomy: folders as boxes with curved lines between them, a list of file categories on the left, and on the right 131 files, 270 imports, 22 routes and the most depended on files">
+<img src=".github/readme/map.webp" width="100%" alt="The map of shadcn-ui/taxonomy: folders as boxes with curved lines between them, a list of file categories on the left, and on the right 131 files, 270 imports, 22 routes and the most depended on files">
 
 ### What a change could reach
 
 Select a file and its lines take a colour: green from the files that import it, amber to the files it imports. **Blast radius** lists what imports it, then what imports those. **Dependency chain** walks the same two steps the other way. Both are arithmetic over the imports, so they appear at once. The address names the file, so a link opens the map with it selected.
 
-<img src=".github/images/blast-radius.webp" width="100%" alt="lib/auth.ts selected in shadcn-ui/taxonomy, with green lines from the folders that import it and a list of the 12 files in its blast radius">
+<img src=".github/readme/blast-radius.webp" width="100%" alt="lib/auth.ts selected in shadcn-ui/taxonomy, with green lines from the folders that import it and a list of the 12 files in its blast radius">
 
 ### Ask and Explain
 
 **Ask** answers a question by looking things up on the map, and shows each lookup above the answer. **Explain** describes a file or folder from its source and its real neighbours. Every explanation is checked for a path the model wasn't shown. A path in either one selects that file on the map.
 
 <p align="center">
-  <img src=".github/images/ask.webp" width="49%" alt="The question &quot;Where is authentication handled?&quot;, the lookup it made, and an answer listing six files with their roles">
-  <img src=".github/images/explain.webp" width="49%" alt="An explanation of src/utils/pick.js, with the number of its lines, imports and importers above it">
+  <img src=".github/readme/ask.webp" width="49%" alt="The question &quot;Where is authentication handled?&quot;, the lookup it made, and an answer listing six files with their roles">
+  <img src=".github/readme/explain.webp" width="49%" alt="An explanation of src/utils/pick.js, with the number of its lines, imports and importers above it">
 </p>
 
 ### Pull requests
 
 Give the map one of the repository's pull requests, by number or link. The files it changes are marked, and every file importing them, up to two imports away, is lit. A changed file that isn't on the map is listed with the reason.
 
-<img src=".github/images/pull-request.webp" width="100%" alt="Pull request 282 of node-express-boilerplate: two changed services, two files one import away and four files two imports away">
+<img src=".github/readme/pull-request.webp" width="100%" alt="Pull request 282 of node-express-boilerplate: two changed services, two files one import away and four files two imports away">
 
 ### What it couldn't follow
 
 A map with holes in it looks as clean as a complete one, so the holes are written across the top.
 
-<img src=".github/images/not-followed.webp" width="100%" alt="The coverage banner: 97% of 283 imports followed to a file, and the 7 that weren't, each with its file, line and reason">
+<img src=".github/readme/not-followed.webp" width="100%" alt="The coverage banner: 97% of 283 imports followed to a file, and the 7 that weren't, each with its file, line and reason">
 
 ### On a phone
 
-<img src=".github/images/phones.webp" width="100%" alt="Three phone screens: the home page, the map of node-express-boilerplate, and a file selected on it">
+<img src=".github/readme/phones.webp" width="100%" alt="Three phone screens: the home page, the map of node-express-boilerplate, and a file selected on it">
 
 <sub>These pictures show the app on 24 December 2026. The repositories are <a href="https://github.com/shadcn-ui/taxonomy">shadcn-ui/taxonomy</a> and <a href="https://github.com/hagopj13/node-express-boilerplate">hagopj13/node-express-boilerplate</a>.</sub>
 
