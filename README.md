@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://clewvia.darbar.me"><b>clewvia.darbar.me</b></a> &nbsp;·&nbsp; <a href="https://clewvia.darbar.me/demo">Open a demo map, no account needed</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/narayann08/Clewvia/actions/workflows/checks.yml"><img src="https://github.com/narayann08/Clewvia/actions/workflows/checks.yml/badge.svg?branch=main" alt="Status of the checks"></a>
 </p>
 
