@@ -3,7 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { createClient } from "@supabase/supabase-js";
 import { useEffect, useEffectEvent, useState } from "react";
-import { PROGRESS_EVENT } from "@/lib/progress";
+import { PROGRESS_EVENT } from "@/lib/data/progress";
 
 // Joins one of the database's progress channels and hands over what it
 // publishes. Nothing is read on a timer: the database says when a stage moves.

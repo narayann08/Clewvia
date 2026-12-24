@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Logo } from "@/components/logo";
-import { ThemeControl } from "@/components/theme";
+import { Logo } from "@/components/ui/logo";
+import { ThemeControl } from "@/components/ui/theme";
 
 // The width and the header of every page someone can read signed out: the
 // landing page, the demo's list, and the privacy policy and terms.

@@ -1,6 +1,6 @@
 import { traceable } from "langsmith/traceable";
 import { FRAMEWORK_NAME, MODEL_ROLES, type Framework } from "@/parser/adapters/taxonomy";
-import type { Label, Labelling } from "../labels";
+import type { Label, Labelling } from "../data/labels";
 import { contentKey, type LabelAnswer, type LabelCache } from "./cache";
 import { ai, checkAnsweredBy, MODELS } from "./client";
 import { describeFailure, ReadableError } from "./failure";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OUTLINED } from "@/components/button";
+import { OUTLINED } from "@/components/ui/button";
 
 // What an address with nothing at it says, inside the app's frame and outside
 // it. An analysis the person asking can't see gets the same words: told apart,

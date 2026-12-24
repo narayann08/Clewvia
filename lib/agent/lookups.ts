@@ -1,6 +1,6 @@
 import { EXTRACTS_ROUTES, FRAMEWORK_NAME } from "@/parser/adapters/taxonomy";
 import type { ParsedFile } from "@/parser/contract";
-import type { StoredGraph } from "@/lib/analyses";
+import type { StoredGraph } from "@/lib/data/analyses";
 import { categoryName, categoryOf, countCategories } from "@/lib/map/categories";
 import { findGaps, type Gaps } from "@/lib/map/coverage";
 import { neighbourIndex, summarise } from "@/lib/map/details";

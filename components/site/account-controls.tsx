@@ -2,7 +2,7 @@
 
 import { OrganizationSwitcher, UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { FILLED } from "@/components/button";
+import { FILLED } from "@/components/ui/button";
 
 // The app bar's account corner. Signed in, the workspace and the person;
 // signed out, which only happens on a demo map, a way to get an account.

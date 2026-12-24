@@ -1,7 +1,7 @@
 import type { ParseResult } from "@/parser/contract";
 import type { Json } from "@/types/database";
-import type { Label, Labelling } from "../labels";
-import type { Stage } from "../progress";
+import type { Label, Labelling } from "../data/labels";
+import type { Stage } from "../data/progress";
 import type { NotExtracted } from "./archive";
 import type { Run } from "./run";
 import type { ServerWriter } from "./writer";

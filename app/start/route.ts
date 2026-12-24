@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { parseRepositoryAddress } from "@/lib/repository-address";
-import { existingAnalysis } from "@/lib/runs";
+import { existingAnalysis } from "@/lib/data/runs";
 
 // Where the landing page's field goes. The repository is in the URL so that it
 // survives sign-in and setting up a workspace, which the proxy sends people

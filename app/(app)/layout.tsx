@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AccountControls, WorkspaceSwitcher } from "@/components/account-controls";
-import { Logo } from "@/components/logo";
-import { ThemeControl } from "@/components/theme";
+import { AccountControls, WorkspaceSwitcher } from "@/components/site/account-controls";
+import { Logo } from "@/components/ui/logo";
+import { ThemeControl } from "@/components/ui/theme";
 
 // The frame every app page renders inside, signed in or (on a demo map) out:
 // one bar, and the rest of the viewport for the page. It's a grid, and a page's own pieces are its cells: a

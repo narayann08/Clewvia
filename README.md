@@ -256,7 +256,10 @@ Clewvia/
 ├── components/
 │   ├── map/                # the map, its side panels, Ask and Explain
 │   ├── analyses/           # the dashboard and a run's progress
-│   └── landing/            # the home page and its figures
+│   ├── landing/            # the home page and its figures
+│   ├── live/               # progress as it happens, from the database
+│   ├── site/               # headers, footer, sign-in frame, legal and error pages
+│   └── ui/                 # buttons, icons, the theme, and the wording of a refusal
 ├── parser/                 # files in, imports out; no web framework and no database
 │   ├── contract.ts         # the shape of its result: the file to read first
 │   ├── walk.ts             # which files are read, and which are skipped
@@ -264,6 +267,7 @@ Clewvia/
 │   ├── resolve.ts          # following each one to a file
 │   └── adapters/           # what Next.js, NestJS, Express and React conventions say
 ├── lib/
+│   ├── data/               # reading and writing the database as the signed-in person
 │   ├── pipeline/           # one run: fetch, select, parse, label, store
 │   ├── map/                # folding, layout, blast radius, insights
 │   ├── explain/            # what the model is shown, and the check on what it wrote

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { SiteFooter } from "@/components/footer";
-import { CONTACT } from "@/components/operator";
-import { COLUMN, SiteHeader } from "@/components/site";
+import { SiteFooter } from "@/components/site/footer";
+import { CONTACT } from "@/components/site/operator";
+import { COLUMN, SiteHeader } from "@/components/site/header";
 
 /** The day the current wording was written. Change it with the wording. */
 export const UPDATED = "24 December 2026";

@@ -14,7 +14,7 @@ import {
   STALE_AFTER_MS,
   type Progress,
   type Stage,
-} from "@/lib/progress";
+} from "@/lib/data/progress";
 import { RerunButton } from "./rerun-button";
 import { exactTime, STATE_MARK, type RunState } from "./status";
 

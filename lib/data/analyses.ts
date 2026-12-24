@@ -4,7 +4,7 @@ import { assembleParseResult } from "@/parser/validate";
 import type { Json } from "@/types/database";
 import { createDatabaseClient, createVisitorClient, isSignedIn, type Db } from "./database";
 import { applyLabels, readLabelling, type Labelling } from "./labels";
-import { readNotExtracted, type NotExtracted } from "./pipeline/archive";
+import { readNotExtracted, type NotExtracted } from "../pipeline/archive";
 import type { Progress } from "./progress";
 
 // No organization filter anywhere here: the policies return only the caller's

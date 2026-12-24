@@ -1,7 +1,7 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { JetBrains_Mono, National_Park } from "next/font/google";
-import { ThemeScript } from "@/components/theme";
+import { ThemeScript } from "@/components/ui/theme";
 import "./globals.css";
 
 // Next has no measurements for this one to shape a stand-in from, and warns on

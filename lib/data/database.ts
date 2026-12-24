@@ -1,8 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { env } from "./env";
-import { readLimitRefusal, RefusedError } from "./refusal";
+import { env } from "../env";
+import { readLimitRefusal, RefusedError } from "../refusal";
 
 // How a signed-in person's request reaches the database. Server code only.
 //

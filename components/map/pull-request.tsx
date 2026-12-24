@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { explainPullRequestOnMap, showPullRequest } from "@/app/(app)/actions";
-import { FILLED, OUTLINED } from "@/components/button";
+import { FILLED, OUTLINED } from "@/components/ui/button";
 import type { Places } from "@/lib/explain/format";
 import type { PullRequest } from "@/lib/pull-request/github";
-import type { ExplainedPullRequest } from "@/lib/pull-requests";
+import type { ExplainedPullRequest } from "@/lib/data/pull-requests";
 import type { Refusal } from "@/lib/refusal";
-import { RefusalNote } from "@/components/refusal";
+import { RefusalNote } from "@/components/ui/refusal";
 import { Body, TracingNote, type MapLinks } from "./explanation";
 
 // A pull request on the map: the field that asks for one, and its

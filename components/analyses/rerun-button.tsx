@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { rerunAnalysis } from "@/app/(app)/actions";
-import { OUTLINED } from "@/components/button";
-import { RefusalNote } from "@/components/refusal";
+import { OUTLINED } from "@/components/ui/button";
+import { RefusalNote } from "@/components/ui/refusal";
 
 // Running an analysis again is asked for here, from the analysis, never by
 // pasting its address again. It names the run the page is showing, so a page

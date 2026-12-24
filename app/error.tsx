@@ -1,8 +1,8 @@
 "use client";
 
-import { FailedPage } from "@/components/failed-page";
-import { Logo } from "@/components/logo";
-import { COLUMN } from "@/components/site";
+import { FailedPage } from "@/components/site/failed-page";
+import { Logo } from "@/components/ui/logo";
+import { COLUMN } from "@/components/site/header";
 
 // Any page outside the app's frame that couldn't be put together, or the frame itself.
 export default function Failed(props: { error: unknown; retry: () => void }) {

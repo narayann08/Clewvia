@@ -19,7 +19,7 @@ import { env } from "../env";
 // session token or from the run, since no policy fills it in here.
 //
 // Who may start a run, and who may read anything, is still decided by policy
-// against the person's token, in lib/database.ts.
+// against the person's token, in lib/data/database.ts.
 export function createServerWriter() {
   return createClient<Database>(env.supabaseUrl, env.supabaseSecretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

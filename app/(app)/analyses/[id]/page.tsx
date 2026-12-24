@@ -4,14 +4,14 @@ import { cache } from "react";
 import { RerunButton } from "@/components/analyses/rerun-button";
 import { RunView } from "@/components/analyses/run-view";
 import { Explorer } from "@/components/map/explorer";
-import { PAGE } from "@/components/page";
-import { isAnalysisId, openAnalysisForReading } from "@/lib/analyses";
-import { isSignedIn } from "@/lib/database";
+import { PAGE } from "@/components/ui/page";
+import { isAnalysisId, openAnalysisForReading } from "@/lib/data/analyses";
+import { isSignedIn } from "@/lib/data/database";
 import { shown } from "@/lib/agent/conversation";
 import { tracing } from "@/lib/ai/tracing";
-import { readConversation } from "@/lib/conversations";
-import { explainedInDemo, type Subject } from "@/lib/explanations";
-import { isStale } from "@/lib/progress";
+import { readConversation } from "@/lib/data/conversations";
+import { explainedInDemo, type Subject } from "@/lib/data/explanations";
+import { isStale } from "@/lib/data/progress";
 
 // Per-request, like the dashboard: there's nothing to show before the row is read.
 export const instant = false;

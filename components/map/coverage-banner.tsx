@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { Gaps } from "@/lib/map/coverage";
 import type { NotExtractedReason } from "@/lib/pipeline/archive";
 import type { UnresolvedReason } from "@/parser/contract";
-import { LooseEndIcon } from "@/components/icons";
+import { LooseEndIcon } from "@/components/ui/icons";
 
 // Above the map whenever the map is missing something. Closed, it is one line
 // that still gives the figure, so a map that is partly drawn can never pass

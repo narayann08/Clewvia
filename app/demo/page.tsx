@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteFooter } from "@/components/footer";
-import { COLUMN, SiteHeader } from "@/components/site";
-import { createVisitorClient } from "@/lib/database";
+import { SiteFooter } from "@/components/site/footer";
+import { COLUMN, SiteHeader } from "@/components/site/header";
+import { createVisitorClient } from "@/lib/data/database";
 
 // The demo's maps, for anybody. Read as a visitor even when someone is signed
 // in, so it's the same list for everyone: the demo workspace's, which is all

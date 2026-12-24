@@ -1,4 +1,4 @@
-import { STAGE_VERB, STAGES, type Stage, type Status } from "@/lib/progress";
+import { STAGE_VERB, STAGES, type Stage, type Status } from "@/lib/data/progress";
 
 // How a run's state looks, wherever it's shown. No hooks, so server and client
 // components both use it.

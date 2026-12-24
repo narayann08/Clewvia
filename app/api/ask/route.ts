@@ -1,7 +1,7 @@
-import { isAnalysisId } from "@/lib/analyses";
+import { isAnalysisId } from "@/lib/data/analyses";
 import { ask } from "@/lib/agent/ask";
 import { AskError } from "@/lib/agent/errors";
-import { isSignedIn } from "@/lib/database";
+import { isSignedIn } from "@/lib/data/database";
 import { RefusedError } from "@/lib/refusal";
 import { MOST_QUESTION_CHARS, NDJSON, type AskBody, type AskEvent } from "@/lib/agent/events";
 

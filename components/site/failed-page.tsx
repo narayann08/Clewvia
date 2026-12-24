@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { OUTLINED } from "@/components/button";
+import { OUTLINED } from "@/components/ui/button";
 
 // What a page that couldn't be put together says, inside the app's frame and
 // outside it. In production the reason stays in the server's log: the reference

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { MODEL_ROLES, type ModelRole } from "@/parser/adapters/taxonomy";
-import type { Db } from "../database";
+import type { Db } from "../data/database";
 import type { ServerWriter } from "../pipeline/writer";
 
 // Where the model's answers are kept. A key is a hash of everything the

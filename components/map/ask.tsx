@@ -11,9 +11,9 @@ import {
 import { startConversationAgain } from "@/app/(app)/actions";
 import type { ShownTurn } from "@/lib/agent/conversation";
 import type { Places } from "@/lib/explain/format";
-import { FILLED, OUTLINED } from "@/components/button";
+import { FILLED, OUTLINED } from "@/components/ui/button";
 import type { Refusal } from "@/lib/refusal";
-import { RefusalNote } from "@/components/refusal";
+import { RefusalNote } from "@/components/ui/refusal";
 import { Body, type MapLinks } from "./explanation";
 
 // Asking the agent about this map. Every lookup it makes is listed as it

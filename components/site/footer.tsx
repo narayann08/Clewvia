@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Logo } from "@/components/logo";
-import { CONTACT } from "@/components/operator";
-import { COLUMN } from "@/components/site";
+import { Logo } from "@/components/ui/logo";
+import { CONTACT } from "@/components/site/operator";
+import { COLUMN } from "@/components/site/header";
 
 // The foot of every page someone can read signed out. Everything it lists is
 // there: a section of the landing page, a page, or an address that's answered.

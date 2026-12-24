@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SiteFooter } from "@/components/footer";
+import { SiteFooter } from "@/components/site/footer";
 import { AppWindow } from "@/components/landing/app-window";
 import { Drift } from "@/components/landing/drift";
 import {
@@ -31,8 +31,8 @@ import {
   RouteIcon,
   SpeechIcon,
   TiedIcon,
-} from "@/components/icons";
-import { COLUMN, SECTIONS, SiteHeader } from "@/components/site";
+} from "@/components/ui/icons";
+import { COLUMN, SECTIONS, SiteHeader } from "@/components/site/header";
 import { categoryName, swatchClass } from "@/lib/map/categories";
 import { EXTRACTS_ROUTES, FRAMEWORK_NAME, FRAMEWORKS, PRIMARY, type Framework } from "@/parser/adapters/taxonomy";
 

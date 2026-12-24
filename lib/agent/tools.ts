@@ -1,5 +1,5 @@
 import type { ChatCompletionFunctionTool } from "openai/resources/chat/completions";
-import type { StoredGraph } from "@/lib/analyses";
+import type { StoredGraph } from "@/lib/data/analyses";
 import { PullRequestError, readPullRequest } from "@/lib/pull-request/github";
 import { RefusedError } from "@/lib/refusal";
 import type { RepositoryName } from "@/lib/repository-address";

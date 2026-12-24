@@ -1,5 +1,5 @@
-import { NoPage } from "@/components/no-page";
-import { PAGE } from "@/components/page";
+import { NoPage } from "@/components/site/no-page";
+import { PAGE } from "@/components/ui/page";
 
 // An analysis that isn't there, under the app's own bar.
 export default function NotFound() {

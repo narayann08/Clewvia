@@ -1,7 +1,7 @@
 import { ClerkLoading } from "@clerk/nextjs";
 import Link from "next/link";
-import { Logo } from "@/components/logo";
-import { ThemeControl } from "@/components/theme";
+import { Logo } from "@/components/ui/logo";
+import { ThemeControl } from "@/components/ui/theme";
 
 // Signing in, signing up and the moment a workspace opens: one quiet screen
 // with what's asked for in the middle.

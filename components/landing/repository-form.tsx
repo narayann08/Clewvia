@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowIcon, CheckIcon, RepositoryIcon } from "@/components/icons";
+import { ArrowIcon, CheckIcon, RepositoryIcon } from "@/components/ui/icons";
 import { parseRepositoryAddress } from "@/lib/repository-address";
 
 const FACTS = ["Any public repository", "TypeScript and JavaScript", "Sign in, then run it"];

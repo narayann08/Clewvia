@@ -4,7 +4,7 @@ import { shortestUniqueLabels } from "@/lib/map/labels";
 import { incomingLabel, outgoingLabel } from "@/lib/map/layout";
 import { reachOfChanges } from "@/lib/map/pull-request";
 import { reach } from "@/lib/map/reach";
-import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
+import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/ui/button";
 import { ASKED, EXPLAINED } from "./answers";
 import { Path, Swatch } from "./app-window";
 import { EVALS, MACHINE, PARSED } from "./numbers";

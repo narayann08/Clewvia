@@ -1,16 +1,16 @@
 import { ANALYSED_AGAIN, openAnalysisForReading, type Opened, type StoredGraph } from "./analyses";
-import { explanationCache, readStoredExplanation, readStoredKeys } from "./ai/cache";
-import { MODELS } from "./ai/client";
+import { explanationCache, readStoredExplanation, readStoredKeys } from "../ai/cache";
+import { MODELS } from "../ai/client";
 import { isSignedIn, requestingOrgId, takeAllowance } from "./database";
-import { explain, type Explanation } from "./explain/explain";
-import { checkFreshness, type Freshness } from "./explain/github";
-import { fileQuestion, folderQuestion, type Question } from "./explain/question";
-import { findGaps } from "./map/coverage";
-import { neighbourIndex } from "./map/details";
-import { foldFolders } from "./map/fold";
-import { createServerWriter } from "./pipeline/writer";
-import { RefusedError } from "./refusal";
-import type { RepositoryName } from "./repository-address";
+import { explain, type Explanation } from "../explain/explain";
+import { checkFreshness, type Freshness } from "../explain/github";
+import { fileQuestion, folderQuestion, type Question } from "../explain/question";
+import { findGaps } from "../map/coverage";
+import { neighbourIndex } from "../map/details";
+import { foldFolders } from "../map/fold";
+import { createServerWriter } from "../pipeline/writer";
+import { RefusedError } from "../refusal";
+import type { RepositoryName } from "../repository-address";
 
 // Explaining something on the map, for the member asking, or showing what's
 // already written for a demo visitor. The browser says only which file or

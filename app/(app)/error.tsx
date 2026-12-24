@@ -1,7 +1,7 @@
 "use client";
 
-import { FailedPage } from "@/components/failed-page";
-import { PAGE } from "@/components/page";
+import { FailedPage } from "@/components/site/failed-page";
+import { PAGE } from "@/components/ui/page";
 
 // The dashboard or a map that couldn't be put together, under the app's own bar.
 export default function Failed(props: { error: unknown; retry: () => void }) {

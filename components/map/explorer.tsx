@@ -20,15 +20,15 @@ import {
   type Selection,
 } from "@/lib/map/view";
 import type { PullRequest } from "@/lib/pull-request/github";
-import type { Labelling } from "@/lib/labels";
+import type { Labelling } from "@/lib/data/labels";
 import type { NotExtracted } from "@/lib/pipeline/archive";
 import { RerunButton } from "@/components/analyses/rerun-button";
-import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/button";
-import { PAGE, PAGE_BAR } from "@/components/page";
+import { CHOICE, CHOICE_OFF, CHOICE_ON, TRAY } from "@/components/ui/button";
+import { PAGE, PAGE_BAR } from "@/components/ui/page";
 import { CoverageBanner } from "./coverage-banner";
 import { DependencyMap } from "./dependency-map";
 import type { ShownTurn } from "@/lib/agent/conversation";
-import type { Subject } from "@/lib/explanations";
+import type { Subject } from "@/lib/data/explanations";
 import { DetailPane, type Demo } from "./detail-pane";
 import { Legend } from "./legend";
 import { PullRequestField } from "./pull-request";

@@ -1,6 +1,6 @@
-import { ANALYSED_AGAIN, readAnalysis } from "@/lib/analyses";
-import { createDatabaseClient, takeAllowance } from "@/lib/database";
-import { addToConversation, readConversation } from "@/lib/conversations";
+import { ANALYSED_AGAIN, readAnalysis } from "@/lib/data/analyses";
+import { createDatabaseClient, takeAllowance } from "@/lib/data/database";
+import { addToConversation, readConversation } from "@/lib/data/conversations";
 import { answerQuestion } from "./agent";
 import { withinMemory } from "./conversation";
 import { AskError } from "./errors";

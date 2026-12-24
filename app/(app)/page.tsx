@@ -1,9 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { AnalysisTable } from "@/components/analyses/analysis-table";
 import { StartForm } from "@/components/analyses/start-form";
-import { ANALYSIS_LIST_LIMIT, listAnalyses } from "@/lib/analyses";
-import { requestingOrgId } from "@/lib/database";
-import { PAGE } from "@/components/page";
+import { ANALYSIS_LIST_LIMIT, listAnalyses } from "@/lib/data/analyses";
+import { requestingOrgId } from "@/lib/data/database";
+import { PAGE } from "@/components/ui/page";
 
 // Reading the token and the rows is per-request, and there is no useful page
 // without them, so this route renders on the server with the list already in

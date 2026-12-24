@@ -2,8 +2,8 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { removeAnalysis } from "@/app/(app)/actions";
-import { DANGER, OUTLINED } from "@/components/button";
-import { DeleteIcon } from "@/components/icons";
+import { DANGER, OUTLINED } from "@/components/ui/button";
+import { DeleteIcon } from "@/components/ui/icons";
 
 // Deletes one repository from the workspace, once it's been said what goes
 // with it. The browser's own dialog: it holds the keyboard, closes on Escape

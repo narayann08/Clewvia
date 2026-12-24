@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo } from "@/components/logo";
-import { NoPage } from "@/components/no-page";
-import { COLUMN } from "@/components/site";
+import { Logo } from "@/components/ui/logo";
+import { NoPage } from "@/components/site/no-page";
+import { COLUMN } from "@/components/site/header";
 
 // Any address with nothing at it. Next sends this file along with every page,
 // so nothing in it runs in the browser.

@@ -1,5 +1,5 @@
 import { createDatabaseClient, requestingOrgId, requestingUserId } from "./database";
-import { readTurns, withinMemory, type SavedTurn } from "./agent/conversation";
+import { readTurns, withinMemory, type SavedTurn } from "../agent/conversation";
 
 // Where Ask's conversations are kept: one row per analysis and person. The
 // policy shows a row only to the person who asked, in the workspace they asked

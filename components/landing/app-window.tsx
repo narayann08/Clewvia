@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { CHOICE, CHOICE_OFF, CHOICE_ON, OUTLINED, TRAY } from "@/components/button";
+import { CHOICE, CHOICE_OFF, CHOICE_ON, OUTLINED, TRAY } from "@/components/ui/button";
 import { FanCount } from "@/components/map/fan-count";
 import { Legend } from "@/components/map/legend";
 import { categoryName, categoryOf, swatchClass } from "@/lib/map/categories";

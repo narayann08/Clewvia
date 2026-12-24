@@ -2,9 +2,9 @@
 
 import { useActionState } from "react";
 import { startAnalysis } from "@/app/(app)/actions";
-import { FILLED } from "@/components/button";
-import { RepositoryIcon } from "@/components/icons";
-import { RefusalNote } from "@/components/refusal";
+import { FILLED } from "@/components/ui/button";
+import { RepositoryIcon } from "@/components/ui/icons";
+import { RefusalNote } from "@/components/ui/refusal";
 
 // Paste a repository, land on its analysis: a new one that starts running,
 // or the one it already has.

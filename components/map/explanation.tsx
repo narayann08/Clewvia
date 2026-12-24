@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import { explainOnMap } from "@/app/(app)/actions";
 import { RerunButton } from "@/components/analyses/rerun-button";
-import { FILLED } from "@/components/button";
+import { FILLED } from "@/components/ui/button";
 import { formatExplanation, type Inline, type Places } from "@/lib/explain/format";
 import type { Freshness } from "@/lib/explain/github";
-import type { Explained, Subject } from "@/lib/explanations";
+import type { Explained, Subject } from "@/lib/data/explanations";
 import type { Refusal } from "@/lib/refusal";
-import { RefusalNote } from "@/components/refusal";
+import { RefusalNote } from "@/components/ui/refusal";
 
 /** What the pane has for one file or folder: its last answer, kept while another is on the way. */
 export interface Held {

@@ -1,14 +1,14 @@
 import { ANALYSED_AGAIN, readAnalysis } from "./analyses";
-import { explanationCache } from "./ai/cache";
+import { explanationCache } from "../ai/cache";
 import { createDatabaseClient, isSignedIn, requestingOrgId, takeAllowance, type Db } from "./database";
-import { explain, type Explanation } from "./explain/explain";
-import { pullRequestQuestion } from "./explain/pull-request";
-import { neighbourIndex } from "./map/details";
-import { placeChanges, reachOfChanges } from "./map/pull-request";
-import { createServerWriter } from "./pipeline/writer";
-import { parsePullRequestInput, PullRequestError, readPullRequest, type PullRequest } from "./pull-request/github";
-import { RefusedError } from "./refusal";
-import type { RepositoryName } from "./repository-address";
+import { explain, type Explanation } from "../explain/explain";
+import { pullRequestQuestion } from "../explain/pull-request";
+import { neighbourIndex } from "../map/details";
+import { placeChanges, reachOfChanges } from "../map/pull-request";
+import { createServerWriter } from "../pipeline/writer";
+import { parsePullRequestInput, PullRequestError, readPullRequest, type PullRequest } from "../pull-request/github";
+import { RefusedError } from "../refusal";
+import type { RepositoryName } from "../repository-address";
 
 // A pull request on the map, for the member asking. The browser says which
 // analysis and which pull request; the repository is the analysis's own, so
